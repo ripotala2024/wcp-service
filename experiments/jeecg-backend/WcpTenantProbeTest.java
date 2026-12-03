@@ -53,9 +53,9 @@ class WcpTenantProbeTest {
       assertEquals(List.of(10L),as(f,"1",Mapper::list));mark("REGISTERED_READ_A","PASS");
       assertEquals(List.of(20L),as(f,"2",Mapper::list));mark("REGISTERED_READ_B","PASS");
       assertEquals(List.of(),as(f,"1",m->m.byId(20)));mark("FOREIGN_ID_READ","PASS");
-      assertEquals(0,as(f,"1",m->m.update(20)));mark("FOREIGN_ID_UPDATE","PASS");
+      assertEquals(0,as(f,"1",m->m.update(20)).intValue());mark("FOREIGN_ID_UPDATE","PASS");
       assertEquals(List.of(10L),as(f,"1",Mapper::join));mark("CUSTOM_SQL_JOIN","PASS");
-      assertEquals(1,as(f,"1",m->m.insert(11)));assertEquals(List.of(10L,11L),as(f,"1",Mapper::list));mark("AUTO_TENANT_INSERT","PASS");
+      assertEquals(1,as(f,"1",m->m.insert(11)).intValue());assertEquals(List.of(10L,11L),as(f,"1",Mapper::list));mark("AUTO_TENANT_INSERT","PASS");
       var noContext=as(f,null,Mapper::list);assertEquals(List.of(30L),noContext);mark("MISSING_CONTEXT_NEGATIVE_CONTROL",noContext);
       try{int rows=as(f,"1",m->m.explicitInsert(21,2));mark("EXPLICIT_FOREIGN_TENANT_INSERT_OBSERVATION",rows);}
       catch(Exception e){mark("EXPLICIT_FOREIGN_TENANT_INSERT_REJECTED",e.getClass().getSimpleName());}
