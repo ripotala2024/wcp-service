@@ -34,8 +34,35 @@
 
 ## 建议与剩余门禁
 
-优先 EvalEx，保留 QLExpress 4 备选；主要依据为当前已测公式能力相当，而 EvalEx 更接近受控数值表达式的需求、原生舍入适配简洁。不是基于微基准直接定栈。两者均须经过领域接口封装、固定变量含义与显式精度/舍入位置、版本可追溯。AD-005 [PROPOSED]。
+初评曾优先 EvalEx，保留 QLExpress 4 备选（此建议被下方复评取代）；主要依据为当前已测公式能力相当，而 EvalEx 更接近受控数值表达式的需求、原生舍入适配简洁。不是基于微基准直接定栈。两者均须经过领域接口封装、固定变量含义与显式精度/舍入位置、版本可追溯。AD-005 [PROPOSED]。
 
 仍需盘点全量沿海换算、辅助、项目二三部分费用及不同阶段公式，区分表达式、参数、领域算子与专业策略；验证表达式依赖、循环、区间、除法/边界、中间值及旧保存结果、真实工程对拍，禁止把变量名如 Qygl 机械当同一角色（费率 vs 已算金额）。利润及增值税的原始表达式可能只是取费基数，本轮不声称已完成金额计算。全量规则覆盖、生产安全、实际业务性能、专家编辑试用与发布门禁仍 NOT_RUN。专家在线维护范围尚待产品确认（OQ-15）。
 
 外部官方参考：[EvalEx 发布](https://github.com/ezylang/EvalEx/releases/tag/3.7.0)、[EvalEx 配置](https://ezylang.github.io/EvalEx/configuration/configuration.html)、[QLExpress](https://github.com/alibaba/QLExpress)、[Maven Central QLExpress 4.1.3](https://central.sonatype.com/artifact/com.alibaba/qlexpress4/4.1.3)。
+
+## 2026-12-03 复评：团队维护与可解释性
+
+触发：用户要求重新权衡 QLExpress 的活跃迭代、中文资料与团队人工研究成本。以公开 GitHub 仓库元数据及 releases 核对：QLExpress 未归档，5,654 stars、1,211 forks，正式版本 v4.1.4 发布于 2026-11-07；EvalEx 未归档，1,117 stars、293 forks，3.8.0 发布于 2026-10-17。统计为查询时快照，非质量或支持 SLA 保证。两者 Apache-2.0。此前所称归档对象为 exp4j，不是 QLExpress。
+
+- [QLExpress 发布](https://github.com/alibaba/QLExpress/releases/tag/v4.1.4)；[中文文档](https://github.com/alibaba/QLExpress)；[EvalEx 发布](https://github.com/ezylang/EvalEx/releases/tag/3.8.0)。
+- 原性能比较存在明确偏差：EvalEx 使用解析缓存，而 QLExpress QLOptions 默认 cache=false。撤回基于此前耗时差异的性能倾向。复评开启双方缓存，仍不是对等 JMH、系统负载或生产吞吐证明。
+- QLExpress 原生表达式追踪、外部变量及赋值识别、运算符策略、默认字段/方法隔离及中文文档，降低 WCP 专家试算、差异定位与团队维护成本。表达式追踪不替代领域级规则来源、依赖、版本及计算步骤追溯。
+
+### 实际补测
+
+[复评 CI 47116006356](https://github.com/ripotala2024/wcp-service/actions/runs/47116006356)，[固定实验代码](https://github.com/ripotala2024/wcp-service/tree/a42599c5acb858edcd291eac0f9e93ba32a39a69/experiments/expression-engines)，两个 jobs completed/success，读取原始日志；EvalEx job 144287067284、QLExpress job 144287067801，JDK 21.0.13.1，测试值为构造数据。
+
+| 项目 | EvalEx 3.8.0 | QLExpress 4.1.4 |
+| --- | --- | --- |
+| 首轮相同测试 | 34/34 | 34/34 |
+| 20,000 次求值（含缓存，独立 runner） | 102.880 ms | 61.137 ms |
+| 结果校验和 | 504000.0 | 504000.00 |
+| QLExpress API 补测 | 不适用 | 12/12 |
+
+QLExpress 额外实际通过：追踪结果及节点、外部变量、纯表达式无赋值及识别赋值、运算符允许/拒绝、禁用函数、默认对象字段/方法隔离、BigDecimal 参数条件分支、显式两位舍入。构造管理费追踪结果：(1000000 + 50000) × 0.05 = 52500.00，基数节点 1050000。上述补测是单点 API 验证，不是全量安全测试。首次的五项 guard 只是示例限制逻辑，仍不能等同完整执行器沙箱。
+
+重要精度发现：QLExpress 原始常量分支 1.0 仍返回 Double，改为 BigDecimal 变量绑定后返回 BigDecimal；必须统一解析及绑定常量，拒绝不符合领域类型的结果。默认 1/3 返回 0.3333333333；[v4.1.4 BigDecimalMath 源码](https://github.com/alibaba/QLExpress/blob/v4.1.4/src/main/java/com/alibaba/qlexpress4/runtime/operator/number/BigDecimalMath.java)显示非整除默认最小 scale=10、额外 precision=10，可通过系统属性调整，但业务不能依赖全局缺省舍入。需要受控 DIV 等显式领域算子或经验证的运算符适配、规定精度与舍入点，并覆盖高精度比例、乘除链、极端金额、逐项与汇总等黄金对拍；尚未实现/证明该适配。禁止任意脚本、赋值、多语句、对象访问、非确定函数等；运行时只绑定数值与白名单纯函数。使用 check/operator 白名单、赋值识别及默认隔离，并加独立结构与资源验证，不能只靠库默认策略。
+
+### 复评结论（取代初评推荐，尚未批准）
+
+优先 QLExpress 4.1.4 作为受控表达式组件候选、EvalEx 3.8.0 为备选；理由为两者当前局部算术均可，QLExpress 的中文生态、活跃维护、原生追踪与检查更符合长期人工维护及解释需求，缓存补测无性能否决证据。QLExpress 表达能力更广及默认除法、常量类型是额外风险，正式采用必须通过领域精度、安全限制、完整沿海规则及黄金对拍门禁；否则回退 EvalEx。AD-005 [PROPOSED]，不冻结生产版本或新增专家编辑范围，不宣称完整业务与安全验收。实验代码仍独立于 main。

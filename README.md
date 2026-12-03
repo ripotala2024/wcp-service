@@ -14,9 +14,9 @@
 - [原型基线（设计承接已批准）](docs/prototypes/wcp/prototype-baseline.json) · [视觉交互契约](docs/prototypes/wcp/visual-contract.md)
 - [产品需求文档（PRD V1.0 产品级基线）](docs/product/wcp/prd.md)
 - [功能地图（V0.1 评审稿）](docs/product/wcp/feature-map.md)
-- [总体架构（V0.4 讨论稿）](docs/architecture/wcp/architecture.md)
+- [总体架构（V0.5 讨论稿）](docs/architecture/wcp/architecture.md)
 
-产品方向及已确认决策以产品发现记录和获批的产品简报为准。根目录 index.html 已获用户批准为产品设计基线；实际浏览器及机械验收仍未运行。产品简报、PRD 产品级基线已确认；功能地图候选已形成，总体架构开始讨论，AD-001 模块化单体、AD-003 集团专属部署/内部多租户与 AD-004 MySQL 首选已确认；JEECG 后端优先验证（AD-002 候选）；[表达式组件 PoC](docs/architecture/wcp/evidence/expression-engine-poc.md) 两条线路实际通过（AD-005 候选），具体版本、完整蓝图验收及 MVP 实施规划尚未完成。
+产品方向及已确认决策以产品发现记录和获批的产品简报为准。根目录 index.html 已获用户批准为产品设计基线；实际浏览器及机械验收仍未运行。产品简报、PRD 产品级基线已确认；功能地图候选已形成，总体架构开始讨论，AD-001 模块化单体、AD-003 集团专属部署/内部多租户与 AD-004 MySQL 首选已确认；JEECG 后端优先验证（AD-002 候选）；[表达式组件 PoC](docs/architecture/wcp/evidence/expression-engine-poc.md) 两条线路实际通过；复评优先 QLExpress 4，精度与安全门禁待验证（AD-005 候选），具体版本、完整蓝图验收及 MVP 实施规划尚未完成。
 
 ## 来源与方法
 
