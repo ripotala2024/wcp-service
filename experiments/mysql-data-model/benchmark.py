@@ -45,4 +45,26 @@ for l in out("SET SESSION information_schema_stats_expiry=0; SELECT TABLE_NAME,T
     print("WCP-MYSQL BENCH SIZE_ESTIMATE",l,flush=True)
 for name,q in [("LONG",ql),("HYBRID",qh)]:
     print("WCP-MYSQL BENCH EXPLAIN_"+name,out("EXPLAIN "+q).replace("\n"," | "),flush=True)
+# Same fixture; compare every monetary value, not just aggregate equality.
+def verify_values():
+    pivot = "SELECT tenant_id,run_id,term_id," + ",".join(f"MAX(CASE WHEN fee_no={i} THEN amount END) AS {col}" for i,col in enumerate(cols,1)) + " FROM bench_long WHERE fee_no<=10 GROUP BY tenant_id,run_id,term_id"
+    mismatches = "SELECT COUNT(*) FROM ("+pivot+") l JOIN bench_core c USING(tenant_id,run_id,term_id) WHERE "+ " OR ".join(f"NOT(l.{col}<=>c.{col})" for col in cols)
+    equal(mismatches,0)
+    equal("SELECT COUNT(*) FROM bench_long l LEFT JOIN bench_ext e ON e.tenant_id=l.tenant_id AND e.run_id=l.run_id AND e.term_id=l.term_id AND e.fee_no=l.fee_no WHERE l.fee_no>10 AND (e.fee_no IS NULL OR NOT(l.amount<=>e.amount))",0)
+    equal("SELECT COUNT(*) FROM bench_core c LEFT JOIN bench_term t USING(run_id,term_id) WHERE t.term_id IS NULL",0)
+    return "450000 synthetic values match by run/term/fee"
+check("ALL-VALUES-EXACT",verify_values)
+# Index both long tables using the same fee-oriented covering index.
+for tbl in ["bench_long","bench_ext"]:
+    elapsed,_=measured("ALTER TABLE "+tbl+" ADD INDEX ix_fee(tenant_id,run_id,fee_no,term_id,amount)")
+    print("WCP-MYSQL BENCH INDEX_BUILD_MS",tbl,elapsed,flush=True)
+run("ANALYZE TABLE bench_long,bench_core,bench_ext")
+for name,q in [("CORE_LONG_INDEXED","SELECT SUM(amount) FROM bench_long WHERE tenant_id=1 AND run_id=2 AND fee_no=1"),("CORE_HYBRID_INDEXED","SELECT SUM(f01) FROM bench_core WHERE tenant_id=1 AND run_id=2"),("ALL_LONG_INDEXED",ql),("ALL_HYBRID_INDEXED",qh)]:
+    measured(q)
+    times=[measured(q)[0] for _ in range(5)]
+    print("WCP-MYSQL BENCH "+name+"_MEDIAN_MS",statistics.median(times),"samples="+",".join(map(str,times)),flush=True)
+for l in out("SET SESSION information_schema_stats_expiry=0; SELECT TABLE_NAME,TABLE_ROWS,DATA_LENGTH,INDEX_LENGTH FROM information_schema.TABLES WHERE TABLE_SCHEMA='wcp_probe' AND TABLE_NAME IN ('bench_long','bench_core','bench_ext') ORDER BY TABLE_NAME").splitlines():
+    print("WCP-MYSQL BENCH SIZE_INDEXED_ESTIMATE",l,flush=True)
+for name,q in [("CORE_LONG_INDEXED","SELECT SUM(amount) FROM bench_long WHERE tenant_id=1 AND run_id=2 AND fee_no=1"),("ALL_LONG_INDEXED",ql),("ALL_HYBRID_INDEXED",qh)]:
+    print("WCP-MYSQL BENCH EXPLAIN_"+name,out("EXPLAIN "+q).replace("\\n"," | "),flush=True)
 done()
