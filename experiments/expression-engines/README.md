@@ -10,3 +10,5 @@ javac -cp "$cp" -d /tmp/wcp-expression-classes Probe.java "$engine/Adapter.java"
 java -cp "/tmp/wcp-expression-classes:$cp" Probe "$engine"
 ```
 Coastal source expressions: wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc:发布数据/标准规则-v0/费用项.csv (17 nonempty expressions). All values fabricated. Arithmetic only: fee code bindings, BaseNumType, rounding steps, dependencies, percent normalization and applicable rules require expert verification. E.g. raw profit/tax expressions give their base, not their final fee. No customer data, full standard library or original program copied. The guard is an illustrative rejection check, NOT a secure sandbox. Microbenchmark is indicative and runner-dependent, not throughput certification. Branch-only experiment; no change to main or approval.
+
+CI: matrix jobs run independently on a push to the experiment branch.
