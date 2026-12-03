@@ -8,7 +8,7 @@ discoveryRef: discovery:wcp
 ---
 # WCP 总体架构（Architecture）
 
-> 本文件是渐进式架构讨论记录。AD-001、AD-003/004、AD-005/006 架构方向已确认；AD-002 JEECG 底座仍待验证；AD-007 React + TypeScript + Vite 方向已确认，VTable 为暂定首选，AG Grid Enterprise 为备选，交互验收待完成。QLExpress 4 为已确认首选，EvalEx 为备选；生产版本、精度、安全、全量业务规则及页面验收门禁仍待完成。非完整已批准蓝图。
+> 本文件是渐进式架构讨论记录。AD-001、AD-003/004、AD-005/006 架构方向已确认；AD-002 JEECG 底座仍待验证；AD-007 React + TypeScript + Vite 方向已确认，VTable 为暂定首选，AG Grid Enterprise 为备选，基础浏览器 PoC 双方 16/16 通过，完整专业交互验收待完成。QLExpress 4 为已确认首选，EvalEx 为备选；生产版本、精度、安全、全量业务规则及页面验收门禁仍待完成。非完整已批准蓝图。
 
 ## 1. 架构输入与决策权威
 
@@ -117,7 +117,7 @@ discoveryRef: discovery:wcp
 - Grid candidates: ① 用户暂定首选 VisActor VTable + React 封装（MIT、中文文档、Canvas 渲染、树形/编辑/复制粘贴）；Canvas 需重点验证中文 IME、焦点、键盘、辅助技术、定位 DOM 编辑器、行级更新/树形移动，不能只依赖组件演示。② AG Grid Enterprise 为成熟商业备选及对照：Tree Data、区域选择及增强剪贴板为商业功能，需核实研发、SaaS/客户专属部署及再分发许可、采购成本；Community 不等于免费获得上述功能。③ TanStack Table + Virtual 为 headless 开源备选：已有树形展开及虚拟化方案，需更多自研编辑、选区/剪贴板、撤销及焦点交互，不优先全量自研。普通管理表格按需复用通用 UI，专业造价书使用同一套受控表格适配边界；不绑定完整 Excel 内核。
 - Verification: 先采用合成、不含客户数据的树形造价书测试夹具，对照已批准原型，测试 500/5000 行级（历史候选量级，非生产 SLA），固定列与滚动、展开/折叠、插入删除/移动、键盘连续编辑/Tab/Enter、中文输入法、复制粘贴与只读单元格拒绝、局部更新、主表-底部明细联动、撤销及保存失败后恢复、错误/陈旧/权限态、计算追踪入口、浏览器可访问性；测帧延迟、编辑响应、内存及实际开发适配量，明确运行设备、浏览器、版本。普通数据规模与压力场景分开；先完成等功能 PoC，不以大数据宣传替代实测。生产计算仍由 AD-005/006 管理。
 - Approval: 2026-12-03，用户认可 React + TypeScript + Vite 及先实测、优先开源的路线（D-031），进一步认可暂定 VTable（D-032）；不是生产依赖最终验收。如无法解决核心交互问题，再评估 AG Grid Enterprise（须核实授权与预算），不默认采购。
-- PoC evidence: [专业表格验证记录](evidence/professional-grid-poc.md)。第一次可执行浏览器对比 VTable 10/16、AG Grid 16/16；VTable 失败源于测试适配代码的坐标/编辑器回调错误，已按固定版本 API 修正并触发复测，不能将测试代码缺陷当作组件功能结论。结果以证据记录为准。
+- PoC evidence: [专业表格验证记录](evidence/professional-grid-poc.md)。第一次可执行浏览器对比 VTable 10/16、AG Grid 16/16；VTable 失败源于测试适配代码的坐标/编辑器回调错误，已按固定版本 API 修正，复测 CI 47121894967 两个任务均 16/16 通过，原失败的编辑、粘贴、点击联动均通过。实际 IME、完整工作台交互、可访问性、真实后端保存及生产性能仍待验证；不能将基础 PoC 当作完整验收。
 - Sources: [React 官方 SPA 构建指南](https://react.dev/learn/build-a-react-app-from-scratch)、[VTable MIT 与 React](https://github.com/VisActor/VTable)、[VTable 树形](https://github.com/VisActor/VTable/blob/develop/docs/assets/demo/zh/table-type/list-table-tree.md)、[复制粘贴](https://github.com/VisActor/VTable/blob/develop/docs/assets/demo/zh/interaction/copy-paste-cell-value.md)、[AG Grid 功能/许可](https://www.ag-grid.com/license-pricing/)、[TanStack Table Virtualization](https://tanstack.com/table/latest/docs/framework/react/guide/virtualization)；本次仅核查官方文档/源码，不宣称集成验证。
 
 ### 整套技术栈初始候选（非批准技术基线）
