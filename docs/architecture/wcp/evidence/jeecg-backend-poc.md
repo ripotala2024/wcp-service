@@ -23,8 +23,31 @@ schema job 144354921649，completed/success，读取日志。未修改的官方 
 
 core job 144354922132，JDK 21 + 官方 base-core 源码 Maven 编译，在检出的源码树中添加独立 JUnit 试验（不改变上游配置逻辑）。试验使用实际 MybatisPlusSaasConfig 和 MyBatis session factory 对 MySQL 读写；受控设置 TenantContext；未注册表、缺失上下文、显式 tenant 插入和 JDBC 为负对照/观察，不是 HTTP 登录或完整安全验收。
 
-首次 core job 已完成，结论 failure；Maven 到达 testCompile 后，新增 WcpTenantProbeTest.java 的第 56、58 行 assertEquals(int, 泛型返回值) 出现重载歧义及泛型推断错误。由日志确认是试验断言编译缺陷，拦截器测试未实际执行；不据此判定 JEECG 不兼容，也不宣称运行通过。已修正为显式 intValue()（[实验 commit 84e5057](https://github.com/ripotala2024/wcp-service/commit/84e5057753eca4078aa8fc249e6f8d3afb6b5b13)），[复测 CI 47135806771](https://github.com/ripotala2024/wcp-service/actions/runs/47135806771) 已触发，当前读取为 in_progress，尚无复测结论。完整宿主启动及 HTTP 登录/授权仍未运行。
+首次 core job 已完成，结论 failure；Maven 到达 testCompile 后，新增 WcpTenantProbeTest.java 的第 56、58 行 assertEquals(int, 泛型返回值) 出现重载歧义及泛型推断错误。由日志确认是试验断言编译缺陷，拦截器测试未实际执行；不据此判定 JEECG 不兼容，也不宣称运行通过。已修正为显式 intValue()（[实验 commit 84e5057](https://github.com/ripotala2024/wcp-service/commit/84e5057753eca4078aa8fc249e6f8d3afb6b5b13)），[复测 CI 47135806771](https://github.com/ripotala2024/wcp-service/actions/runs/47135806771) 已完成，结果见下。完整宿主启动及 HTTP 登录/授权仍未运行。
 
-## 3. 剩余放行门禁
+### 修正复测结果（已核对原始日志）
+
+复测 CI 47135806771：schema job 144357451556、core job 144357450624 均 completed/success。上游固定版本 v3.9.6（49c2903），JDK 21，实际 Maven BUILD SUCCESS；1 个 JUnit 测试，7 组正向断言，0 failures / 0 errors / 0 skipped。schema 重复导入 143 表。使用真实 MySQL 和原始 JEECG 拦截器，直接设置受控 TenantContext，不通过 HTTP 认证。
+
+| 检查 | 实际结果 |
+| --- | --- |
+| 默认系统租户开关 | false |
+| 未注册业务表负对照 | 返回 3 个不同租户的夹具 ID [10,20,30] |
+| 注册表后 A/B 租户查询 | 分别只返回本租户，PASS |
+| 其他租户 ID 查询与更新 | 无记录、更新 0 行，PASS |
+| 自定义 SQL JOIN | 正确返回本租户记录，PASS |
+| 自动填充租户 INSERT | PASS |
+| 缺 TenantContext | 返回 tenant 0 夹具 [30]，非 fail closed |
+| 显式指定其他租户 INSERT | 实际写入 1 行，原拦截器未拒绝 |
+| 原生 JDBC 查询 | 能读另一个租户记录（试验写入后 2 行），不受该拦截器保护 |
+| 切换上下文 | PASS |
+
+正向断言通过不能消除这些刻意构造的负对照所证明的安全缺口。不得信任客户端 tenant_id 或只依赖拦截器；需服务端验证身份、实际成员关系和操作/项目权限，拒绝缺业务租户和不相符写入、规范注册和跨租户查询，独立覆盖后台任务、原生 SQL 及导出。完整系统角色与租户套餐语义仍是待验项。
+
+## 3. 裁剪复用原则（D-039）
+
+用户明确非必要功能禁用即可，优先最少上游改动。保留经验证的通用认证、成员/租户、组织、权限、字典、日志等；代码生成仅开发工具；不启用不需要的 Online、AI、BI/大屏、积木报表、流程等业务能力，且不默认引入其外部运行服务。逐项核对实际配置、权限、路由/接口访问控制、后台任务、外部调用及依赖/许可证；仅菜单隐藏不是禁用验收。并非已有证据证明全部模块均可用配置关闭，必要时局部隔离，避免大规模 fork。专业业务和内核仍独立。具体功能白名单、关闭机制、依赖和安全门禁由宿主验证确定。
+
+## 4. 剩余放行门禁
 
 AD-002/OQ-14 尚未通过：完整 system-start + Redis + MySQL 真实启动与升级、浏览器/独立 React 或 HTTP 登录、两企业成员/多角色及总部显式授权、伪造/缺失租户、跨租户读写/复制/导出、项目范围、事务与任务隔离、第三方依赖许可和可裁剪性、实际应用写读、独立计算内核适配。核心拦截器结果按实际日志核对，不视为完成生产选择。若框架改造及版本升级成本高于通用能力复用收益，对照原生 Spring Boot + MyBatis-Plus + 明确鉴权及轻量后台；不改变已确认数据、计算、前端方向。

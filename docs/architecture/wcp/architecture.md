@@ -1,6 +1,6 @@
 ---
 title: WCP 总体架构
-version: "0.18"
+version: "0.19"
 status: review-draft
 updatedAt: 2026-12-03
 sourceRevision: 34399a340cb40c786745f879d9434b94cf562eb5
@@ -8,13 +8,13 @@ discoveryRef: discovery:wcp
 ---
 # WCP 总体架构（Architecture）
 
-> 本文件是渐进式架构讨论记录。AD-001、AD-003/004、AD-005/006 架构方向已确认；AD-002 JEECG v3.9.6 官方 SQL 局部兼容验证通过，源码权限边界已审查，完整宿主/授权门禁仍待完成；AD-007 React + TypeScript + Vite 方向已确认，VTable 为暂定首选，AG Grid Enterprise 为备选，基础浏览器 PoC 双方 16/16 通过，完整专业交互验收待完成。QLExpress 4 为已确认首选，EvalEx 为备选；生产版本、精度、安全、全量业务规则及页面验收门禁仍待完成。AD-008 自主领域数据模型、来源映射与五域责任已确认；AD-009 标准组件独立版本与兼容组合已确认；AD-010 工程实例与价格/费率显式采用已确认；AD-011 输入/结果/历史成果保留原则已确认；AD-012 核心关系型模型与租户完整性方向已确认，MySQL 局部约束 PoC 两次 39/39；AD-013 混合费用存储优先方向已确认，生产字段/性能仍待验证。非完整已批准蓝图。
+> 本文件是渐进式架构讨论记录。AD-001、AD-003/004、AD-005/006 架构方向已确认；AD-002 JEECG v3.9.6 官方 SQL 与实际租户拦截器局部复测通过，裁剪使用/非必要能力禁用原则已确认（D-039），完整宿主/授权门禁仍待完成；AD-007 React + TypeScript + Vite 方向已确认，VTable 为暂定首选，AG Grid Enterprise 为备选，基础浏览器 PoC 双方 16/16 通过，完整专业交互验收待完成。QLExpress 4 为已确认首选，EvalEx 为备选；生产版本、精度、安全、全量业务规则及页面验收门禁仍待完成。AD-008 自主领域数据模型、来源映射与五域责任已确认；AD-009 标准组件独立版本与兼容组合已确认；AD-010 工程实例与价格/费率显式采用已确认；AD-011 输入/结果/历史成果保留原则已确认；AD-012 核心关系型模型与租户完整性方向已确认，MySQL 局部约束 PoC 两次 39/39；AD-013 混合费用存储优先方向已确认，生产字段/性能仍待验证。非完整已批准蓝图。
 
 ## 1. 架构输入与决策权威
 
 - [产品简报 V1.0](../../product/wcp/product-brief.md)、[PRD V1.2](../../product/wcp/prd.md)、[功能地图 V0.3](../../product/wcp/feature-map.md)。
 - [原型基线](../../prototypes/wcp/prototype-baseline.json)：设计承接已批准，实际浏览器状态和视觉验收 NOT_RUN。
-- [发现决策](../../product/wcp/discovery-record.md) D-001–D-038；特别是 D-020 要求批判性审查历史技术方案。历史架构中的技术栈、双引擎、离线实现及旧 DDL 不是本项目的已采纳约束。
+- [发现决策](../../product/wcp/discovery-record.md) D-001–D-039；特别是 D-020 要求批判性审查历史技术方案。历史架构中的技术栈、双引擎、离线实现及旧 DDL 不是本项目的已采纳约束。
 - 灵妙 Harness：固定于 lingmiao-marketplace@bd00c65f，[ADR-0006 §五](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/docs/decisions/0006-aib-native-prototype-driven-workflow.md#L133-L160)、[dev-blueprint 架构契约](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-blueprint/references/artifact-composition.md)、[dev-mvp](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-mvp/SKILL.md)。
 
 绿地项目，以客户内部沿海三阶段试用为近期交付目标，长期面向行业多企业 SaaS。优先降低业务计算错误与数据一致性风险，而非假定大规模分布式负载。目标日期不等于已证明交付可行性。
@@ -74,8 +74,9 @@ discoveryRef: discovery:wcp
 - Rule（候选）: Java LTS + Spring Boot + 优先评估 JEECG 后端通用底座（具体 JDK、Spring Boot、认证框架及依赖版本由所选稳定版本兼容性决定，不强制先升 Java 25 或 Boot 4.x）；计算内核为独立 Java 模块，标准库 BigDecimal，显式输入精度、运算舍入点/模式、输出版本及错误。十进制从字符串或精确十进制读取，不经二进制浮点；不将 BigDecimal 等同于自动满足旧 .NET decimal 或行业规范语义。规则解释器、计算纯度及计算流程留下一轮论证。生产权威规则只维护一套；前端局部计算不得成为另一套权威引擎。
 - Alternatives / Trade-off: Java 与 C#/.NET 均有强类型及十进制能力；C# decimal 接近原软件数值环境但仍不能保证语义一致，且团队熟悉度不同。Python decimal 适合数据整理、独立对照，生产路线须加强类型及 CPU 任务治理。Go 的 apd 等、Rust 的 rust_decimal 等、Node.js/TS 的 decimal.js 都可正确实现，但各有精度语义、依赖及学习、计算调度/生态成本；无实测证据表明转换语言能降低 WCP 的总交付成本。Rust/WASM 可在实际性能瓶颈或离线产品需求变化后再评估。Java 优势是组合匹配：数值控制、模块化企业服务生态、团队已有经验及近期交付。
 - Framework boundary（候选，修订）: 用户提出仅复用 JEECG 后端及成熟脚手架、自研造价前端。经前轮讨论，优先验证 JEECG 的租户、用户、组织、角色权限、日志及通用管理能力，专业业务/独立计算内核自主建设。可选择精简复用管理前端，尚未确认。原生 Spring Boot 自建作为复用收益不足或门禁不通过时的备选，若依等需按具体版本重新评估。不能假设框架的租户套餐/角色就等同于 WCP 企业内可配置 RBAC 与项目授权，也不能假设新增业务表及自定义 SQL 自动隔离。MyBatis-Plus 与框架版本适配待核。
-- Verification: [JEECG 局部 PoC 与源码审查](evidence/jeecg-backend-poc.md)：固定 v3.9.6，官方 SQL 在 MySQL 8.4 导入成功（143 表），已识别自定义表注册、缺租户上下文、系统角色/套餐权限及底座依赖风险；具体核心试验状态见报告。完整 JEECG 复用门禁：① 许可、版本、安全、升级及依赖审查；② 自研前端通过 API 登录和调用；③ 部署内子公司隔离、可配置操作权限及项目授权（含总部显式授权）、自定义 SQL/任务/导出越权负例；④ MySQL 8.4 真实迁移及 authenticated write/read；⑤ 独立 Java 计算内核无框架依赖并通过代表性十进制/舍入/规则对照。核查实际团队维护及底座改造代价；不通过则复审，不能为继承框架牺牲业务或安全边界。
-- Approval: AD-002 尚为候选；D-025 确定开放选型，D-026/AD-003/004 确定交付方式及数据库首选。用户提出复用 JEECG，优先验证而非已完成底座采用。
+- Reuse profile（D-039 已确认原则）: 最小化使用 JEECG，非必要能力默认禁用；优先使用既有配置、权限、路由/接口访问控制及扩展适配，尽量减少上游源码修改以保留升级能力，不要求先删除全部无用代码或依赖。候选保留认证、成员/组织、租户、基础角色及操作权限、必要字典/日志；代码生成仅研发使用；Online 表单、AI/RAG/Agent、BI/大屏、积木报表、非必要流程等不启用；不引入微服务，造价前端 React 自研，管理前端复用方式待核。禁用不能只隐藏菜单：核查后端接口、任务、启动组件、外部调用、默认账号、依赖暴露与许可；无安全可用的禁用机制时才考虑局部隔离/剥离或重新评估底座，不声称所有模块都有现成禁用开关。WCP 权限适配强制校验租户成员、操作权限、项目范围、总部授权；业务租户不得回退 0，写入租户由可信服务端决定，拦截登记/手写 SQL/任务/导出须有自动化负例。平台公共资产使用明确授权边界。
+- Verification: [JEECG 局部 PoC 与源码审查](evidence/jeecg-backend-poc.md)：固定 v3.9.6，官方 SQL 在 MySQL 8.4 导入成功（143 表），实际 JDK 21 编译及 JUnit 复测成功（7 组正向断言）；注册表读写/自定义 JOIN/上下文切换通过，但未注册表无过滤、缺上下文回退 0、显式指定异租户 INSERT 成功、原生 JDBC 不受该拦截器约束。确认必须做 WCP 安全适配；非完整 HTTP 认证/角色权限验收。完整 JEECG 复用门禁：① 许可、版本、安全、升级及依赖审查；② 自研前端通过 API 登录和调用；③ 部署内子公司隔离、可配置操作权限及项目授权（含总部显式授权）、自定义 SQL/任务/导出越权负例；④ MySQL 8.4 真实迁移及 authenticated write/read；⑤ 独立 Java 计算内核无框架依赖并通过代表性十进制/舍入/规则对照。核查实际团队维护及底座改造代价；不通过则复审，不能为继承框架牺牲业务或安全边界。
+- Approval: AD-002 尚为候选；D-025 确定开放选型，D-026/AD-003/004 确定交付方式及数据库首选。用户提出复用 JEECG，D-039 明确裁剪使用、非必要功能禁用原则；完整 AD-002 底座仍为优先候选而非正式生产选型。
 
 ### AD-005 — 稳定领域内核与可独立发布的受控表达式规则
 
