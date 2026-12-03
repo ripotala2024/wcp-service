@@ -14,8 +14,9 @@
 - [原型基线（设计承接已批准）](docs/prototypes/wcp/prototype-baseline.json) · [视觉交互契约](docs/prototypes/wcp/visual-contract.md)
 - [产品需求文档（PRD V1.0 产品级基线）](docs/product/wcp/prd.md)
 - [功能地图（V0.1 评审稿）](docs/product/wcp/feature-map.md)
+- [总体架构（V0.1 讨论稿）](docs/architecture/wcp/architecture.md)
 
-产品方向及已确认决策以产品发现记录和获批的产品简报为准。根目录 index.html 已获用户批准为产品设计基线；实际浏览器及机械验收仍未运行。产品简报、PRD 产品级基线已确认；功能地图候选已形成，总体架构、完整蓝图验收及 MVP 实施规划尚未完成。
+产品方向及已确认决策以产品发现记录和获批的产品简报为准。根目录 index.html 已获用户批准为产品设计基线；实际浏览器及机械验收仍未运行。产品简报、PRD 产品级基线已确认；功能地图候选已形成，总体架构开始讨论，AD-001 模块化单体及独立计算内核已确认；具体技术选型、完整蓝图验收及 MVP 实施规划尚未完成。
 
 ## 来源与方法
 
