@@ -1,0 +1,46 @@
+name: WCP MySQL data model PoC
+on:
+  push:
+    branches: [poc/mysql-data-model]
+    paths: ['experiments/mysql-data-model/**','.github/workflows/mysql-data-model-poc.yml']
+permissions:
+  contents: read
+jobs:
+  mysql-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [constraints, benchmark]
+    defaults:
+      run:
+        working-directory: experiments/mysql-data-model
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start disposable MySQL 8.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          rootpw=$(openssl rand -hex 24)
+          apppw=$(openssl rand -hex 24)
+          echo "::add-mask::$rootpw"
+          echo "::add-mask::$apppw"
+          echo "WCP_MYSQL_PASSWORD=$rootpw" >> "$GITHUB_ENV"
+          echo "WCP_APP_PASSWORD=$apppw" >> "$GITHUB_ENV"
+          docker run --detach --name wcp-mysql -e MYSQL_ROOT_PASSWORD="$rootpw" -e MYSQL_DATABASE=wcp_probe mysql:8.4
+          for i in {1..90}; do
+            if docker exec -e MYSQL_PWD="$rootpw" wcp-mysql mysql -uroot -N -e "SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='wcp_probe'" | grep -q '^1$'; then
+              docker exec -e MYSQL_PWD="$rootpw" wcp-mysql mysql -uroot -N -e "SELECT VERSION()"
+              docker inspect --format='{{.Image}}' wcp-mysql
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs wcp-mysql
+          exit 1
+      - name: Run test
+        run: python3 ${{ matrix.test }}.py
+      - name: Remove disposable database
+        if: always()
+        run: docker rm -f wcp-mysql || true
