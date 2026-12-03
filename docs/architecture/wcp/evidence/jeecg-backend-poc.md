@@ -23,7 +23,7 @@ schema job 144354921649，completed/success，读取日志。未修改的官方 
 
 core job 144354922132，JDK 21 + 官方 base-core 源码 Maven 编译，在检出的源码树中添加独立 JUnit 试验（不改变上游配置逻辑）。试验使用实际 MybatisPlusSaasConfig 和 MyBatis session factory 对 MySQL 读写；受控设置 TenantContext；未注册表、缺失上下文、显式 tenant 插入和 JDBC 为负对照/观察，不是 HTTP 登录或完整安全验收。
 
-当前读取状态 in_progress / null。尚无已核实的测试结果。
+首次 core job 已完成，结论 failure；Maven 到达 testCompile 后，新增 WcpTenantProbeTest.java 的第 56、58 行 assertEquals(int, 泛型返回值) 出现重载歧义及泛型推断错误。由日志确认是试验断言编译缺陷，拦截器测试未实际执行；不据此判定 JEECG 不兼容，也不宣称运行通过。已修正为显式 intValue()（[实验 commit 84e5057](https://github.com/ripotala2024/wcp-service/commit/84e5057753eca4078aa8fc249e6f8d3afb6b5b13)），[复测 CI 47135806771](https://github.com/ripotala2024/wcp-service/actions/runs/47135806771) 已触发，当前读取为 in_progress，尚无复测结论。完整宿主启动及 HTTP 登录/授权仍未运行。
 
 ## 3. 剩余放行门禁
 
