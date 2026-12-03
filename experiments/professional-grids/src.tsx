@@ -32,7 +32,7 @@ function App(){
  useEffect(()=>{
   if(engine!=='vtable'||!host.current)return;
   const t=new VT.ListTable(host.current,{
-   records:groups,columns:[{field:'name',title:'工程名称',width:270,tree:true},{field:'code',title:'定额编号',width:140},{field:'qty',title:'工程量',width:110,editor:(c:number,r:number,table:any)=>table.getCellOriginRecord(c,r)?.kind==='item'?'wcp-input':undefined},{field:'unit',title:'单位',width:80},{field:'price',title:'单价',width:140},{field:'amount',title:'合价（模拟服务端）',width:180}],
+   records:groups,columns:[{field:'name',title:'工程名称',width:270,tree:true},{field:'code',title:'定额编号',width:140},{field:'qty',title:'工程量',width:110,editor:({col,row,table}:any)=>table.getCellOriginRecord(col,row)?.kind==='item'?'wcp-input':undefined},{field:'unit',title:'单位',width:80},{field:'price',title:'单价',width:140},{field:'amount',title:'合价（模拟服务端）',width:180}],
    hierarchyExpandLevel:2,defaultRowHeight:26,defaultHeaderRowHeight:28,frozenColCount:1,editCellTrigger:'doubleclick',keyboardOptions:{copySelected:true,pasteValueToCell:true},widthMode:'standard',heightMode:'standard'
   } as any);
   t.on('click_cell' as any,(e:any)=>choose(t.getCellOriginRecord(e.col,e.row)));
@@ -47,7 +47,7 @@ function App(){
    begin:()=>t.startEditCell(2,idx()),
    select:()=>{t.selectCell(2,idx());},
    update:()=>{const r=idx();t.changeCellValue(5,r,'987.65');return String(t.getCellValue(5,r));},
-   rect:()=>{const r=t.getCellRect(2,idx());const b=host.current!.getBoundingClientRect();return {x:b.left+(r.x1+r.x2)/2,y:b.top+(r.y1+r.y2)/2}},
+   rect:()=>{const r=t.getCellRangeRelativeRect({col:2,row:idx()});const b=host.current!.getBoundingClientRect();return {x:b.left+(r.left+r.right)/2,y:b.top+(r.top+r.bottom)/2}},
    scroll:()=>{t.scrollTop=26*100;return t.scrollTop;}
   };
   return ()=>{t.release();delete hostWindow.probe};
