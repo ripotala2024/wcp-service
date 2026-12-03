@@ -1,6 +1,6 @@
 ---
 title: WCP 总体架构
-version: "0.2"
+version: "0.3"
 status: review-draft
 updatedAt: 2026-12-03
 sourceRevision: 34399a340cb40c786745f879d9434b94cf562eb5
@@ -8,13 +8,13 @@ discoveryRef: discovery:wcp
 ---
 # WCP 总体架构（Architecture）
 
-> 本文件是渐进式架构讨论的当前记录，AD-001 已获用户认可，开放技术选型及团队背景已确认（D-025）；AD-002 技术候选尚未批准。不是完整已批准蓝图；技术栈、模块、数据库、部署及验收尚待论证。
+> 本文件是渐进式架构讨论的当前记录，AD-001、AD-003 和 AD-004 的方向已获用户确认；AD-002 为修订后的技术候选，JEECG 仍需验证。不是完整已批准蓝图；组件版本、详细模块、部署实现及验收尚待论证。
 
 ## 1. 架构输入与决策权威
 
 - [产品简报 V1.0](../../product/wcp/product-brief.md)、[PRD V1.0](../../product/wcp/prd.md)、[功能地图 V0.1](../../product/wcp/feature-map.md)。
 - [原型基线](../../prototypes/wcp/prototype-baseline.json)：设计承接已批准，实际浏览器状态和视觉验收 NOT_RUN。
-- [发现决策](../../product/wcp/discovery-record.md) D-001–D-025；特别是 D-020 要求批判性审查历史技术方案。历史架构中的技术栈、双引擎、离线实现及旧 DDL 不是本项目的已采纳约束。
+- [发现决策](../../product/wcp/discovery-record.md) D-001–D-026；特别是 D-020 要求批判性审查历史技术方案。历史架构中的技术栈、双引擎、离线实现及旧 DDL 不是本项目的已采纳约束。
 - 灵妙 Harness：固定于 lingmiao-marketplace@bd00c65f，[ADR-0006 §五](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/docs/decisions/0006-aib-native-prototype-driven-workflow.md#L133-L160)、[dev-blueprint 架构契约](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-blueprint/references/artifact-composition.md)、[dev-mvp](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-mvp/SKILL.md)。
 
 绿地项目，以客户内部沿海三阶段试用为近期交付目标，长期面向行业多企业 SaaS。优先降低业务计算错误与数据一致性风险，而非假定大规模分布式负载。目标日期不等于已证明交付可行性。
@@ -30,6 +30,38 @@ discoveryRef: discovery:wcp
 - Trade-off: 普通单体启动更快但易积累耦合；微服务允许独立部署和扩容但显著增加跨服务一致性、故障与运维成本。当前主要风险是复杂规则、精度、跨业务依赖和短期交付，模块化单体更适合。接受首期部署单元共享资源，需实际验证性能与资源隔离。
 - Approval: 2026-12-03，用户对上述架构范式明确表示认可。仅批准范式及原则，不扩大为具体框架、编程语言、数据库、模块数量、物理部署拓扑或性能目标。
 
+### AD-003 — 集团专属部署与部署内多租户
+
+- Status: [ADOPTED]
+- Binds: FEAT-01/02/03/04/05/06/14/15 及所有涉及企业归属、文件、后台任务和交付运维的能力。
+- Prevents: 将全行业客户默认集中到同一实例，混淆部署实例、租户与部门/角色；为每家集团维护独立产品分支；误将集团管理权限等同于任意业务访问权限。
+- Rule: 优先采用集团级专属部署、独立数据库和独立运行环境，集团内按企业租户隔离（子公司作为典型租户，具体映射按客户实际组织确认）。部门和角色不是租户。集团总部跨公司访问必须有明确授权及对应租户上下文，不允许默认越权。公共标准数据仅按获准范围在部署内版本化共享，不为每个子公司复制同一规则版本。统一代码、版本、迁移及发布体系，通过配置支持多套部署，不因客户派生长期代码分支。MVP 不建跨集团控制平面或完整 PaaS，不排除未来受控共享部署。
+- Trade-off: 专属部署降低不同集团间数据与资源混用风险、支持客户运维约束；增加多环境升级、备份及监控的成本，需统一交付包和可重复迁移。不能以部署物理隔离代替部署内授权。
+- Approval: 2026-12-03，用户认可优先采用集团级专属部署、集团内部多租户的交付模式（D-026）。真实客户部署环境、集团组织映射、跨企业授权细节及运维服务模式仍待确认（OQ-06/13）。
+
+### AD-004 — MySQL 优先，单一数据库产品
+
+- Status: [ADOPTED]（选型方向；具体兼容版本、生产性能和验收仍待验证）
+- Binds: FEAT-01–16 的关系数据存储、精确金额持久化、事务、企业隔离、版本管理及升级迁移。
+- Prevents: 因历史 PostgreSQL DDL 或假定的海量 C 端并发而选型；同时维护两套数据库方言；因缺乏 PostgreSQL RLS 而放松租户安全。
+- Rule: MySQL 8.4 LTS + InnoDB 为首选验证及实施方向。以 DECIMAL 精确存储，按真实字段量程、精度和中间计算要求确定类型；计算舍入仍由权威内核显式定义。采用模块数据责任、事务、约束和租户/业务查询复合索引；企业归属须从可信服务端上下文判定，框架拦截器之外对自定义 SQL、批量操作、文件、异步任务和导出进行安全检查及拒绝用例验证。独立部署单个集团数据库起步，不预设分片、分库分表或同时支持 PostgreSQL。正式版本须通过 JEECG 兼容、迁移、精度、隔离、容量与恢复验证。
+- Trade-off: PostgreSQL 的原生行级安全、复杂查询及约束能力有真实价值，历史资料有 PG 导出/DDL，Harness 也默认 PostgreSQL；然而 MySQL 的事务及十进制存储满足当前业务候选需求，JEECG 默认 MySQL 初始化及团队既有技术路线更有潜在复用优势。集团独立部署、现有样本规模及业务模式不证明必须选择 PostgreSQL。采用 MySQL 是对 Harness 默认数据库的显式调整，仍保留真实数据库迁移、认证租户写读、负例隔离、健康与可重复验证的基座门禁。安全和兼容失败时按证据复审，而非直接双库支持。
+- Approval: 2026-12-03，用户认可将 MySQL 调整为首选；8.4 LTS 是已讨论的首选系列，不表示已验证具体补丁、驱动或 JEECG 版本。
+
+#### 容量依据与压力情景（估算，不是 MySQL 压测）
+
+固定源 wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc：
+[原始全量统计](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/逆向数据/数据解析/full/index.csv)、
+[工程行数统计](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/逆向数据/数据解析/projects/schema/index.csv)、
+[标准规则包说明](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/发布数据/标准规则-v0/发布说明.md)；仓库树中的文件字节数也已核对。仅统计元数据，不复制原工程或数据库。
+
+- 完整 Cost 基础库：索引统计 88 张表、402,473 行；原 SQLite 文件 45,937,664 字节；当前三专业规则包 36 个 CSV，合计 18,825,777 字节，含定额目录 8,091、工料机 9,202、标准消耗 79,450。两者范围不同，规则包不是已验证可出具版本。
+- 四个旧工程样本（跨表行数）：黄河贵德 27,007 行 / 子目 537 / 工料机明细 2,720 / 8,357,888 字节；南山深水码头 18,150 / 439 / 3,596 / 5,040,128 字节；龙羊峡二期 2,071 / 52 / 233 / 373,760 字节；测试工程 999 802 / 23 / 0 / 164,864 字节。均为历史保存数据，不是 WCP 重算及容量实测。
+- 初始容量模型：[ASSUMPTION] 单项目结构化数据库空间 10–25 MB（约为南山样本的 2–5 倍，假定合理保留历史与索引）。集团 10 家子公司、5 年保留、每家每年 20/50/100/200 项，对应 1,000/2,500/5,000/10,000 项及约 10–25/25–62.5/50–125/100–250 GB（十进制）。不含文件、附件、备份、事务日志及临时空间；非客户市场预测或生产容量承诺。
+- 5,000 项按南山旧样本折算跨表 90,750,000 行，其中子目 2,195,000 行、工料机明细 17,980,000 行。新模型的实际索引、记录宽度及保留策略可能显著改变大小。
+- 长表/全量计算历史的压力反例：500 子目 × 30 费用项 × 5 次完整结果 × 5,000 项 = 375,000,000 费用明细行（仅情景）；若采用该模型，不能再沿用上述每项目空间假设而不复测。权威结果、必要历史、可重建中间量和正式成果快照的保留策略留待数据架构决策。
+- 50 活跃编辑者每 5 秒一次自动保存约 10 次逻辑保存请求/秒，非实际 SQL 吞吐。优先验证代表性工程计算、密集编辑、批量报表、标准导入、租户过滤查询和恢复。客户真实活跃人数、项目规模、保留期限与实际硬件均未知；未建库或压测，不给 QPS/容量上限承诺。
+
 ## 3. 技术选型依据与候选方案
 
 [CONFIRMED · D-025] 团队前后端均有人员，后端以 Java 为主，做过 JEECG（Spring Boot + MyBatis-Plus）；不排斥 Python、Go、Rust、Node.js 等。用户明确选择 A 自由选型，要求客观中立，团队经验作为真实交付与维护成本而非语言硬约束。客户部署/信创、现有运维能力、团队具体规模仍未知（OQ-13）。不依据历史方案直接定栈。
@@ -39,25 +71,25 @@ discoveryRef: discovery:wcp
 - Status: [PROPOSED]
 - Binds: FEAT-01–16 的后端运行时、编译类型检查、数值与规则执行、框架与领域依赖边界。
 - Prevents: 为追求前后端同语言或未经验证的性能收益而引入多语言生产内核、重复计算、重型低代码平台或不必要的分布式调用；不将团队偏好误为硬约束。
-- Rule（候选）: Java LTS（优先评估 Eclipse Temurin OpenJDK 25，21 为兼容备选）+ Spring Boot 4.x 受维护稳定系列（具体版本待依赖兼容与支持期核查）；Spring MVC/Security、事务、健康及指标采用成熟框架能力；计算内核为独立 Java 模块，标准库 BigDecimal，显式输入精度、运算舍入点/模式、输出版本及错误。十进制从字符串或精确十进制读取，不经二进制浮点；不将 BigDecimal 等同于自动满足旧 .NET decimal 或行业规范语义。规则解释器、计算纯度及计算流程留下一轮论证。生产权威规则只维护一套；前端局部计算不得成为另一套权威引擎。
+- Rule（候选）: Java LTS + Spring Boot + 优先评估 JEECG 后端通用底座（具体 JDK、Spring Boot、认证框架及依赖版本由所选稳定版本兼容性决定，不强制先升 Java 25 或 Boot 4.x）；计算内核为独立 Java 模块，标准库 BigDecimal，显式输入精度、运算舍入点/模式、输出版本及错误。十进制从字符串或精确十进制读取，不经二进制浮点；不将 BigDecimal 等同于自动满足旧 .NET decimal 或行业规范语义。规则解释器、计算纯度及计算流程留下一轮论证。生产权威规则只维护一套；前端局部计算不得成为另一套权威引擎。
 - Alternatives / Trade-off: Java 与 C#/.NET 均有强类型及十进制能力；C# decimal 接近原软件数值环境但仍不能保证语义一致，且团队熟悉度不同。Python decimal 适合数据整理、独立对照，生产路线须加强类型及 CPU 任务治理。Go 的 apd 等、Rust 的 rust_decimal 等、Node.js/TS 的 decimal.js 都可正确实现，但各有精度语义、依赖及学习、计算调度/生态成本；无实测证据表明转换语言能降低 WCP 的总交付成本。Rust/WASM 可在实际性能瓶颈或离线产品需求变化后再评估。Java 优势是组合匹配：数值控制、模块化企业服务生态、团队已有经验及近期交付。
-- Framework boundary（候选）: 原生 Spring Boot 优先，不整体绑定 JEECG；其通用权限、CRUD、报表能力可减少管理功能成本，但 WCP 核心是专业规则和密集编辑，不默认承担低代码/工作流/AI 平台等无关依赖。若现有内部基座经许可证、安全、升级、模块边界及集成成本评估证明净收益，允许定向复用。MyBatis-Plus 不是 JEECG 专属，可在独立项目中采用；是否选 MyBatis/MyBatis-Plus/JPA/SQL 方案留数据架构讨论。Spring Modulith / ArchUnit 可作为边界验证候选，不强制引入新抽象。
-- Verification: 未运行 benchmark、真实工程计算对照或框架兼容试验。冻结前核查 JDK 发行版许可与支持期、Spring Boot/Security/持久化/Excel 工具兼容；以代表性沿海用例验证十进制、舍入、规则依赖及结果可解释；测试运行性能，不凭语言排名给吞吐承诺。
-- Approval: 待用户确认 AD-002；D-025 仅确定选型自由度和团队事实。
+- Framework boundary（候选，修订）: 用户提出仅复用 JEECG 后端及成熟脚手架、自研造价前端。经前轮讨论，优先验证 JEECG 的租户、用户、组织、角色权限、日志及通用管理能力，专业业务/独立计算内核自主建设。可选择精简复用管理前端，尚未确认。原生 Spring Boot 自建作为复用收益不足或门禁不通过时的备选，若依等需按具体版本重新评估。不能假设框架的租户套餐/角色就等同于 WCP 企业内可配置 RBAC 与项目授权，也不能假设新增业务表及自定义 SQL 自动隔离。MyBatis-Plus 与框架版本适配待核。
+- Verification: 未运行 benchmark、真实工程计算对照或框架兼容试验。JEECG 复用门禁：① 许可、版本、安全、升级及依赖审查；② 自研前端通过 API 登录和调用；③ 部署内子公司隔离、可配置操作权限及项目授权（含总部显式授权）、自定义 SQL/任务/导出越权负例；④ MySQL 8.4 真实迁移及 authenticated write/read；⑤ 独立 Java 计算内核无框架依赖并通过代表性十进制/舍入/规则对照。核查实际团队维护及底座改造代价；不通过则复审，不能为继承框架牺牲业务或安全边界。
+- Approval: AD-002 尚为候选；D-025 确定开放选型，D-026/AD-003/004 确定交付方式及数据库首选。用户提出复用 JEECG，优先验证而非已完成底座采用。
 
 ### 整套技术栈初始候选（非批准技术基线）
 
 | 层次 | 候选 | 理由与待核 |
 | --- | --- | --- |
-| 语言 / 运行时 | Java LTS，优先 Temurin 25 | 21/25 兼容及部署支持评估；不绑定 Oracle 商业许可 |
-| 后端 | 原生 Spring Boot 4.x 稳定维护线，Spring MVC / Security | 适配模块化单体、事务及企业服务；具体 BOM 待验证 |
+| 语言 / 运行时 | Java LTS（候选） | 按 JEECG 版本、JDK 发行版支持及实际部署兼容性确定；不预定 25 |
+| 后端 | JEECG 后端 + Spring Boot，优先验证 | 自研造价业务与前端；复用通用底座；具体认证组件/BOM 待核，原生 Spring Boot 为备选 |
 | 计算内核 | 纯 Java + BigDecimal | 单一服务端权威实现；精度与 .NET 参考结果逐项验证 |
 | 前端 | React + TypeScript + Vite 为候选；Vue 3 + TypeScript + Vite 为同级合理备选 | 不预判 React 必然更快；团队实际熟悉度、定额树表、键盘、中文输入、剪贴板/虚拟化 PoC 比较。TanStack Table/Virtual 或成熟数据网格按功能、许可与实测选定 |
-| 数据库 | PostgreSQL 18 维护系列优先评估 | 19 于 2026-11-19 发布，18 更长时间运行验证；NUMERIC、事务和行安全能力符合候选需求；与驱动、托管环境、备份恢复核查。不是已定数据库 |
+| 数据库 | MySQL 8.4 LTS + InnoDB（已确认首选） | AD-004；JEECG 兼容、补丁版本、隔离与性能待验证；不同时支持 PostgreSQL |
 | 持久化 | MyBatis / MyBatis-Plus + 显式 SQL；Flyway | 复用经验与查询可控；待和 JPA、Spring JDBC 等按数据访问特征比较；权限、租户防护不可只依赖拦截器 |
 | API / 文件 | REST / OpenAPI；Apache POI 为 Excel 候选，文件存储接口 | 明确契约、版本与输出；模板、体量、许可证、存储与备份待专项确认 |
-| 工程 | Maven Wrapper、pnpm、JUnit 5 或与所选 BOM 兼容的 JUnit 代际、Testcontainers、Playwright；容器化单体 + PostgreSQL | 依赖版本、构建环境、CI 和部署位置待核；Python 可用于数据转换、验证辅助，不建设第二套在线业务服务 |
-| 中间件 | 不预置 Redis、消息队列、网关、K8s | 真实需求触发；计算与批量输出并发受控 |
+| 工程 | Maven Wrapper、pnpm、JUnit 5 或与所选 BOM 兼容的 JUnit 代际、Testcontainers、Playwright；容器化单体 + MySQL | 依赖版本、构建环境、CI 和部署位置待核；Python 可用于数据转换、验证辅助，不建设第二套在线业务服务 |
+| 中间件 | Redis 按 JEECG 实际依赖评估；不预置消息队列、网关、K8s | 不为假想负载引入额外设施；计算与批量输出并发受控 |
 
 外部依据（2026-12-03 查询；仅支持客观技术能力，不证明 WCP 性能、团队效率或完整兼容）：
 - [Java BigDecimal](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html)、[Temurin 支持](https://adoptium.net/support/)、[Java 支持路线图](https://www.oracle.com/java/technologies/java-se-support-roadmap.html)。
@@ -76,7 +108,7 @@ flowchart TD
     Business --> Core["独立领域计算内核"]
     Business --> Persistence["模块自有持久化适配"]
   end
-  Persistence --> Data["关系数据存储（待选型）"]
+  Persistence --> Data["MySQL（首选，兼容性待验）"]
   Persistence --> Files["文件存储（待选型）"]
 ```
 
@@ -88,13 +120,13 @@ flowchart TD
 | --- | --- | --- |
 | 后端与计算引擎 | 开放选型及团队背景已确认；AD-002 候选，精度、规则执行、测试与计算内核进一步论证 | [PROPOSED] |
 | 前端 | 框架、TypeScript、造价书密集表格、交互性能、状态和保存恢复 | [UNKNOWN] |
-| 数据架构 | 关系数据库、ORM/SQL、领域模型、模块数据所有权、版本与迁移 | [UNKNOWN] |
+| 数据架构 | MySQL 首选已确认（AD-004）；ORM/SQL、领域模型、数据所有权、版本、迁移及容量实测 | 部分 [ADOPTED] |
 | 接口与模块 | 业务模块、依赖方向、API 契约、计算与保存一致性 | [UNKNOWN] |
 | SaaS 基础设施 | 认证、可配置 RBAC、企业隔离、单位工程编辑占用及共享数据并发 | [UNKNOWN] |
 | 报表及文件 | Excel 优先、模板与快照、导入包和成果存储、PDF 扩展 | [UNKNOWN] |
-| 工程与部署 | 构建、测试、运行环境、可观测、备份恢复、CI/CD | [UNKNOWN] |
+| 工程与部署 | 集团专属部署方向已确认（AD-003）；构建、测试、运行环境、可观测、备份恢复、CI/CD | 部分 [ADOPTED] |
 
-Harness 对绿地项目默认建议单进程模块化单体、六边形边界、模块数据所有权、PostgreSQL、tenant-scoped auth、/api/v1 REST、稳定健康及错误契约，作为下一轮设计依据。除 AD-001 已明确的原则外，未将这些具体技术选项标为已采纳；若需要偏离方法论默认值，应说明原因及兼容的验收方式。
+Harness 对绿地项目默认建议单进程模块化单体、六边形边界、模块数据所有权、PostgreSQL、tenant-scoped auth、/api/v1 REST、稳定健康及错误契约，作为下一轮设计依据。AD-001/003/004 已确认方向；MySQL 对默认 PostgreSQL 的偏离及相应验收方式见 AD-004，其余具体选项仍需论证。
 
 团队能力和开放选型已确认（D-025）；既有可复用基础设施、客户部署及运维要求尚未确认（OQ-13）。待确定技术时查证官方版本、支持周期、许可及兼容性；不预填未经核实的版本号。计算、数据及前端密集编辑采用真实样本或代表性用例验证。
 
@@ -106,4 +138,4 @@ Harness 对绿地项目默认建议单进程模块化单体、六边形边界、
 
 ## 7. 当前状态及交接
 
-总体架构尚在讨论中。功能地图分组为候选，具体模块及技术栈仍需评审。未生成完整 blueprint-set/v1 manifest；Harness 官方机械校验、独立冷评审、真实运行及宿主验证尚未执行。下一步：评审 AD-002 后端语言及框架候选，深入讨论计算内核设计，再逐步确认前端、数据架构及其他技术决策；完整蓝图批准后再进入 dev-mvp。
+总体架构尚在讨论中。功能地图分组为候选，具体模块及技术栈仍需评审。未生成完整 blueprint-set/v1 manifest；Harness 官方机械校验、独立冷评审、真实运行及宿主验证尚未执行。下一步：围绕 AD-002 验证计划、计算内核和规则驱动边界，随后逐步确认前端、数据架构及其他技术决策；完整蓝图批准后再进入 dev-mvp。
