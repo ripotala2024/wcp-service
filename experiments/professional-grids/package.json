@@ -1,0 +1,24 @@
+{
+  "name": "wcp-grid-poc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "test": "node probe.mjs"
+  },
+  "dependencies": {
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "@visactor/vtable": "1.26.8",
+    "@visactor/vtable-editors": "1.26.8",
+    "ag-grid-community": "36.3.0",
+    "ag-grid-enterprise": "36.3.0",
+    "ag-grid-react": "36.3.0"
+  },
+  "devDependencies": {
+    "vite": "7.1.2",
+    "playwright": "1.56.1",
+    "typescript": "5.9.2"
+  }
+}

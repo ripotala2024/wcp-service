@@ -1,0 +1,42 @@
+name: WCP professional grid PoC
+on:
+  push:
+    branches: [poc/professional-grids]
+    paths: ['experiments/professional-grids/**','.github/workflows/professional-grid-poc.yml']
+permissions:
+  contents: read
+jobs:
+  grid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [vtable, aggrid]
+    defaults:
+      run:
+        working-directory: experiments/professional-grids
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned direct dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser probe
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          npm run dev -- --port 4173 > vite.log 2>&1 &
+          for i in {1..30}; do if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi; sleep 1; done
+          npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grid-${{ matrix.engine }}
+          path: |
+            experiments/professional-grids/grid-*.png
+            experiments/professional-grids/vite.log
+            experiments/professional-grids/package-lock.json
