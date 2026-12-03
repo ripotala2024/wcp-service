@@ -72,4 +72,4 @@ MVP 不实现内河、疏浚完整计价，不追求一次性替代旧软件全�
 
 领域资料基准：[wcp-docs@d2907c85](https://github.com/ripotala2024/wcp-docs/tree/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc)。Harness 基准：[lingmiao-marketplace@bd00c65f](https://github.com/ripotala2024/lingmiao-marketplace/tree/bd00c65fb1502378430804a895d3fe15a4a74034)。
 
-历史方案不自动覆盖本轮已确认决策。已有原型设计承接已确认；产品简报整体批准仍待记录。进入 PRD 讨论，之后形成正式功能地图与总体架构，再制定 MVP 实施计划。本文件不是完整 blueprint-set，未运行正式校验器。
+历史技术方案均为待审候选（D-020），不自动覆盖本轮已确认决策，也不反推产品需求。关键技术选型须从真实场景、业务约束、替代方案及验证证据出发。已有原型设计承接已确认；产品简报整体批准仍待记录。进入 PRD 讨论，之后形成正式功能地图与总体架构，再制定 MVP 实施计划。本文件不是完整 blueprint-set，未运行正式校验器。

@@ -4,7 +4,7 @@ title: WCP 产品发现记录
 contractVersion: dev-discover/v1
 createdAt: 2026-12-03
 inputKinds: [natural-language, existing-project, existing-prototype, research]
-sourceRefs: [src-01, src-02, src-03, src-04, src-05, src-06, src-07, src-08, src-09, src-10, src-11, src-12, src-user, src-method]
+sourceRefs: [src-01, src-02, src-03, src-04, src-05, src-06, src-07, src-08, src-09, src-10, src-11, src-12, src-13, src-14, src-user, src-method]
 sourceCommit: d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc
 implementationState: greenfield
 knowledgeState: partial
@@ -38,6 +38,8 @@ next: [dev-blueprint]
 | src-10 | [计算验收样例与黄金数据目录](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E4%B8%9A%E5%8A%A1%E4%B8%8E%E8%A1%A8%E5%85%B3%E7%B3%BB%E6%A2%B3%E7%90%86/19-%E8%AE%A1%E7%AE%97%E9%AA%8C%E6%94%B6%E6%A0%B7%E4%BE%8B%E4%B8%8E%E9%BB%84%E9%87%91%E6%95%B0%E6%8D%AE%E7%9B%AE%E5%BD%95.md) | §2、§8、§11 | 真实保存样例不等于端到端黄金样例，沿海预算和概算待建 |
 | src-11 | [项目原有约束](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E6%B0%B4%E8%BF%90%E5%B7%A5%E7%A8%8B%E9%80%A0%E4%BB%B7-%E5%86%AC%E6%9C%88/CLAUDE.md) | P-1–P-5、对账精度及授权边界 | 计算正确性原则；历史授权阻塞由本轮客户确认更新，外部分发不自动获准 |
 | src-12 | [历史报价范围](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E6%B0%B4%E8%BF%90%E5%B7%A5%E7%A8%8B%E9%80%A0%E4%BB%B7-%E5%86%AC%E6%9C%88/outputs/%E5%B7%A5%E4%BD%9C%E9%87%8F%E8%AF%84%E4%BC%B0/05-%E6%B0%B4%E8%BF%90%E9%80%A0%E4%BB%B7Web%E7%B3%BB%E7%BB%9F%E6%8A%A5%E4%BB%B7%E5%8D%95-44%E4%B8%87%E5%85%83%E4%BC%98%E6%83%A0%E7%89%88.md) | §三.2 | 三专业三阶段按依据适用范围启用；不是12月底MVP承诺 |
+| src-13 | [2026-11-18 技术架构设计](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/水运工程造价-冬月/01-正式开发基线/02-正式开发文件/02-技术架构设计.md#L35-L46) | 文档转述用户确认：首期不做离线、自动保存、断网不丢已填数据；[§5.3](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/水运工程造价-冬月/01-正式开发基线/02-正式开发文件/02-技术架构设计.md#L385-L398) 给出一种实现建议 |
+| src-14 | [2026-11-27 技术架构选型](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/造价项目技术架构设计文档/技术架构选型.md#L134-L138) | 后续文档称弱网续编与局部预览为硬需求；其所引原始产品需求及阻塞项确认单未找到，扩展范围尚未独立核实 |
 | src-user | 本轮用户逐项确认（对话，2026-12-03） | 商业目标、SaaS、试用、范围、数据授权 | 用户确认；不等同独立法律审查或实际验收 |
 | src-method | [dev-discover](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-discover/SKILL.md)、[dev-blueprint](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-blueprint/SKILL.md) | 发现与产品简报方法论 | 固定 commit，实际阅读 |
 
@@ -88,6 +90,7 @@ next: [dev-blueprint]
 | D-017 | confirmed | 以 wcp-docs 根目录固定版本 index.html（blob 53a8ec81f9bb991b05afc16e5863c369a494d6df）作为产品设计基线；继承信息架构、页面布局和核心交互，用户明确认可且说明已长期打磨。详见 [原型基线](../../prototypes/wcp/prototype-baseline.json)。设计承接批准不等于运行验收 |
 | D-018 | confirmed | 用户明确表示企业内按权限决定项目访问，并认可 MVP 方案 B：轻量级可配置 RBAC（默认角色模板、自定义角色、成员/角色分配、功能操作权限和项目访问范围），企业隔离为基础；不引入复杂组织层级、部门/用户组、字段级权限及多级审批。具体角色模板、授权默认值、组合策略、认证及多人编辑方式待细化 |
 | D-019 | confirmed | 用户认可单位工程级协作方案 B：同一项目不同单位工程可以由获授权人员并行编制；同一单位工程同一时间仅一人编辑，其他有权限人员可查看；共享单价、费率及项目级费用需要独立的冲突保护。不做同一单位工程实时多人共同编辑。历史参考 src-03/H2 §8.3；编辑占用释放与异常恢复方式、技术机制待细化 |
+| D-020 | confirmed | 用户要求批判性使用历史资料：部分技术方案由同事与 AI 讨论形成，可能缺乏充分的项目或技术理解。不得将其直接当作本项目已定架构；必须区分业务目标、原始证据、转述的确认与技术候选，独立评估技术取舍，关键主张经证据或验证支撑后再采用。此决策不代表批准任何具体技术栈或离线范围 |
 
 [assumption] 公共能力划分、外部企业试点作为过渡、具体成功指标、最低必要 SaaS 能力是建议；详见 [产品简报](product-brief.md) 与 [未决问题](open-questions.md)。未经批准不视为正式范围。
 
