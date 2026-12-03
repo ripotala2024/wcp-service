@@ -1,6 +1,6 @@
 ---
 title: WCP 总体架构
-version: "0.10"
+version: "0.11"
 status: review-draft
 updatedAt: 2026-12-03
 sourceRevision: 34399a340cb40c786745f879d9434b94cf562eb5
@@ -8,7 +8,7 @@ discoveryRef: discovery:wcp
 ---
 # WCP 总体架构（Architecture）
 
-> 本文件是渐进式架构讨论记录。AD-001、AD-003/004、AD-005/006 架构方向已确认；AD-002 JEECG 底座仍待验证；AD-007 React + TypeScript + Vite 方向已确认，VTable 为暂定首选，AG Grid Enterprise 为备选，基础浏览器 PoC 双方 16/16 通过，完整专业交互验收待完成。QLExpress 4 为已确认首选，EvalEx 为备选；生产版本、精度、安全、全量业务规则及页面验收门禁仍待完成。非完整已批准蓝图。
+> 本文件是渐进式架构讨论记录。AD-001、AD-003/004、AD-005/006 架构方向已确认；AD-002 JEECG 底座仍待验证；AD-007 React + TypeScript + Vite 方向已确认，VTable 为暂定首选，AG Grid Enterprise 为备选，基础浏览器 PoC 双方 16/16 通过，完整专业交互验收待完成。QLExpress 4 为已确认首选，EvalEx 为备选；生产版本、精度、安全、全量业务规则及页面验收门禁仍待完成。AD-008 数据领域模型方向待评审。非完整已批准蓝图。
 
 ## 1. 架构输入与决策权威
 
@@ -120,6 +120,16 @@ discoveryRef: discovery:wcp
 - PoC evidence: [专业表格验证记录](evidence/professional-grid-poc.md)。第一次可执行浏览器对比 VTable 10/16、AG Grid 16/16；VTable 失败源于测试适配代码的坐标/编辑器回调错误，已按固定版本 API 修正，复测 CI 47121894967 两个任务均 16/16 通过，原失败的编辑、粘贴、点击联动均通过。实际 IME、完整工作台交互、可访问性、真实后端保存及生产性能仍待验证；不能将基础 PoC 当作完整验收。
 - Sources: [React 官方 SPA 构建指南](https://react.dev/learn/build-a-react-app-from-scratch)、[VTable MIT 与 React](https://github.com/VisActor/VTable)、[VTable 树形](https://github.com/VisActor/VTable/blob/develop/docs/assets/demo/zh/table-type/list-table-tree.md)、[复制粘贴](https://github.com/VisActor/VTable/blob/develop/docs/assets/demo/zh/interaction/copy-paste-cell-value.md)、[AG Grid 功能/许可](https://www.ag-grid.com/license-pricing/)、[TanStack Table Virtualization](https://tanstack.com/table/latest/docs/framework/react/guide/virtualization)；本次仅核查官方文档/源码，不宣称集成验证。
 
+### AD-008 — WCP 自主领域数据模型与来源映射
+
+- Status: [PROPOSED]
+- Binds: FEAT-01–16 的数据所有权、业务身份、标准/工程/结果边界、导入映射和计算复现；AD-003/004/005/006。
+- Prevents: 照搬原厂混合输入/结果的物理表、动态专业建表、按单一编号跨库误关联、盲目移植 PostgreSQL DDL，以及重新建模丢失来源与对账锚点。
+- Rule（候选）: 新建 WCP 领域模型，旧表/字段/业务键通过独立版本化导入映射与血缘保留；五类逻辑责任域为平台授权、来源发布、标准及计价配置、工程业务、计算与成果，不要求独立物理库。标准不可变版本引用+必要工程采用信息；单位工程独立计价环境、造价书节点与定额实例分开、共享价格/费率版本与局部覆盖分开；输入修订、计算运行、权威结果和报表快照独立生命周期。固定稳定核心结果与专业费用结构化扩展作为待测方案，避免运行时动态建表或通用 JSON/EAV 承载全部业务。按实际关系设置约束及租户防护、显式十进制和幂等并发；物理命名、表数、ID 类型、字段精度、快照/历史保留、索引及 ORM 待设计。
+- Trade-off: 直接沿用旧表可减初期映射工作但继承单机实现限制；彻底重建不维护来源增加语义丢失风险。选择新模型+来源映射的额外成本是可测试转换及证据治理；用代表沿海真实用例证明收益，不提前建设全量通用数据平台。费用明细长表、固定宽表、JSON 及混合布局按查询、报表、可追溯性及存储实测比较。
+- Evidence / Verification: [数据架构与领域逻辑模型讨论稿](data-model.md) 比较历史三条路线，核对原始 schema/关系注册表（发现 PJ_TermRationFee 键登记不一致）、专业动态费用表及规则数据关系。未修改原库，未执行 MySQL DDL、全量字段映射、完整数据导入、真实工程复算或性能测试。后续以沿海普通子目真实纵切及版本/地区/隔离反例验证（OQ-17/19）。
+- Approval: 待用户确认模型路线与责任边界；不冻结物理 ER、价格优先级及结果历史策略。
+
 ### 整套技术栈初始候选（非批准技术基线）
 
 | 层次 | 候选 | 理由与待核 |
@@ -163,7 +173,7 @@ flowchart TD
 | --- | --- | --- |
 | 后端与计算引擎 | 开放选型及团队背景已确认；AD-002 候选；AD-005/006 方向已确认，完整规则语义、发布、精度、安全和界面验收待完成 | [PROPOSED] |
 | 前端 | AD-007：React SPA 已确认；VTable 暂定首选，核心交互及状态/保存恢复待验证 | 部分 [ADOPTED] |
-| 数据架构 | MySQL 首选已确认（AD-004）；ORM/SQL、领域模型、数据所有权、版本、迁移及容量实测 | 部分 [ADOPTED] |
+| 数据架构 | MySQL 首选已确认（AD-004）；自主领域模型与来源映射 AD-008 候选；ORM/SQL、物理模型、版本、迁移及容量实测待细化 | 部分 [ADOPTED] |
 | 接口与模块 | 业务模块、依赖方向、API 契约、计算与保存一致性 | [UNKNOWN] |
 | SaaS 基础设施 | 认证、可配置 RBAC、企业隔离、单位工程编辑占用及共享数据并发 | [UNKNOWN] |
 | 报表及文件 | Excel 优先、模板与快照、导入包和成果存储、PDF 扩展 | [UNKNOWN] |
@@ -181,4 +191,4 @@ Harness 对绿地项目默认建议单进程模块化单体、六边形边界、
 
 ## 7. 当前状态及交接
 
-总体架构尚在讨论中。功能地图分组为候选，具体模块及技术栈仍需评审。未生成完整 blueprint-set/v1 manifest；Harness 官方机械校验、独立冷评审、完整产品运行及宿主验证尚未执行；AD-005 表达式组件局部 PoC 已实际执行。下一步：专业表格交互 PoC；保留 AD-002 底座验证计划和 AD-005/006 实施门禁，随后确认数据架构及其他技术决策；完整蓝图批准后再进入 dev-mvp。
+总体架构尚在讨论中。功能地图分组为候选，具体模块及技术栈仍需评审。未生成完整 blueprint-set/v1 manifest；Harness 官方机械校验、独立冷评审、完整产品运行及宿主验证尚未执行；AD-005 表达式组件局部 PoC 已实际执行。下一步：确认 AD-008 数据架构路线，再细化计价配置、工程实例及结果版本/存储；保留 AD-002 底座验证计划和 AD-005/006/007 实施门禁，随后确认其他技术决策；完整蓝图批准后再进入 dev-mvp。
