@@ -1,13 +1,13 @@
 ---
 title: WCP 水运工程造价 SaaS 系统
 version: "1.0"
-status: review-draft
+status: product-baseline-approved
 updatedAt: 2026-12-03
 discoveryRef: discovery:wcp
 ---
 # 产品简报（Product Brief）
 
-> V1.0 评审稿。核心战略和范围已经逐项确认；整份简报的整体批准尚未记录。本文说明为什么做、为谁做、交付什么价值，不替代 PRD 或架构。决策来源与未决事项分别见[发现记录](discovery-record.md)及[未决问题](open-questions.md)。
+> V1.0 产品级基线。用户已确认整体产品方向与范围（D-024）；候选量化指标、专业适用细节及实施验收待核。本文说明为什么做、为谁做、交付什么价值，不替代 PRD 或架构。决策来源与未决事项分别见[发现记录](discovery-record.md)及[未决问题](open-questions.md)。
 
 ## 1. 建设背景与问题
 
@@ -72,4 +72,4 @@ MVP 不实现内河、疏浚完整计价，不追求一次性替代旧软件全�
 
 领域资料基准：[wcp-docs@d2907c85](https://github.com/ripotala2024/wcp-docs/tree/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc)。Harness 基准：[lingmiao-marketplace@bd00c65f](https://github.com/ripotala2024/lingmiao-marketplace/tree/bd00c65fb1502378430804a895d3fe15a4a74034)。
 
-历史技术方案均为待审候选（D-020），不自动覆盖本轮已确认决策，也不反推产品需求。关键技术选型须从真实场景、业务约束、替代方案及验证证据出发。已有原型设计承接已确认；产品简报整体批准仍待记录。进入 PRD 讨论，之后形成正式功能地图与总体架构，再制定 MVP 实施计划。本文件不是完整 blueprint-set，未运行正式校验器。
+历史技术方案均为待审候选（D-020），不自动覆盖本轮已确认决策，也不反推产品需求。关键技术选型须从真实场景、业务约束、替代方案及验证证据出发。已有原型设计承接及产品级简报/PRD 已确认（D-017/D-024）；关联[PRD](prd.md)及[功能地图](feature-map.md)，接下来独立论证总体架构、确认完整蓝图，再制定 MVP 实施计划。本文件不是完整 blueprint-set，未运行正式校验器。

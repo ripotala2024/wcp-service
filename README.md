@@ -8,18 +8,19 @@
 
 ## 产品文档
 
-- [产品简报（V1.0 评审稿）](docs/product/wcp/product-brief.md)
+- [产品简报（V1.0 产品级基线）](docs/product/wcp/product-brief.md)
 - [产品发现记录](docs/product/wcp/discovery-record.md)
 - [未决问题](docs/product/wcp/open-questions.md)
 - [原型基线（设计承接已批准）](docs/prototypes/wcp/prototype-baseline.json) · [视觉交互契约](docs/prototypes/wcp/visual-contract.md)
-- [产品需求文档（PRD 讨论稿）](docs/product/wcp/prd.md)
+- [产品需求文档（PRD V1.0 产品级基线）](docs/product/wcp/prd.md)
+- [功能地图（V0.1 评审稿）](docs/product/wcp/feature-map.md)
 
-产品方向及已确认决策以产品发现记录和获批的产品简报为准。根目录 index.html 已获用户批准为产品设计基线；实际浏览器及机械验收仍未运行。产品简报整体批准、PRD 评审、功能地图、架构及 MVP 实施规划尚未完成。
+产品方向及已确认决策以产品发现记录和获批的产品简报为准。根目录 index.html 已获用户批准为产品设计基线；实际浏览器及机械验收仍未运行。产品简报、PRD 产品级基线已确认；功能地图候选已形成，总体架构、完整蓝图验收及 MVP 实施规划尚未完成。
 
 ## 来源与方法
 
 - 领域资料：[wcp-docs@d2907c85](https://github.com/ripotala2024/wcp-docs/tree/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc)
 - 灵妙 Harness：[lingmiao-marketplace@bd00c65f](https://github.com/ripotala2024/lingmiao-marketplace/tree/bd00c65fb1502378430804a895d3fe15a4a74034)
-- 方法：dev-discover / dev-blueprint。正式文档按 Harness 目录约定存放；研究运行器、蓝图完整性校验和宿主验收尚未执行。
+- 方法：dev-discover / dev-prototype / dev-blueprint。正式文档按 Harness 目录约定存放；研究运行器、蓝图完整性校验和宿主验收尚未执行。
 
 本仓库仅初始化产品文档，不复制原软件、逆向数据库、真实工程原始数据或定额包，不提前确定技术栈。正式使用和分发数据须遵守客户确认的授权范围。
