@@ -1,6 +1,6 @@
 ---
 title: WCP 总体架构
-version: "0.9"
+version: "0.10"
 status: review-draft
 updatedAt: 2026-12-03
 sourceRevision: 34399a340cb40c786745f879d9434b94cf562eb5
@@ -8,13 +8,13 @@ discoveryRef: discovery:wcp
 ---
 # WCP 总体架构（Architecture）
 
-> 本文件是渐进式架构讨论记录。AD-001、AD-003/004、AD-005/006 架构方向已确认；AD-002 JEECG 底座仍待验证；AD-007 React + TypeScript + Vite 方向已确认，专业表格待实测。QLExpress 4 为已确认首选，EvalEx 为备选；生产版本、精度、安全、全量业务规则及页面验收门禁仍待完成。非完整已批准蓝图。
+> 本文件是渐进式架构讨论记录。AD-001、AD-003/004、AD-005/006 架构方向已确认；AD-002 JEECG 底座仍待验证；AD-007 React + TypeScript + Vite 方向已确认，VTable 为暂定首选，AG Grid Enterprise 为备选，交互验收待完成。QLExpress 4 为已确认首选，EvalEx 为备选；生产版本、精度、安全、全量业务规则及页面验收门禁仍待完成。非完整已批准蓝图。
 
 ## 1. 架构输入与决策权威
 
 - [产品简报 V1.0](../../product/wcp/product-brief.md)、[PRD V1.2](../../product/wcp/prd.md)、[功能地图 V0.3](../../product/wcp/feature-map.md)。
 - [原型基线](../../prototypes/wcp/prototype-baseline.json)：设计承接已批准，实际浏览器状态和视觉验收 NOT_RUN。
-- [发现决策](../../product/wcp/discovery-record.md) D-001–D-031；特别是 D-020 要求批判性审查历史技术方案。历史架构中的技术栈、双引擎、离线实现及旧 DDL 不是本项目的已采纳约束。
+- [发现决策](../../product/wcp/discovery-record.md) D-001–D-032；特别是 D-020 要求批判性审查历史技术方案。历史架构中的技术栈、双引擎、离线实现及旧 DDL 不是本项目的已采纳约束。
 - 灵妙 Harness：固定于 lingmiao-marketplace@bd00c65f，[ADR-0006 §五](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/docs/decisions/0006-aib-native-prototype-driven-workflow.md#L133-L160)、[dev-blueprint 架构契约](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-blueprint/references/artifact-composition.md)、[dev-mvp](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-mvp/SKILL.md)。
 
 绿地项目，以客户内部沿海三阶段试用为近期交付目标，长期面向行业多企业 SaaS。优先降低业务计算错误与数据一致性风险，而非假定大规模分布式负载。目标日期不等于已证明交付可行性。
@@ -109,14 +109,15 @@ discoveryRef: discovery:wcp
 
 ### AD-007 — React 专业工作台与独立表格适配
 
-- Status: [ADOPTED]（前端技术方向；表格、状态组件、版本及采购待验证/选择）
+- Status: [ADOPTED]（前端技术方向；VTable 暂定首选，组件验收/版本及采购待定）
 - Binds: FEAT-04/05/07–12/14/17 的 PC Web 工作台、编辑交互、前端状态和后端接口；D-017 原型承接、D-021 自动保存/断网保护、D-029 可解释计算。
 - Prevents: 为复用 JEECG 后端被迫继承其前端架构；将造价书当普通 CRUD 表格；采用通用电子表格自行重算权威金额；表格组件、局部状态及持久化协议互相绑死；只比较渲染 FPS 而忽略真实编辑质量和商用许可。
 - Rule: 造价业务端采用 React + TypeScript（strict）+ Vite，采用客户端 SPA、独立对接 Java API；不默认引入 Next.js/SSR/RSC 或 Node 生产应用服务器。React Router + TanStack Query 管理路由及服务端查询；Zustand 或小型局部 store 持有选中行、展开、编辑会话/待提交输入等工作台状态（具体库及版本待核）。不复制整个服务端数据为全局状态，也不以查询缓存代替有确认的持久化。维护明确输入草稿、保存确认、权威计算结果及版本；前端十进制传输避免 Number 改写精度，不自行实现权威计价；服务器结果以输入修订匹配后局部更新。采用原型视觉令牌与通用组件（候选 Ant Design 的必要控件或轻量组件库，待设计审查）；高密度专业表格独立选型。管理后台前端是否精简复用 JEECG Vue 视复用收益、统一授权与维护成本决定，不强制两套前端。
 - Alternatives / Trade-off: D-030 用户确认团队 React、Vue 均可，近期偏爱 React。两者技术上均可，不能凭框架推断表格性能。独立 Java 后端、内部专业应用不以 SEO/SSR 为核心，SPA 更少运行时和部署单元；接受自行组装路由、数据获取和交互契约。Vue 3 保留可逆备选，不再无证据反复比较。现有原型交互方向受保护。
-- Grid candidates: ① 优先验证 VisActor VTable + React 封装（MIT、中文文档、Canvas 渲染、树形/编辑/复制粘贴）；Canvas 需重点验证中文 IME、焦点、键盘、辅助技术、定位 DOM 编辑器、行级更新/树形移动，不能只依赖组件演示。② AG Grid Enterprise 为成熟商业能力对照：Tree Data、区域选择及增强剪贴板为商业功能，需核实研发、SaaS/客户专属部署及再分发许可、采购成本；Community 不等于免费获得上述功能。③ TanStack Table + Virtual 为 headless 开源备选：已有树形展开及虚拟化方案，需更多自研编辑、选区/剪贴板、撤销及焦点交互，不优先全量自研。普通管理表格按需复用通用 UI，专业造价书使用同一套受控表格适配边界；不绑定完整 Excel 内核。
+- Grid candidates: ① 用户暂定首选 VisActor VTable + React 封装（MIT、中文文档、Canvas 渲染、树形/编辑/复制粘贴）；Canvas 需重点验证中文 IME、焦点、键盘、辅助技术、定位 DOM 编辑器、行级更新/树形移动，不能只依赖组件演示。② AG Grid Enterprise 为成熟商业备选及对照：Tree Data、区域选择及增强剪贴板为商业功能，需核实研发、SaaS/客户专属部署及再分发许可、采购成本；Community 不等于免费获得上述功能。③ TanStack Table + Virtual 为 headless 开源备选：已有树形展开及虚拟化方案，需更多自研编辑、选区/剪贴板、撤销及焦点交互，不优先全量自研。普通管理表格按需复用通用 UI，专业造价书使用同一套受控表格适配边界；不绑定完整 Excel 内核。
 - Verification: 先采用合成、不含客户数据的树形造价书测试夹具，对照已批准原型，测试 500/5000 行级（历史候选量级，非生产 SLA），固定列与滚动、展开/折叠、插入删除/移动、键盘连续编辑/Tab/Enter、中文输入法、复制粘贴与只读单元格拒绝、局部更新、主表-底部明细联动、撤销及保存失败后恢复、错误/陈旧/权限态、计算追踪入口、浏览器可访问性；测帧延迟、编辑响应、内存及实际开发适配量，明确运行设备、浏览器、版本。普通数据规模与压力场景分开；先完成等功能 PoC，不以大数据宣传替代实测。生产计算仍由 AD-005/006 管理。
-- Approval: 2026-12-03，用户认可 React + TypeScript + Vite 和对 VTable/AG Grid 先实测、优先开源方案的路线（D-031）；具体组件、辅助库、生产版本及采购仍待验证，不将试验结果等同于正式 UI 验收。
+- Approval: 2026-12-03，用户认可 React + TypeScript + Vite 及先实测、优先开源的路线（D-031），进一步认可暂定 VTable（D-032）；不是生产依赖最终验收。如无法解决核心交互问题，再评估 AG Grid Enterprise（须核实授权与预算），不默认采购。
+- PoC evidence: [专业表格验证记录](evidence/professional-grid-poc.md)。第一次可执行浏览器对比 VTable 10/16、AG Grid 16/16；VTable 失败源于测试适配代码的坐标/编辑器回调错误，已按固定版本 API 修正并触发复测，不能将测试代码缺陷当作组件功能结论。结果以证据记录为准。
 - Sources: [React 官方 SPA 构建指南](https://react.dev/learn/build-a-react-app-from-scratch)、[VTable MIT 与 React](https://github.com/VisActor/VTable)、[VTable 树形](https://github.com/VisActor/VTable/blob/develop/docs/assets/demo/zh/table-type/list-table-tree.md)、[复制粘贴](https://github.com/VisActor/VTable/blob/develop/docs/assets/demo/zh/interaction/copy-paste-cell-value.md)、[AG Grid 功能/许可](https://www.ag-grid.com/license-pricing/)、[TanStack Table Virtualization](https://tanstack.com/table/latest/docs/framework/react/guide/virtualization)；本次仅核查官方文档/源码，不宣称集成验证。
 
 ### 整套技术栈初始候选（非批准技术基线）
@@ -126,7 +127,7 @@ discoveryRef: discovery:wcp
 | 语言 / 运行时 | Java LTS（候选） | 按 JEECG 版本、JDK 发行版支持及实际部署兼容性确定；不预定 25 |
 | 后端 | JEECG 后端 + Spring Boot，优先验证 | 自研造价业务与前端；复用通用底座；具体认证组件/BOM 待核，原生 Spring Boot 为备选 |
 | 计算内核 | 纯 Java + BigDecimal + 受控表达式接口（QLExpress 4 首选，EvalEx 备选） | AD-005 已确认方向；局部 PoC 已通过，完整规则/安全/对拍待验证 |
-| 前端 | React + TypeScript + Vite（已确认方向） | D-030、AD-007；专业表格优先验证 VTable，对照 AG Grid Enterprise，TanStack Table/Virtual 备选；框架/组件具体版本待核 |
+| 前端 | React + TypeScript + Vite（已确认方向） | D-030、AD-007；专业表格暂定 VTable，AG Grid Enterprise 备选，TanStack Table/Virtual 备选；框架/组件具体版本待核 |
 | 数据库 | MySQL 8.4 LTS + InnoDB（已确认首选） | AD-004；JEECG 兼容、补丁版本、隔离与性能待验证；不同时支持 PostgreSQL |
 | 持久化 | MyBatis / MyBatis-Plus + 显式 SQL；Flyway | 复用经验与查询可控；待和 JPA、Spring JDBC 等按数据访问特征比较；权限、租户防护不可只依赖拦截器 |
 | API / 文件 | REST / OpenAPI；Apache POI 为 Excel 候选，文件存储接口 | 明确契约、版本与输出；模板、体量、许可证、存储与备份待专项确认 |
@@ -161,7 +162,7 @@ flowchart TD
 | 主题 | 核心讨论 | 状态 |
 | --- | --- | --- |
 | 后端与计算引擎 | 开放选型及团队背景已确认；AD-002 候选；AD-005/006 方向已确认，完整规则语义、发布、精度、安全和界面验收待完成 | [PROPOSED] |
-| 前端 | AD-007：React SPA 已确认；专业表格及状态/保存恢复待验证 | 部分 [ADOPTED] |
+| 前端 | AD-007：React SPA 已确认；VTable 暂定首选，核心交互及状态/保存恢复待验证 | 部分 [ADOPTED] |
 | 数据架构 | MySQL 首选已确认（AD-004）；ORM/SQL、领域模型、数据所有权、版本、迁移及容量实测 | 部分 [ADOPTED] |
 | 接口与模块 | 业务模块、依赖方向、API 契约、计算与保存一致性 | [UNKNOWN] |
 | SaaS 基础设施 | 认证、可配置 RBAC、企业隔离、单位工程编辑占用及共享数据并发 | [UNKNOWN] |
