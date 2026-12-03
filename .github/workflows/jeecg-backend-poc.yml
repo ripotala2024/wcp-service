@@ -1,0 +1,70 @@
+name: WCP JEECG backend PoC
+on:
+  push:
+    branches: [poc/jeecg-backend]
+    paths: ['experiments/jeecg-backend/**','.github/workflows/jeecg-backend-poc.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [schema, core]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout exact upstream JEECG
+        uses: actions/checkout@v4
+        with:
+          repository: jeecgboot/JeecgBoot
+          ref: 49c29032e18df784f1a75123d90647bc8f74cedb
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        if: matrix.test == 'core'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Start isolated MySQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          rootpw=$(openssl rand -hex 24)
+          apppw=$(openssl rand -hex 24)
+          echo "::add-mask::$rootpw"
+          echo "::add-mask::$apppw"
+          echo "WCP_ROOT_PASSWORD=$rootpw" >> "$GITHUB_ENV"
+          echo "WCP_APP_PASSWORD=$apppw" >> "$GITHUB_ENV"
+          echo "WCP_JDBC_URL=jdbc:mysql://127.0.0.1:13306/wcp_probe?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC" >> "$GITHUB_ENV"
+          docker run -d --name wcp-jeecg-mysql -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD="$rootpw" -e MYSQL_DATABASE=wcp_probe -e MYSQL_USER=wcp_app -e MYSQL_PASSWORD="$apppw" mysql:8.4
+          for i in {1..90}; do
+            if docker exec -e MYSQL_PWD="$rootpw" wcp-jeecg-mysql mysql -uroot -N -e "SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='wcp_probe'" 2>/dev/null | grep -q '^1$'; then
+              docker exec -e MYSQL_PWD="$rootpw" wcp-jeecg-mysql mysql -uroot -N -e "SELECT VERSION()"
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Import unmodified official system schema
+        if: matrix.test == 'schema'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No seed credentials are printed and no ports are exposed outside loopback.
+          docker exec -i -e MYSQL_PWD="$WCP_ROOT_PASSWORD" wcp-jeecg-mysql mysql -uroot --default-character-set=utf8mb4 < upstream/jeecg-boot/db/jeecgboot-mysql-5.7.sql
+          docker exec -e MYSQL_PWD="$WCP_ROOT_PASSWORD" wcp-jeecg-mysql mysql -uroot -N -e "SELECT 'WCP-JEECG SYSTEM_SCHEMA',COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='jeecg-boot'; SELECT 'WCP-JEECG SYSTEM_TABLE',TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='jeecg-boot' AND TABLE_NAME IN ('sys_user','sys_tenant','sys_user_tenant','sys_role','sys_user_role','sys_role_permission','sys_tenant_pack','sys_permission') ORDER BY TABLE_NAME"
+      - name: Compile actual JEECG core and exercise exact upstream interceptor
+        if: matrix.test == 'core'
+        shell: bash
+        run: |
+          set -euo pipefail
+          testdir=upstream/jeecg-boot/jeecg-boot-base-core/src/test/java/org/jeecg/config/mybatis
+          mkdir -p "$testdir"
+          cp experiments/jeecg-backend/WcpTenantProbeTest.java "$testdir/"
+          cd upstream/jeecg-boot
+          mvn -B -ntp -pl jeecg-boot-base-core -am -DskipTests=false -Dmaven.test.skip=false -Dtest=WcpTenantProbeTest -Dsurefire.failIfNoSpecifiedTests=false test
+      - name: Cleanup
+        if: always()
+        run: docker rm -f wcp-jeecg-mysql || true
