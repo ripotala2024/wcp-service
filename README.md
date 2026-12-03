@@ -1,0 +1,23 @@
+# WCP 水运工程造价 SaaS 系统
+
+面向水运工程造价行业的全新（Greenfield）Web SaaS 产品。由行业规范制定者的实际需求驱动，以客户内部试用与共创为起点，逐步替代传统桌面造价软件。
+
+## 当前里程碑
+
+2026 年 12 月底：沿海专业 MVP，覆盖预算、概算、估算三个计价阶段，尽可能覆盖适用业务功能，面向客户内部真实工程试算。尚非正式生产替代。
+
+## 产品文档
+
+- [产品简报（V1.0 评审稿）](docs/product/wcp/product-brief.md)
+- [产品发现记录](docs/product/wcp/discovery-record.md)
+- [未决问题](docs/product/wcp/open-questions.md)
+
+产品方向及已确认决策以产品发现记录和获批的产品简报为准。产品简报整体评审、原型基线复核、PRD、功能地图、架构及 MVP 实施规划尚未完成。
+
+## 来源与方法
+
+- 领域资料：[wcp-docs@d2907c85](https://github.com/ripotala2024/wcp-docs/tree/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc)
+- 灵妙 Harness：[lingmiao-marketplace@bd00c65f](https://github.com/ripotala2024/lingmiao-marketplace/tree/bd00c65fb1502378430804a895d3fe15a4a74034)
+- 方法：dev-discover / dev-blueprint。正式文档按 Harness 目录约定存放；研究运行器、蓝图完整性校验和宿主验收尚未执行。
+
+本仓库仅初始化产品文档，不复制原软件、逆向数据库、真实工程原始数据或定额包，不提前确定技术栈。正式使用和分发数据须遵守客户确认的授权范围。
