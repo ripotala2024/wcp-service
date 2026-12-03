@@ -1,0 +1,109 @@
+name: WCP JEECG real host PoC
+on:
+  push:
+    branches: [poc/jeecg-backend]
+    paths: ['experiments/jeecg-backend/host/**','.github/workflows/jeecg-host-poc.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: jeecgboot/JeecgBoot
+          ref: 49c29032e18df784f1a75123d90647bc8f74cedb
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build actual upstream monolith with fixture adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          # This is the upstream compile-time switch, not a new framework fork.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("upstream/jeecg-boot/jeecg-boot-base-core/src/main/java/org/jeecg/config/mybatis/MybatisPlusSaasConfig.java")
+          s=p.read_text()
+          a="OPEN_SYSTEM_TENANT_CONTROL = false;"
+          assert s.count(a)==1
+          p.write_text(s.replace(a,"OPEN_SYSTEM_TENANT_CONTROL = true;"))
+          PY
+          dest=upstream/jeecg-boot/jeecg-module-system/jeecg-system-start/src/main/java/org/jeecg/wcpprobe
+          mkdir -p "$dest"
+          cp experiments/jeecg-backend/host/WcpProbeFixture.java "$dest/"
+          cd upstream/jeecg-boot
+          mvn -B -ntp -Pdocker -pl jeecg-module-system/jeecg-system-start -am -DskipTests -Dmaven.test.skip=true package
+      - name: Start disposable MySQL and Redis
+        shell: bash
+        run: |
+          set -euo pipefail
+          rootpw=$(openssl rand -hex 24)
+          apppw=$(openssl rand -hex 24)
+          probepw=$(openssl rand -hex 24)
+          sig=$(openssl rand -hex 16)
+          for v in "$rootpw" "$apppw" "$probepw" "$sig"; do echo "::add-mask::$v"; done
+          echo "WCP_ROOT_PASSWORD=$rootpw" >> "$GITHUB_ENV"
+          echo "WCP_APP_PASSWORD=$apppw" >> "$GITHUB_ENV"
+          echo "WCP_PROBE_PASSWORD=$probepw" >> "$GITHUB_ENV"
+          echo "WCP_SIGNATURE_SECRET=$sig" >> "$GITHUB_ENV"
+          docker run -d --name wcp-host-mysql -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD="$rootpw" -e MYSQL_DATABASE=jeecg-boot -e MYSQL_USER=wcp_app -e MYSQL_PASSWORD="$apppw" mysql:8.4
+          docker run -d --name wcp-host-redis -p 127.0.0.1:16379:6379 redis:7.4
+          for i in {1..90}; do
+            if docker exec -e MYSQL_PWD="$rootpw" wcp-host-mysql mysql -uroot -N -e "SELECT VERSION()" 2>/dev/null | grep -q '^8.4'; then break; fi
+            sleep 1
+          done
+          docker exec -i -e MYSQL_PWD="$rootpw" wcp-host-mysql mysql -uroot --default-character-set=utf8mb4 < upstream/jeecg-boot/db/jeecgboot-mysql-5.7.sql
+          docker exec -e MYSQL_PWD="$rootpw" wcp-host-mysql mysql -uroot -N -e 'SELECT VERSION()'
+          command -v nginx >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq nginx)
+      - name: Boot real system-start with local dependencies and disabled optional features
+        shell: bash
+        run: |
+          set -euo pipefail
+          jar=$(find upstream/jeecg-boot/jeecg-module-system/jeecg-system-start/target -maxdepth 1 -name '*.jar' ! -name '*sources*' ! -name '*javadoc*' | head -n1)
+          test -n "$jar"
+          mkdir -p /tmp/wcp-host-upload
+          # Never activate default demo integrations; all runtime service addresses are local.
+          java -Xmx2g -jar "$jar" \
+            --spring.profiles.active=docker --server.address=127.0.0.1 --server.port=18080 \
+            '--spring.datasource.dynamic.datasource.master.url=jdbc:mysql://127.0.0.1:13306/jeecg-boot?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&tinyInt1isBit=false' \
+            --spring.datasource.dynamic.datasource.master.username=wcp_app --spring.datasource.dynamic.datasource.master.password="$WCP_APP_PASSWORD" \
+            --spring.data.redis.host=127.0.0.1 --spring.data.redis.port=16379 --spring.data.redis.password= \
+            --jeecg.redisson.address=127.0.0.1:16379 --spring.flyway.enabled=false \
+            --spring.quartz.auto-startup=false --jeecg.xxljob.enabled=false --spring.mail.timeJobSend=false \
+            --jeecg.ai-chat.enabled=false --jeecg.ai-rag.embed-store.host=127.0.0.1 --jeecg.ai-rag.embed-store.port=15432 \
+            --jeecg.firewall.lowCodeMode=prod --jeecg.firewall.dataSourceSafe=true \
+            --jeecg.jmreport.firewall.lowCodeMode=prod --jeecg.jmreport.firewall.dataSourceSafe=true \
+            --jeecg.signatureSecret="$WCP_SIGNATURE_SECRET" --jeecg.shiro.excludeUrls= \
+            --jeecg.path.upload=/tmp/wcp-host-upload --jeecg.path.webapp=/tmp/wcp-host-upload \
+            --spring.datasource.druid.stat-view-servlet.enabled=false --logging.level.root=INFO --logging.level.org.jeecg=INFO \
+            >/tmp/wcp-host.log 2>&1 &
+          echo $! >/tmp/wcp-host.pid
+          for i in {1..100}; do
+            if grep -q 'WCP-HOST FIXTURES_READY' /tmp/wcp-host.log && curl -fsS http://127.0.0.1:18080/jeecg-boot/sys/randomImage/readinesscheck >/dev/null; then
+              echo 'WCP-HOST SERVER_STARTED'
+              exit 0
+            fi
+            kill -0 "$(cat /tmp/wcp-host.pid)" || break
+            sleep 2
+          done
+          # Only exception classifications, not credentials or full seed output.
+          grep -E 'APPLICATION FAILED|Exception|Caused by:|WCP-HOST' /tmp/wcp-host.log | tail -n 35 | cut -c1-500 || true
+          exit 1
+      - name: Test authentication, tenant and project adapter, and edge allowlist
+        shell: bash
+        run: |
+          set -euo pipefail
+          nginx -c "$PWD/experiments/jeecg-backend/host/nginx.conf" -p /tmp/
+          python3 experiments/jeecg-backend/host/probe.py
+      - name: Cleanup
+        if: always()
+        run: |
+          if test -f /tmp/wcp-host.pid; then kill "$(cat /tmp/wcp-host.pid)" || true; fi
+          if test -f /tmp/wcp-probe-nginx.pid; then kill "$(cat /tmp/wcp-probe-nginx.pid)" || true; fi
+          docker rm -f wcp-host-mysql wcp-host-redis || true
