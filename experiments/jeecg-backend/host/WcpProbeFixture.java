@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Experiment-only fixture and authorization adapter. Not production code. */
@@ -76,6 +77,13 @@ class WcpProbeController {
     return new Scope(u.getId(),tenant);
   }
   private ResponseStatusException denied(){return new ResponseStatusException(HttpStatus.FORBIDDEN,"WCP denied");}
+  // Scoped to this adapter: do not let the upstream generic handler turn 403 into HTTP 200/code 500.
+  // Preserve the status and avoid exposing exception details; authorization checks remain unchanged.
+  @ExceptionHandler(ResponseStatusException.class)
+  public ResponseEntity<Map<String,Object>> rejected(ResponseStatusException failure){
+    return ResponseEntity.status(failure.getStatusCode()).body(Map.of(
+        "success",false,"code",failure.getStatusCode().value(),"error","WCP_REQUEST_REJECTED"));
+  }
   @GetMapping("/project/{id}")
   public Map<String,Object> read(@PathVariable("id") long id,@RequestHeader(name=CommonConstant.TENANT_ID,required=false)String tenant){
     Scope s=scope(tenant,"wcp:probe:read",id);
