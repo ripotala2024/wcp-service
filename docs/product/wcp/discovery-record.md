@@ -1,0 +1,96 @@
+---
+discoveryRef: discovery:wcp
+title: WCP 产品发现记录
+contractVersion: dev-discover/v1
+createdAt: 2026-12-03
+inputKinds: [natural-language, existing-project, existing-prototype, research]
+sourceRefs: [src-01, src-02, src-03, src-04, src-05, src-06, src-07, src-08, src-09, src-10, src-11, src-12, src-user, src-method]
+sourceCommit: d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc
+implementationState: greenfield
+knowledgeState: partial
+next: [dev-prototype, dev-blueprint]
+---
+# 产品发现记录
+
+## Goal and Problem
+
+[confirmed · src-user] 新建 WCP 绿地项目。客户是行业规范制定者但需要外购造价软件，希望自主拥有软件并以 SaaS 形态服务行业。远期现代化替代传统软件，近期客户共创，2026 年 12 月底上线沿海客户内部试用型 MVP。
+
+## Actors and Context
+
+[confirmed · src-user] 一线旧软件使用者是主要对接和试用对象，使用历史真实工程在新平台试算；不懂的规则向行业专家咨询。客户组织内部试用，远期运营多企业 SaaS。未来使用企业和复核人员是候选次级角色（src-03、src-04），权限和具体协作模式未确认。
+
+## Evidence
+
+来源读取日期 2026-12-03。以下固定在 wcp-docs 的 d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc，发布者为仓库资料作者，文件中的日期/版本以原文为准；资料使用范围按客户确认，许可证未独立核验。文档陈述为 observed（已读内容）或 reported（资料作者对实测/结论的报告），未重新执行的试验不能标为已独立验证。
+
+| 来源 | 固定版本文件 | 位置 | 证据与可信边界 |
+| --- | --- | --- | --- |
+| src-01 | [正式开发基线](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E6%B0%B4%E8%BF%90%E5%B7%A5%E7%A8%8B%E9%80%A0%E4%BB%B7-%E5%86%AC%E6%9C%88/01-%E6%AD%A3%E5%BC%8F%E5%BC%80%E5%8F%91%E5%9F%BA%E7%BA%BF/01-%E5%BD%93%E5%89%8D%E6%9C%89%E6%95%88%E8%B5%84%E6%96%99%E7%B4%A2%E5%BC%95.md) | §1–2、§4、§7 | 资料范围、证据等级与旧缺口；不等于产品验收 |
+| src-02 | [需求规格说明书](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E6%B0%B4%E8%BF%90%E5%B7%A5%E7%A8%8B%E9%80%A0%E4%BB%B7-%E5%86%AC%E6%9C%88/01-%E6%AD%A3%E5%BC%8F%E5%BC%80%E5%8F%91%E5%9F%BA%E7%BA%BF/02-%E6%AD%A3%E5%BC%8F%E5%BC%80%E5%8F%91%E6%96%87%E4%BB%B6/01-%E9%9C%80%E6%B1%82%E8%A7%84%E6%A0%BC%E8%AF%B4%E6%98%8E%E4%B9%A6.md) | §1.3 | 首期三专业三阶段的历史需求 |
+| src-03 | [首版核心功能、硬性要求与技术栈](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E9%80%A0%E4%BB%B7%E9%A1%B9%E7%9B%AE%E6%8A%80%E6%9C%AF%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1%E6%96%87%E6%A1%A3/00-%E9%A6%96%E7%89%88%E6%A0%B8%E5%BF%83%E5%8A%9F%E8%83%BD%E3%80%81%E7%A1%AC%E6%80%A7%E8%A6%81%E6%B1%82%E4%B8%8E%E6%8A%80%E6%9C%AF%E6%A0%88.md) | §1–4 | 历史实施建议、验收门禁；不是本项目已采纳技术栈 |
+| src-04 | [产品与业务说明](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E6%B0%B4%E8%BF%90%E5%B7%A5%E7%A8%8B%E9%80%A0%E4%BB%B7-%E5%86%AC%E6%9C%88/outputs/%E6%B0%B4%E8%BF%90%E9%80%A0%E4%BB%B7%E6%A0%B8%E7%AE%97%E7%B3%BB%E7%BB%9F%E4%BA%A7%E5%93%81%E4%B8%8E%E4%B8%9A%E5%8A%A1%E8%AF%B4%E6%98%8E.md) | §1–5、§12–14 | 造价编制旅程、独立编制记录与用户场景 |
+| src-05 | [计价类型与工程模块适用规则矩阵](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E6%B0%B4%E8%BF%90%E5%B7%A5%E7%A8%8B%E9%80%A0%E4%BB%B7-%E5%86%AC%E6%9C%88/outputs/%E7%B3%BB%E7%BB%9F%E9%87%8D%E5%BB%BA%E6%96%B9%E6%A1%88/10-%E8%AE%A1%E4%BB%B7%E7%B1%BB%E5%9E%8B%E4%B8%8E%E5%B7%A5%E7%A8%8B%E6%A8%A1%E5%9D%97%E9%80%82%E7%94%A8%E8%A7%84%E5%88%99%E7%9F%A9%E9%98%B5.md) | §3–8 | 沿海三阶段共享候选定额、项目表及费率；运行差异未全验 |
+| src-06 | [报表组成、阶段适用与功能设计](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E6%B0%B4%E8%BF%90%E5%B7%A5%E7%A8%8B%E9%80%A0%E4%BB%B7-%E5%86%AC%E6%9C%88/01-%E4%B8%89%E4%B8%93%E4%B8%9A%E4%B8%89%E8%AE%A1%E4%BB%B7%E9%98%B6%E6%AE%B5%E6%8A%A5%E8%A1%A8%E7%BB%84%E6%88%90%E4%B8%8E%E5%8A%9F%E8%83%BD%E8%AE%BE%E8%AE%A1.md) | §2–6 | 阶段报表差异；估算正式样式待核 |
+| src-07 | [标准规则发布包 v0](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E5%8F%91%E5%B8%83%E6%95%B0%E6%8D%AE/%E6%A0%87%E5%87%86%E8%A7%84%E5%88%99-v0/%E5%8F%91%E5%B8%83%E8%AF%B4%E6%98%8E.md) | §1–5 | 2026-11-18 数据包校验、待核条目，不等于正式出具 |
+| src-08 | [真实工程解析说明](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E9%80%86%E5%90%91%E6%95%B0%E6%8D%AE/%E6%95%B0%E6%8D%AE%E8%A7%A3%E6%9E%90/projects/README.md) | 内容、边界 | 已有真实工程数据及保存值；项目汇总字段可能未重算 |
+| src-09 | [南山深水码头单位工程样本](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E9%80%86%E5%90%91%E6%95%B0%E6%8D%AE/%E6%95%B0%E6%8D%AE%E8%A7%A3%E6%9E%90/projects/samples/%E5%8D%97%E5%B1%B1%E6%B7%B1%E6%B0%B4%E7%A0%81%E5%A4%B4/PJ_ProjectSection.tsv) | CostType、PriceRule、ProjectModel | 估算项目包含沿海与疏浚；只读抽样字段已核对 |
+| src-10 | [计算验收样例与黄金数据目录](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E4%B8%9A%E5%8A%A1%E4%B8%8E%E8%A1%A8%E5%85%B3%E7%B3%BB%E6%A2%B3%E7%90%86/19-%E8%AE%A1%E7%AE%97%E9%AA%8C%E6%94%B6%E6%A0%B7%E4%BE%8B%E4%B8%8E%E9%BB%84%E9%87%91%E6%95%B0%E6%8D%AE%E7%9B%AE%E5%BD%95.md) | §2、§8、§11 | 真实保存样例不等于端到端黄金样例，沿海预算和概算待建 |
+| src-11 | [项目原有约束](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E6%B0%B4%E8%BF%90%E5%B7%A5%E7%A8%8B%E9%80%A0%E4%BB%B7-%E5%86%AC%E6%9C%88/CLAUDE.md) | P-1–P-5、对账精度及授权边界 | 计算正确性原则；历史授权阻塞由本轮客户确认更新，外部分发不自动获准 |
+| src-12 | [历史报价范围](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/%E6%B0%B4%E8%BF%90%E5%B7%A5%E7%A8%8B%E9%80%A0%E4%BB%B7-%E5%86%AC%E6%9C%88/outputs/%E5%B7%A5%E4%BD%9C%E9%87%8F%E8%AF%84%E4%BC%B0/05-%E6%B0%B4%E8%BF%90%E9%80%A0%E4%BB%B7Web%E7%B3%BB%E7%BB%9F%E6%8A%A5%E4%BB%B7%E5%8D%95-44%E4%B8%87%E5%85%83%E4%BC%98%E6%83%A0%E7%89%88.md) | §三.2 | 三专业三阶段按依据适用范围启用；不是12月底MVP承诺 |
+| src-user | 本轮用户逐项确认（对话，2026-12-03） | 商业目标、SaaS、试用、范围、数据授权 | 用户确认；不等同独立法律审查或实际验收 |
+| src-method | [dev-discover](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-discover/SKILL.md)、[dev-blueprint](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-blueprint/SKILL.md) | 发现与产品简报方法论 | 固定 commit，实际阅读 |
+
+## Current State
+
+[observed · src-01, src-07, src-08] wcp-docs 已有领域知识、逆向数据、规则包、HTML 原型和技术设计资料；仓库目录完成盘点，未逐一读取所有文件或完整运行原型。新应用按用户要求作为 Greenfield；历史设计不是采纳的实现决策。wcp-service 为新建私有仓库，初始化前为空。
+
+[observed · src-05, src-06] 沿海三阶段共用候选规则数据配置，但计算差异、扩大系数、报表须单独验收。
+[observed · src-09] 南山深水码头抽样数据含沿海和疏浚单位工程，CostType=3（估算）；无已执行全量复算证据。
+[reported · src-07, src-10, src-11] 外键通过不能证明金额正确；部分规则与报表数据待核，库内保存字段可能只保留显示精度。
+[unknown] 当前应用构建、测试、部署、原型交互验收：NOT_RUN。
+
+## Candidate Directions
+
+- [confirmed · src-user] 选定：以沿海客户共创为首个业务切片，覆盖三阶段，积累经验后逐步扩展。
+- [inferred · src-02, src-03, src-05] 内部先验证预算主链，再补概算估算差异，有利于复用公共能力；不等于只有预算进入 MVP。
+- 继续采购桌面软件：业务成熟，但不能解决自主软件与行业 SaaS 目标。
+- 三专业同时铺开或首版直接正式生产替代：不符合当前已确认的内部试用目标和单专业策略。
+
+## Constraints and Non-goals
+
+[confirmed · src-user] 2026 年 12 月底内部试用，沿海尽可能完整，不是技术 Demo 或正式生产替代；内河、疏浚计价后置。跨专业项目结构保留。数据使用授权已由用户确认覆盖研发验证和内部试用。
+
+[inferred · src-01, src-03, src-11] 保留 P-1 至 P-5 的可信计价约束作为评审稿原则；未核定规则不静默出错，项目汇总明确范围。完整清单、非目标专业、复杂审批和商业化运营不作为当前建设范围；详细边界在 PRD 明确。
+
+## Decisions and Assumptions
+
+以下保留此前累计决策编号；确认来源均为 src-user（用户明确表达或对提议明确认可），不将其他建议升级为批准。
+
+| ID | 状态 | 决策 |
+| --- | --- | --- |
+| D-001 | confirmed | 全新 Greenfield 项目 |
+| D-002 | confirmed | 远期现代化替代传统造价软件 |
+| D-003 | confirmed | 近期真实客户交付驱动 |
+| D-004 | confirmed | 行业规范制定者拥有自主软件，减少外购依赖 |
+| D-005 | confirmed | 行业多企业 SaaS，远期由客户运营 |
+| D-006 | confirmed | 2026 年 12 月底上线 MVP 目标 |
+| D-007 | confirmed | 首个专业沿海 |
+| D-008 | confirmed | 沿海覆盖预算、概算、估算三个阶段；先预算再验证其他阶段的建议得到认可 |
+| D-009 | confirmed | 客户内部真实业务试用，非正式生产替代 |
+| D-010 | confirmed | 核心用户为一线造价编制人员、旧软件使用者 |
+| D-011 | confirmed | 疑难规则咨询行业专家 |
+| D-012 | confirmed | 已有真实工程与保存结果，研发前即具备对比素材；客户试用时重新编制试算 |
+| D-013 | confirmed | 客户共创、反馈优化 |
+| D-014 | confirmed | 沿海尽可能覆盖适用功能；沿海完成后扩展其他专业，复用经验 |
+| D-015 | confirmed | 项目允许多专业单位工程，按工程确定适用专业和计价规则；MVP 仅沿海计价及相应范围汇总 |
+| D-016 | confirmed | 客户已确认现有数据的研发验证及内部试用授权，未来正式运营数据由客户确认和提供；实际权属凭证与外部发布范围未独立核验 |
+
+[assumption] 公共能力划分、外部企业试点作为过渡、具体成功指标、最低必要 SaaS 能力是建议；详见 [产品简报](product-brief.md) 与 [未决问题](open-questions.md)。未经批准不视为正式范围。
+
+## Handoff
+
+- 产品方向的关键讨论已收敛；产品简报 V1.0 整体评审仍 pending，OQ-01 阻塞正式批准，不阻塞只读原型复核。
+- 建议复核已有原型（dev-prototype），然后按 dev-blueprint 补齐正式 PRD、功能地图、架构和 manifest；批准完整蓝图后进入 dev-mvp。
+- 未运行 Harness 本地研究运行器、原型验收及蓝图校验器；当前仅完成对话式方法应用与正式目录的文档初始化，不宣称完整 dev-discover/blueprint-set 机械 PASS。
+- 仅引用原资料固定版本，不复制原始数据库、真实工程、定额包或对话全文到此仓库。
