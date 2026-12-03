@@ -1,0 +1,803 @@
+{
+  "contractVersion": "dev-prototype/v1",
+  "projectRef": {
+    "repository": "ripotala2024/wcp-service",
+    "revision": "a87342c5a2da39e10d3c5fb76dfb203dad2b5576",
+    "discoveryRef": "discovery:wcp",
+    "productBrief": "../../product/wcp/product-brief.md"
+  },
+  "prototypeVersion": "wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc:index.html#53a8ec81f9bb991b05afc16e5863c369a494d6df",
+  "question": "是否采用仓库根目录现有三入口、高密度计价工作台和项目/单位工程双作用域作为 WCP MVP 的候选视觉与交互基线，而不重做原型？",
+  "scope": "product",
+  "decisionFrontier": "只确认已有跨页面产品组织与复用方向；未批准视觉细节、业务覆盖、交付格式、技术实现。",
+  "entryPoint": {
+    "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html",
+    "path": "index.html",
+    "command": "在已授权本地 wcp-docs 检出固定 commit 后，以浏览器打开 index.html（未实际执行）",
+    "runtime": "单文件 HTML/CSS/JavaScript，内嵌演示数据；不是生产系统"
+  },
+  "pages": [
+    {
+      "id": "PAGE-projects",
+      "purpose": "项目管理：项目与单位工程同树；新建、筛选、归档/恢复、右侧属性",
+      "route": "index.html (S.view=projects；非真实 URL 路由)",
+      "primaryAction": "新建项目或单位工程",
+      "stateIds": [
+        "STATE-projects-empty",
+        "STATE-projects-populated"
+      ],
+      "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html#L4185-L4247",
+      "actor": "造价编制人员",
+      "status": "candidate-static"
+    },
+    {
+      "id": "PAGE-book",
+      "purpose": "造价书：单位工程高密度造价书、右侧库、底部工料机/换算/调整列表",
+      "route": "index.html (S.view=section; S.secTab=book；非真实 URL 路由)",
+      "primaryAction": "套额、工程量、子目调整",
+      "stateIds": [
+        "STATE-book-empty",
+        "STATE-book-populated",
+        "STATE-book-adjust",
+        "STATE-book-confirm"
+      ],
+      "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html#L5486-L5559",
+      "actor": "造价编制人员",
+      "status": "candidate-static"
+    },
+    {
+      "id": "PAGE-glj",
+      "purpose": "工料机单价：本单位工程资源价格汇总与批量刷价",
+      "route": "index.html (S.view=section; S.secTab=glj；非真实 URL 路由)",
+      "primaryAction": "调整价格",
+      "stateIds": [
+        "STATE-glj-populated"
+      ],
+      "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html#L5731-L5865",
+      "actor": "造价编制人员",
+      "status": "candidate-static"
+    },
+    {
+      "id": "PAGE-fee",
+      "purpose": "施工取费：单位工程施工取费与费率设置",
+      "route": "index.html (S.view=section; S.secTab=fee；非真实 URL 路由)",
+      "primaryAction": "逐项或批量调整费率",
+      "stateIds": [
+        "STATE-fee-populated"
+      ],
+      "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html#L6111-L6401",
+      "actor": "造价编制人员",
+      "status": "candidate-static"
+    },
+    {
+      "id": "PAGE-section-report",
+      "purpose": "单位工程报表：单位工程报表树、预览与输出入口",
+      "route": "index.html (S.view=section; S.secTab=report；非真实 URL 路由)",
+      "primaryAction": "选择并预览报表",
+      "stateIds": [
+        "STATE-section-report-preview",
+        "STATE-section-report-invalid"
+      ],
+      "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html#L6672-L6787",
+      "actor": "造价编制人员",
+      "status": "candidate-static"
+    },
+    {
+      "id": "PAGE-part23",
+      "purpose": "二三部分费用：项目级其他费用及预留费用",
+      "route": "index.html (S.view=project; S.projTab=part23；非真实 URL 路由)",
+      "primaryAction": "录入项目级费用",
+      "stateIds": [
+        "STATE-part23-populated"
+      ],
+      "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html#L5158-L5212",
+      "actor": "造价编制人员",
+      "status": "candidate-static"
+    },
+    {
+      "id": "PAGE-project-report",
+      "purpose": "项目报表：独立项目级报表树与汇总输出",
+      "route": "index.html (S.view=project; S.projTab=report；非真实 URL 路由)",
+      "primaryAction": "选取并预览项目报表",
+      "stateIds": [
+        "STATE-project-report-preview",
+        "STATE-project-report-check",
+        "STATE-project-report-invalid"
+      ],
+      "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html#L6672-L6787",
+      "actor": "造价编制人员",
+      "status": "candidate-static"
+    },
+    {
+      "id": "PAGE-files",
+      "purpose": "关联文件：价格/费率等关联文件视图",
+      "route": "index.html (S.view=project; S.projTab=files；非真实 URL 路由)",
+      "primaryAction": "查看与选择关联文件",
+      "stateIds": [
+        "STATE-files-populated"
+      ],
+      "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html#L5340-L5364",
+      "actor": "造价编制人员",
+      "status": "candidate-static"
+    },
+    {
+      "id": "PAGE-basedata",
+      "purpose": "基础数据中心：计价依据、调整类型、精度配置、取费工程类型",
+      "route": "index.html (S.view=basedata；非真实 URL 路由)",
+      "primaryAction": "查看依据和规则",
+      "stateIds": [
+        "STATE-basedata-populated",
+        "STATE-basedata-rejected"
+      ],
+      "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html#L4635-L4712",
+      "actor": "造价编制人员",
+      "status": "candidate-static"
+    }
+  ],
+  "states": [
+    {
+      "id": "STATE-projects-empty",
+      "pageId": "PAGE-projects",
+      "family": "empty",
+      "trigger": "筛选无结果",
+      "visibleContent": "没有找到项目；清除筛选或新建",
+      "actions": [
+        "清除筛选",
+        "新建项目"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-projects-populated",
+      "pageId": "PAGE-projects",
+      "family": "populated",
+      "trigger": "项目列表渲染",
+      "visibleContent": "项目/单位工程树、详情抽屉、归档/回收站筛选",
+      "actions": [
+        "展开",
+        "选中",
+        "双击进入造价书"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-book-empty",
+      "pageId": "PAGE-book",
+      "family": "empty",
+      "trigger": "工程或子目为空",
+      "visibleContent": "新建单位工程或展开定额库的提示",
+      "actions": [
+        "新建",
+        "套额"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-book-populated",
+      "pageId": "PAGE-book",
+      "family": "populated",
+      "trigger": "工程有定额子目",
+      "visibleContent": "密集树表，右侧库，底部详情三栏",
+      "actions": [
+        "选择子目",
+        "套额",
+        "填写工程量",
+        "调整"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-book-adjust",
+      "pageId": "PAGE-book",
+      "family": "editing",
+      "trigger": "选择子目并进入换算",
+      "visibleContent": "工料机与工作内容、标准换算/配合比/辅助、调整流水",
+      "actions": [
+        "调整",
+        "撤销单条调整"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-book-confirm",
+      "pageId": "PAGE-book",
+      "family": "confirmation",
+      "trigger": "删除或重置等需确认",
+      "visibleContent": "自定义确认对话框",
+      "actions": [
+        "确认",
+        "取消"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-glj-populated",
+      "pageId": "PAGE-glj",
+      "family": "populated",
+      "trigger": "有工程资源",
+      "visibleContent": "资源价格表与刷价入口",
+      "actions": [
+        "编辑价格",
+        "批量刷价"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-fee-populated",
+      "pageId": "PAGE-fee",
+      "family": "populated",
+      "trigger": "有费用配置",
+      "visibleContent": "施工取费表；乘系数入口",
+      "actions": [
+        "设置费率",
+        "乘系数"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-section-report-preview",
+      "pageId": "PAGE-section-report",
+      "family": "populated",
+      "trigger": "选定可预览的报表",
+      "visibleContent": "报表树、预览、纸型、预设包",
+      "actions": [
+        "选择模板",
+        "勾选",
+        "导出入口"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-section-report-invalid",
+      "pageId": "PAGE-section-report",
+      "family": "domain-error",
+      "trigger": "feeValid=false",
+      "visibleContent": "费用未计算提示及导出禁用",
+      "actions": [
+        "返回施工取费"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-part23-populated",
+      "pageId": "PAGE-part23",
+      "family": "editing",
+      "trigger": "进入项目费用",
+      "visibleContent": "项目级科目与金额入口",
+      "actions": [
+        "录入",
+        "查看"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-project-report-preview",
+      "pageId": "PAGE-project-report",
+      "family": "populated",
+      "trigger": "选定项目报表",
+      "visibleContent": "项目级独立报表树、预览",
+      "actions": [
+        "选取",
+        "预览"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-project-report-check",
+      "pageId": "PAGE-project-report",
+      "family": "validation",
+      "trigger": "点击批量导出",
+      "visibleContent": "生成前校验对话框、互斥方案/锁定/空表/表头提示；快照示意",
+      "actions": [
+        "取消",
+        "草稿/正式输出入口（演示）"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-project-report-invalid",
+      "pageId": "PAGE-project-report",
+      "family": "domain-error",
+      "trigger": "项目费用无效",
+      "visibleContent": "费用未计算提示",
+      "actions": [
+        "返回计价"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-files-populated",
+      "pageId": "PAGE-files",
+      "family": "populated",
+      "trigger": "进入关联文件",
+      "visibleContent": "项目关联文件列表",
+      "actions": [
+        "查看"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-basedata-populated",
+      "pageId": "PAGE-basedata",
+      "family": "populated",
+      "trigger": "进入基础数据中心",
+      "visibleContent": "四组规则表，导入入口",
+      "actions": [
+        "查看",
+        "导入"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    },
+    {
+      "id": "STATE-basedata-rejected",
+      "pageId": "PAGE-basedata",
+      "family": "validation",
+      "trigger": "提交原型导入表单",
+      "visibleContent": "固定缺失项的拒绝示例",
+      "actions": [
+        "关闭",
+        "重新填写"
+      ],
+      "evidenceStatus": "NOT_RUN",
+      "focus": "[UNKNOWN] 运行复核后记录",
+      "fixture": "原型 seed / 示例状态，非验收黄金数据"
+    }
+  ],
+  "events": [
+    {
+      "id": "EVENT-new-project",
+      "pageId": "PAGE-projects",
+      "gesture": "新建项目/单位工程",
+      "resultingStates": [
+        "STATE-projects-populated"
+      ],
+      "feedback": "表单、确定/取消；成功反馈及列表刷新（源码路径）",
+      "evidenceStatus": "NOT_RUN"
+    },
+    {
+      "id": "EVENT-open-book",
+      "pageId": "PAGE-projects",
+      "gesture": "双击工程行",
+      "resultingStates": [
+        "STATE-book-populated",
+        "STATE-book-empty"
+      ],
+      "feedback": "切换到造价书",
+      "evidenceStatus": "NOT_RUN"
+    },
+    {
+      "id": "EVENT-adopt-item",
+      "pageId": "PAGE-book",
+      "gesture": "在定额库选取子目",
+      "resultingStates": [
+        "STATE-book-populated"
+      ],
+      "feedback": "列表及明细联动，实际运行未验证",
+      "evidenceStatus": "NOT_RUN"
+    },
+    {
+      "id": "EVENT-adjust-item",
+      "pageId": "PAGE-book",
+      "gesture": "选中子目执行或撤销调整",
+      "resultingStates": [
+        "STATE-book-adjust"
+      ],
+      "feedback": "工料机、换算和调整列表联动",
+      "evidenceStatus": "NOT_RUN"
+    },
+    {
+      "id": "EVENT-change-price",
+      "pageId": "PAGE-glj",
+      "gesture": "编辑或批量刷价",
+      "resultingStates": [
+        "STATE-glj-populated"
+      ],
+      "feedback": "价格与相关费用更新入口，实际结果未验证",
+      "evidenceStatus": "NOT_RUN"
+    },
+    {
+      "id": "EVENT-change-rate",
+      "pageId": "PAGE-fee",
+      "gesture": "编辑费率、勾选项乘系数",
+      "resultingStates": [
+        "STATE-fee-populated"
+      ],
+      "feedback": "预览/应用交互；见 CHANGELOG",
+      "evidenceStatus": "NOT_RUN"
+    },
+    {
+      "id": "EVENT-project-fees",
+      "pageId": "PAGE-part23",
+      "gesture": "录入项目级费用",
+      "resultingStates": [
+        "STATE-part23-populated"
+      ],
+      "feedback": "项目费用编辑界面",
+      "evidenceStatus": "NOT_RUN"
+    },
+    {
+      "id": "EVENT-preview-report",
+      "pageId": "PAGE-section-report",
+      "gesture": "选择报表",
+      "resultingStates": [
+        "STATE-section-report-preview",
+        "STATE-section-report-invalid"
+      ],
+      "feedback": "预览或费用无效提示",
+      "evidenceStatus": "NOT_RUN"
+    },
+    {
+      "id": "EVENT-report-check",
+      "pageId": "PAGE-project-report",
+      "gesture": "点击批量导出",
+      "resultingStates": [
+        "STATE-project-report-check"
+      ],
+      "feedback": "生成前校验演示；不代表真实快照或文件",
+      "evidenceStatus": "NOT_RUN"
+    },
+    {
+      "id": "EVENT-import-rules",
+      "pageId": "PAGE-basedata",
+      "gesture": "选择导入格式并提交",
+      "resultingStates": [
+        "STATE-basedata-rejected"
+      ],
+      "feedback": "固定拒绝示例，不是真实导入",
+      "evidenceStatus": "NOT_RUN"
+    }
+  ],
+  "responsive": {
+    "viewports": [
+      {
+        "id": "wide-desktop",
+        "class": "≥1501px",
+        "navigation": "顶部主/二级导航",
+        "columns": "密集工作台、右侧库、底部三栏",
+        "overflow": "NOT_RUN"
+      },
+      {
+        "id": "laptop",
+        "class": "1241–1500px",
+        "columns": "工作台/抽屉宽度按 CSS 变化",
+        "overflow": "NOT_RUN"
+      },
+      {
+        "id": "tablet",
+        "class": "981–1240px",
+        "columns": "部分三栏改单栏、侧栏逐步折叠",
+        "overflow": "NOT_RUN"
+      },
+      {
+        "id": "mobile",
+        "class": "≤980px",
+        "columns": "报告/工作台改单栏，表格可用性待测",
+        "overflow": "NOT_RUN"
+      }
+    ],
+    "outOfScope": "本轮静态复核不证明任何 viewport 可用；PC 编制优先为建议，移动端是否交付由产品确认。"
+  },
+  "visual": {
+    "hierarchy": "顶部主导航；当前对象与项目/工程作用域；摘要和主表；侧/底部联动面板",
+    "tokens": {
+      "blue": "#2261d9",
+      "blueLight": "#edf3ff",
+      "ink": "#17263e",
+      "muted": "#8290a4",
+      "border": "#e7ecf3",
+      "background": "#f5f7fb",
+      "green": "#20917b",
+      "amber": "#ab8d52",
+      "red": "#d54949",
+      "font": "Inter, PingFang SC, Microsoft YaHei, sans-serif",
+      "baseSize": "13px",
+      "topNav": "58px",
+      "subNav": "46px"
+    },
+    "components": "项目树表、密集造价书、定额/工料机库、属性抽屉、费率表、报表树、自定义 dialog/confirm/toast",
+    "interaction": "源码确认选中联动、部分禁用态、确认/取消；真实键盘/焦点/错误恢复未运行",
+    "content": "长工程名、定额号、中文名称及金额、多级树和密集数据；边界长度待核",
+    "accessibility": "源码存在 aria-label、role=tab/status、focus 等局部语义；对比度、焦点、读屏、触控、重排 NOT_RUN"
+  },
+  "targetProfiles": [
+    {
+      "id": "pc",
+      "status": "in-scope",
+      "viewportClasses": [
+        "wide-desktop",
+        "laptop"
+      ],
+      "capabilities": {
+        "review": "静态复核候选"
+      },
+      "restrictions": [
+        "PC 优先为待确认建议，未进行实际渲染"
+      ]
+    },
+    {
+      "id": "mobile-web",
+      "status": "planned",
+      "viewportClasses": [
+        "tablet",
+        "mobile"
+      ],
+      "capabilities": {
+        "review": "仅发现 CSS 断点"
+      },
+      "restrictions": [
+        "是否纳入 MVP 未确认；无移动端可用性证据"
+      ]
+    },
+    {
+      "id": "wechat-mini-program",
+      "status": "out-of-scope",
+      "viewportClasses": [
+        "mini-program"
+      ],
+      "capabilities": {
+        "review": "本轮不评估"
+      },
+      "restrictions": [
+        "不是已确认产品排除项；无原型及宿主验证",
+        "未来须按页栈而非任意 Web DOM/history，明确平台 API、权限、安全区与不可用能力降级"
+      ]
+    },
+    {
+      "id": "dingtalk-mini-program",
+      "status": "out-of-scope",
+      "viewportClasses": [
+        "mini-program"
+      ],
+      "capabilities": {
+        "review": "本轮不评估"
+      },
+      "restrictions": [
+        "不是已确认产品排除项；无原型及宿主验证",
+        "未来须按页栈而非任意 Web DOM/history，明确平台 API、权限、安全区与不可用能力降级"
+      ]
+    }
+  ],
+  "overlayCatalog": [
+    {
+      "id": "OVERLAY-modal",
+      "type": "modal",
+      "status": "planned",
+      "ownerPageId": "PAGE-projects",
+      "trigger": "新建/编辑",
+      "visibleState": "STATE-projects-populated",
+      "dismissal": "[UNKNOWN] 按源码对应关闭/取消/恢复路径实测",
+      "focus": "[UNKNOWN] 焦点返回待验",
+      "tokenRef": "dialog 为已有形式，独立 modal 需求待核",
+      "platformVariants": {
+        "pc": "候选",
+        "mobile-web": "[UNKNOWN]",
+        "wechat-mini-program": "本轮不评估",
+        "dingtalk-mini-program": "本轮不评估"
+      }
+    },
+    {
+      "id": "OVERLAY-dialog",
+      "type": "dialog",
+      "status": "required",
+      "ownerPageId": "PAGE-projects",
+      "trigger": "新建项目/工程",
+      "visibleState": "STATE-projects-populated",
+      "dismissal": "[UNKNOWN] 按源码对应关闭/取消/恢复路径实测",
+      "focus": "[UNKNOWN] 焦点返回待验",
+      "tokenRef": "#dlg / #dlgForm",
+      "platformVariants": {
+        "pc": "候选",
+        "mobile-web": "[UNKNOWN]",
+        "wechat-mini-program": "本轮不评估",
+        "dingtalk-mini-program": "本轮不评估"
+      }
+    },
+    {
+      "id": "OVERLAY-drawer",
+      "type": "drawer",
+      "status": "required",
+      "ownerPageId": "PAGE-book",
+      "trigger": "选子目/展开库",
+      "visibleState": "STATE-book-populated",
+      "dismissal": "[UNKNOWN] 按源码对应关闭/取消/恢复路径实测",
+      "focus": "[UNKNOWN] 焦点返回待验",
+      "tokenRef": "右侧 libDock 与底部 drawer",
+      "platformVariants": {
+        "pc": "候选",
+        "mobile-web": "[UNKNOWN]",
+        "wechat-mini-program": "本轮不评估",
+        "dingtalk-mini-program": "本轮不评估"
+      }
+    },
+    {
+      "id": "OVERLAY-popover",
+      "type": "popover",
+      "status": "required",
+      "ownerPageId": "PAGE-projects",
+      "trigger": "更多操作菜单",
+      "visibleState": "STATE-projects-populated",
+      "dismissal": "[UNKNOWN] 按源码对应关闭/取消/恢复路径实测",
+      "focus": "[UNKNOWN] 焦点返回待验",
+      "tokenRef": "#ctxMenu",
+      "platformVariants": {
+        "pc": "候选",
+        "mobile-web": "[UNKNOWN]",
+        "wechat-mini-program": "本轮不评估",
+        "dingtalk-mini-program": "本轮不评估"
+      }
+    },
+    {
+      "id": "OVERLAY-toast",
+      "type": "toast",
+      "status": "required",
+      "ownerPageId": "PAGE-fee",
+      "trigger": "修改费率等动作",
+      "visibleState": "STATE-fee-populated",
+      "dismissal": "[UNKNOWN] 按源码对应关闭/取消/恢复路径实测",
+      "focus": "[UNKNOWN] 焦点返回待验",
+      "tokenRef": "#toast role=status",
+      "platformVariants": {
+        "pc": "候选",
+        "mobile-web": "[UNKNOWN]",
+        "wechat-mini-program": "本轮不评估",
+        "dingtalk-mini-program": "本轮不评估"
+      }
+    },
+    {
+      "id": "OVERLAY-confirm",
+      "type": "confirm",
+      "status": "required",
+      "ownerPageId": "PAGE-book",
+      "trigger": "删除/重置",
+      "visibleState": "STATE-book-confirm",
+      "dismissal": "[UNKNOWN] 按源码对应关闭/取消/恢复路径实测",
+      "focus": "[UNKNOWN] 焦点返回待验",
+      "tokenRef": "#confirmDlg",
+      "platformVariants": {
+        "pc": "候选",
+        "mobile-web": "[UNKNOWN]",
+        "wechat-mini-program": "本轮不评估",
+        "dingtalk-mini-program": "本轮不评估"
+      }
+    },
+    {
+      "id": "OVERLAY-alert",
+      "type": "alert",
+      "status": "required",
+      "ownerPageId": "PAGE-section-report",
+      "trigger": "费用未计算",
+      "visibleState": "STATE-section-report-invalid",
+      "dismissal": "[UNKNOWN] 按源码对应关闭/取消/恢复路径实测",
+      "focus": "[UNKNOWN] 焦点返回待验",
+      "tokenRef": "内联 callout",
+      "platformVariants": {
+        "pc": "候选",
+        "mobile-web": "[UNKNOWN]",
+        "wechat-mini-program": "本轮不评估",
+        "dingtalk-mini-program": "本轮不评估"
+      }
+    },
+    {
+      "id": "OVERLAY-global-error",
+      "type": "global-error",
+      "status": "planned",
+      "ownerPageId": "PAGE-projects",
+      "trigger": "服务或网络异常",
+      "visibleState": "STATE-projects-populated",
+      "dismissal": "[UNKNOWN] 按源码对应关闭/取消/恢复路径实测",
+      "focus": "[UNKNOWN] 焦点返回待验",
+      "tokenRef": "未找到全局错误恢复契约；须补状态",
+      "platformVariants": {
+        "pc": "候选",
+        "mobile-web": "[UNKNOWN]",
+        "wechat-mini-program": "本轮不评估",
+        "dingtalk-mini-program": "本轮不评估"
+      }
+    }
+  ],
+  "nativeDialogPolicy": "forbidden",
+  "evidence": [
+    {
+      "kind": "static-source",
+      "path": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html",
+      "observedAt": "2026-12-03",
+      "status": "PENDING"
+    },
+    {
+      "kind": "static-review",
+      "path": "visual-contract.md",
+      "observedAt": "2026-12-03",
+      "status": "PENDING"
+    },
+    {
+      "kind": "browser-render-and-audit",
+      "path": "未采集",
+      "status": "NOT_RUN"
+    },
+    {
+      "kind": "prototype-contract-validator",
+      "path": "未运行",
+      "status": "NOT_RUN"
+    }
+  ],
+  "approval": {
+    "status": "PENDING",
+    "reviewer": "产品决策者",
+    "decision": "用户已同意继续原型复核；未对固定版本、页面状态或视觉细节批准",
+    "unresolvedQuestions": [
+      "OQ-08：根目录版候选基线是否承接",
+      "OQ-06：登录、企业隔离相关界面",
+      "OQ-07：终端/弱网/导出边界",
+      "OQ-03：规则和报表支持范围"
+    ]
+  },
+  "reviewHistory": [
+    {
+      "date": "2026-12-03",
+      "version": "53a8ec81f9bb991b05afc16e5863c369a494d6df",
+      "verdict": "PENDING",
+      "candidate": "根目录 index.html（推荐）；冻结历史版仅追溯",
+      "notes": "静态源码盘点；没有浏览器证据或原型变更"
+    }
+  ],
+  "gates": [
+    {
+      "gate": "source-version",
+      "status": "PASS",
+      "scope": "仅 Git 路径与 blob 标识核对"
+    },
+    {
+      "gate": "contract",
+      "status": "NOT_RUN"
+    },
+    {
+      "gate": "runnable",
+      "status": "NOT_RUN"
+    },
+    {
+      "gate": "states-events",
+      "status": "NOT_RUN"
+    },
+    {
+      "gate": "responsive-accessible",
+      "status": "NOT_RUN"
+    },
+    {
+      "gate": "approval",
+      "status": "PENDING"
+    }
+  ],
+  "next": "dev-blueprint"
+}
