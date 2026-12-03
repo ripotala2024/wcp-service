@@ -1,0 +1,32 @@
+name: WCP expression engines PoC
+on:
+  push:
+    branches: [poc/expression-engines]
+    paths: ['experiments/expression-engines/**', '.github/workflows/expression-poc.yml']
+permissions:
+  contents: read
+jobs:
+  expression-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [evalex, qlexpress]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Resolve pinned dependencies and execute independent probe
+        working-directory: experiments/expression-engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="${{ matrix.engine }}"
+          mvn -B -ntp -f "$engine/pom.xml" org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath -Dmdep.outputFile="$RUNNER_TEMP/wcp-cp"
+          cp="$(cat "$RUNNER_TEMP/wcp-cp")"
+          mkdir -p "$RUNNER_TEMP/wcp-classes"
+          javac -cp "$cp" -d "$RUNNER_TEMP/wcp-classes" Probe.java "$engine/Adapter.java"
+          java -cp "$RUNNER_TEMP/wcp-classes:$cp" Probe "$engine"
