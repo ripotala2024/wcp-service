@@ -1,6 +1,6 @@
 ---
 title: WCP 总体架构
-version: "0.1"
+version: "0.2"
 status: review-draft
 updatedAt: 2026-12-03
 sourceRevision: 34399a340cb40c786745f879d9434b94cf562eb5
@@ -8,13 +8,13 @@ discoveryRef: discovery:wcp
 ---
 # WCP 总体架构（Architecture）
 
-> 本文件是渐进式架构讨论的当前记录，仅 AD-001 已获用户认可。不是完整已批准蓝图；技术栈、模块、数据库、部署及验收尚待论证。
+> 本文件是渐进式架构讨论的当前记录，AD-001 已获用户认可，开放技术选型及团队背景已确认（D-025）；AD-002 技术候选尚未批准。不是完整已批准蓝图；技术栈、模块、数据库、部署及验收尚待论证。
 
 ## 1. 架构输入与决策权威
 
 - [产品简报 V1.0](../../product/wcp/product-brief.md)、[PRD V1.0](../../product/wcp/prd.md)、[功能地图 V0.1](../../product/wcp/feature-map.md)。
 - [原型基线](../../prototypes/wcp/prototype-baseline.json)：设计承接已批准，实际浏览器状态和视觉验收 NOT_RUN。
-- [发现决策](../../product/wcp/discovery-record.md) D-001–D-024；特别是 D-020 要求批判性审查历史技术方案。历史架构中的技术栈、双引擎、离线实现及旧 DDL 不是本项目的已采纳约束。
+- [发现决策](../../product/wcp/discovery-record.md) D-001–D-025；特别是 D-020 要求批判性审查历史技术方案。历史架构中的技术栈、双引擎、离线实现及旧 DDL 不是本项目的已采纳约束。
 - 灵妙 Harness：固定于 lingmiao-marketplace@bd00c65f，[ADR-0006 §五](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/docs/decisions/0006-aib-native-prototype-driven-workflow.md#L133-L160)、[dev-blueprint 架构契约](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-blueprint/references/artifact-composition.md)、[dev-mvp](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-mvp/SKILL.md)。
 
 绿地项目，以客户内部沿海三阶段试用为近期交付目标，长期面向行业多企业 SaaS。优先降低业务计算错误与数据一致性风险，而非假定大规模分布式负载。目标日期不等于已证明交付可行性。
@@ -30,7 +30,42 @@ discoveryRef: discovery:wcp
 - Trade-off: 普通单体启动更快但易积累耦合；微服务允许独立部署和扩容但显著增加跨服务一致性、故障与运维成本。当前主要风险是复杂规则、精度、跨业务依赖和短期交付，模块化单体更适合。接受首期部署单元共享资源，需实际验证性能与资源隔离。
 - Approval: 2026-12-03，用户对上述架构范式明确表示认可。仅批准范式及原则，不扩大为具体框架、编程语言、数据库、模块数量、物理部署拓扑或性能目标。
 
-## 3. 候选逻辑结构
+## 3. 技术选型依据与候选方案
+
+[CONFIRMED · D-025] 团队前后端均有人员，后端以 Java 为主，做过 JEECG（Spring Boot + MyBatis-Plus）；不排斥 Python、Go、Rust、Node.js 等。用户明确选择 A 自由选型，要求客观中立，团队经验作为真实交付与维护成本而非语言硬约束。客户部署/信创、现有运维能力、团队具体规模仍未知（OQ-13）。不依据历史方案直接定栈。
+
+### AD-002 — 后端语言、应用框架与计算内核宿主
+
+- Status: [PROPOSED]
+- Binds: FEAT-01–16 的后端运行时、编译类型检查、数值与规则执行、框架与领域依赖边界。
+- Prevents: 为追求前后端同语言或未经验证的性能收益而引入多语言生产内核、重复计算、重型低代码平台或不必要的分布式调用；不将团队偏好误为硬约束。
+- Rule（候选）: Java LTS（优先评估 Eclipse Temurin OpenJDK 25，21 为兼容备选）+ Spring Boot 4.x 受维护稳定系列（具体版本待依赖兼容与支持期核查）；Spring MVC/Security、事务、健康及指标采用成熟框架能力；计算内核为独立 Java 模块，标准库 BigDecimal，显式输入精度、运算舍入点/模式、输出版本及错误。十进制从字符串或精确十进制读取，不经二进制浮点；不将 BigDecimal 等同于自动满足旧 .NET decimal 或行业规范语义。规则解释器、计算纯度及计算流程留下一轮论证。生产权威规则只维护一套；前端局部计算不得成为另一套权威引擎。
+- Alternatives / Trade-off: Java 与 C#/.NET 均有强类型及十进制能力；C# decimal 接近原软件数值环境但仍不能保证语义一致，且团队熟悉度不同。Python decimal 适合数据整理、独立对照，生产路线须加强类型及 CPU 任务治理。Go 的 apd 等、Rust 的 rust_decimal 等、Node.js/TS 的 decimal.js 都可正确实现，但各有精度语义、依赖及学习、计算调度/生态成本；无实测证据表明转换语言能降低 WCP 的总交付成本。Rust/WASM 可在实际性能瓶颈或离线产品需求变化后再评估。Java 优势是组合匹配：数值控制、模块化企业服务生态、团队已有经验及近期交付。
+- Framework boundary（候选）: 原生 Spring Boot 优先，不整体绑定 JEECG；其通用权限、CRUD、报表能力可减少管理功能成本，但 WCP 核心是专业规则和密集编辑，不默认承担低代码/工作流/AI 平台等无关依赖。若现有内部基座经许可证、安全、升级、模块边界及集成成本评估证明净收益，允许定向复用。MyBatis-Plus 不是 JEECG 专属，可在独立项目中采用；是否选 MyBatis/MyBatis-Plus/JPA/SQL 方案留数据架构讨论。Spring Modulith / ArchUnit 可作为边界验证候选，不强制引入新抽象。
+- Verification: 未运行 benchmark、真实工程计算对照或框架兼容试验。冻结前核查 JDK 发行版许可与支持期、Spring Boot/Security/持久化/Excel 工具兼容；以代表性沿海用例验证十进制、舍入、规则依赖及结果可解释；测试运行性能，不凭语言排名给吞吐承诺。
+- Approval: 待用户确认 AD-002；D-025 仅确定选型自由度和团队事实。
+
+### 整套技术栈初始候选（非批准技术基线）
+
+| 层次 | 候选 | 理由与待核 |
+| --- | --- | --- |
+| 语言 / 运行时 | Java LTS，优先 Temurin 25 | 21/25 兼容及部署支持评估；不绑定 Oracle 商业许可 |
+| 后端 | 原生 Spring Boot 4.x 稳定维护线，Spring MVC / Security | 适配模块化单体、事务及企业服务；具体 BOM 待验证 |
+| 计算内核 | 纯 Java + BigDecimal | 单一服务端权威实现；精度与 .NET 参考结果逐项验证 |
+| 前端 | React + TypeScript + Vite 为候选；Vue 3 + TypeScript + Vite 为同级合理备选 | 不预判 React 必然更快；团队实际熟悉度、定额树表、键盘、中文输入、剪贴板/虚拟化 PoC 比较。TanStack Table/Virtual 或成熟数据网格按功能、许可与实测选定 |
+| 数据库 | PostgreSQL 18 维护系列优先评估 | 19 于 2026-11-19 发布，18 更长时间运行验证；NUMERIC、事务和行安全能力符合候选需求；与驱动、托管环境、备份恢复核查。不是已定数据库 |
+| 持久化 | MyBatis / MyBatis-Plus + 显式 SQL；Flyway | 复用经验与查询可控；待和 JPA、Spring JDBC 等按数据访问特征比较；权限、租户防护不可只依赖拦截器 |
+| API / 文件 | REST / OpenAPI；Apache POI 为 Excel 候选，文件存储接口 | 明确契约、版本与输出；模板、体量、许可证、存储与备份待专项确认 |
+| 工程 | Maven Wrapper、pnpm、JUnit 5 或与所选 BOM 兼容的 JUnit 代际、Testcontainers、Playwright；容器化单体 + PostgreSQL | 依赖版本、构建环境、CI 和部署位置待核；Python 可用于数据转换、验证辅助，不建设第二套在线业务服务 |
+| 中间件 | 不预置 Redis、消息队列、网关、K8s | 真实需求触发；计算与批量输出并发受控 |
+
+外部依据（2026-12-03 查询；仅支持客观技术能力，不证明 WCP 性能、团队效率或完整兼容）：
+- [Java BigDecimal](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html)、[Temurin 支持](https://adoptium.net/support/)、[Java 支持路线图](https://www.oracle.com/java/technologies/java-se-support-roadmap.html)。
+- [.NET decimal](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/floating-point-numeric-types)、[Python decimal](https://docs.python.org/3/library/decimal.html)、[Go apd](https://github.com/cockroachdb/apd)、[Rust rust_decimal](https://docs.rs/rust_decimal/latest/rust_decimal/)、[decimal.js](https://github.com/MikeMcl/decimal.js)。
+- [Spring Boot](https://spring.io/projects/spring-boot/)、[Boot 4.0 系统要求](https://docs.spring.io/spring-boot/4.0/system-requirements.html)、[Spring Modulith](https://spring.io/projects/spring-modulith/)、[Spring 支持政策](https://spring.io/support-policy)、[JEECG 平台说明](https://www.jeecg.com/lowcodeIndex)、[MyBatis-Plus](https://baomidou.com/en/getting-started/)。
+- [React](https://react.dev/learn)、[Vue](https://vuejs.org/guide/introduction.html)；[PostgreSQL 数值类型](https://www.postgresql.org/docs/18/datatype-numeric.html)、[行安全](https://www.postgresql.org/docs/18/ddl-rowsecurity.html)、[版本政策](https://www.postgresql.org/support/versioning/)、[19 发布](https://www.postgresql.org/about/press/presskit19/)。
+
+## 4. 候选逻辑结构
 
 ```mermaid
 flowchart TD
@@ -47,11 +82,11 @@ flowchart TD
 
 逻辑示意仅表达已采纳范式，具体模块划分和接口方向仍待详细论证。管理后台与业务端不因此强制使用两个独立应用。计算内核不得自行读取可变的当前数据库状态作为计算依据；输入和结果边界、具体持久化及任务机制待后续确认。
 
-## 4. 后续决策顺序（尚未选型）
+## 5. 后续决策顺序（尚未冻结）
 
 | 主题 | 核心讨论 | 状态 |
 | --- | --- | --- |
-| 后端与计算引擎 | 团队约束、运行时、应用框架、数值精度、规则执行、测试与计算内核复用 | [UNKNOWN] |
+| 后端与计算引擎 | 开放选型及团队背景已确认；AD-002 候选，精度、规则执行、测试与计算内核进一步论证 | [PROPOSED] |
 | 前端 | 框架、TypeScript、造价书密集表格、交互性能、状态和保存恢复 | [UNKNOWN] |
 | 数据架构 | 关系数据库、ORM/SQL、领域模型、模块数据所有权、版本与迁移 | [UNKNOWN] |
 | 接口与模块 | 业务模块、依赖方向、API 契约、计算与保存一致性 | [UNKNOWN] |
@@ -61,14 +96,14 @@ flowchart TD
 
 Harness 对绿地项目默认建议单进程模块化单体、六边形边界、模块数据所有权、PostgreSQL、tenant-scoped auth、/api/v1 REST、稳定健康及错误契约，作为下一轮设计依据。除 AD-001 已明确的原则外，未将这些具体技术选项标为已采纳；若需要偏离方法论默认值，应说明原因及兼容的验收方式。
 
-在正式选型前核对团队、既有可复用基础设施、客户部署和运维约束（OQ-13）。待确定技术时查证官方版本、支持周期、许可及兼容性；不预填未经核实的版本号。计算、数据及前端密集编辑采用真实样本或代表性用例验证。
+团队能力和开放选型已确认（D-025）；既有可复用基础设施、客户部署及运维要求尚未确认（OQ-13）。待确定技术时查证官方版本、支持周期、许可及兼容性；不预填未经核实的版本号。计算、数据及前端密集编辑采用真实样本或代表性用例验证。
 
-## 5. 当前暂缓及复审条件
+## 6. 当前暂缓及复审条件
 
 以下为 AD-001 配套建议，不宣称独立产品决策已经批准。按证据再引入微服务、独立 API Gateway、消息中间件、分布式事务、Kubernetes、外置缓存等，复审触发条件为明确独立扩容、可靠跨服务协作、隔离、运维或性能瓶颈。无证据时不建设分布式基础设施。仍需对高成本计算、批量报表和导入任务的资源约束进行实测。
 
 在线优先及自动保存、断网保护输入（D-021），不以完整离线作业或双计算引擎为 MVP 约束；报表按 D-022 的优先级，管理按 D-018/023 的边界。未决事项统一见[open-questions.md](../../product/wcp/open-questions.md)。
 
-## 6. 当前状态及交接
+## 7. 当前状态及交接
 
-总体架构尚在讨论中。功能地图分组为候选，具体模块及技术栈仍需评审。未生成完整 blueprint-set/v1 manifest；Harness 官方机械校验、独立冷评审、真实运行及宿主验证尚未执行。下一步：确认技术选型的既有约束，论证后端技术及计算内核，随后逐步补全本文件；完整蓝图批准后再进入 dev-mvp。
+总体架构尚在讨论中。功能地图分组为候选，具体模块及技术栈仍需评审。未生成完整 blueprint-set/v1 manifest；Harness 官方机械校验、独立冷评审、真实运行及宿主验证尚未执行。下一步：评审 AD-002 后端语言及框架候选，深入讨论计算内核设计，再逐步确认前端、数据架构及其他技术决策；完整蓝图批准后再进入 dev-mvp。
