@@ -1,6 +1,6 @@
 ---
 title: WCP 功能地图
-version: "0.1"
+version: "0.2"
 status: review-draft
 updatedAt: 2026-12-03
 discoveryRef: discovery:wcp
@@ -11,7 +11,7 @@ sourceRevision: 80eda0e04a4319106c2c2b8025d0ba3b4699c455
 
 ## 1. 定位与使用方式
 
-本图依据已确认的[产品简报](product-brief.md)、[PRD V1.0](prd.md)、[发现决策 D-001–D-024](discovery-record.md#decisions-and-assumptions)及[原型基线](../../prototypes/wcp/prototype-baseline.json)。固定原型版本如元数据，设计承接 APPROVED，浏览器状态验收 NOT_RUN。领域资料固定于 wcp-docs@d2907c85；方法按 lingmiao-marketplace@bd00c65f 的 dev-blueprint。
+本图依据已确认的[产品简报](product-brief.md)、[PRD V1.1](prd.md)、[发现决策 D-001–D-028](discovery-record.md#decisions-and-assumptions)及[原型基线](../../prototypes/wcp/prototype-baseline.json)。固定原型版本如元数据，设计承接 APPROVED，浏览器状态验收 NOT_RUN。领域资料固定于 wcp-docs@d2907c85；方法按 lingmiao-marketplace@bd00c65f 的 dev-blueprint。
 
 本文为 17 个功能能力的关系索引（[PROPOSED] 划分），不等同页面菜单、服务、数据库表、DDD 聚合、Feature Spec 或任务 DAG。PRD 是需求权威；已确认的边界不重开；适用目标按沿海三阶段逐项核定，不承诺未经验证的全覆盖。技术方案须独立论证（D-020）。
 
@@ -47,7 +47,7 @@ sourceRevision: 80eda0e04a4319106c2c2b8025d0ba3b4699c455
 | --- | --- | --- | --- |
 | FEAT-01 | 编制人员、获授权管理员 | 用户身份、企业归属、当前授权上下文（成员/角色定义由 FEAT-02） | 身份凭据及成员授权 → 可访问企业、资源和操作的判定；所有业务访问都受约束 |
 | FEAT-02 | 平台/企业获授权管理员 | 企业、成员、角色、操作权限、项目范围、管理记录；模板及归属待核 | 管理员配置 → FEAT-01 权限判定；标准包管理入口联 FEAT-03 |
-| FEAT-03 | 数据管理员、编制人员（只读） | 获准数据包、计价依据、定额库、工料机库、规则、费率标准、报表适用目录及发布版本 | 授权数据包 → 校验结果与可用版本；供项目、造价书、核价和报表按版本读取 |
+| FEAT-03 | 数据管理员、编制人员（只读） | 获准数据包、计价依据、定额库、工料机库、地区价格、规则、费率标准、报表适用目录及发布版本；兼容组合待 AD-006/OQ-17 | 授权数据包 → 校验结果与可用版本；供项目、造价书、核价和报表按版本读取 |
 | FEAT-04 | 编制人员 | 项目编制记录、计价阶段、单位工程、工程专业及适用计价环境、工程树和归档/回收状态 | 企业授权 + 可用规则版本 → 项目/工程身份及计价环境；建工程所需价格/费率引用与 FEAT-06 联动初始化 |
 | FEAT-05 | 编制人员及并行协作者 | 编辑资格/占用、输入修订和未确认编辑、保存确认、恢复/冲突记录；不拥有业务金额 | 授权编辑 + 基线版本 → 保存确认/拒绝及恢复；共享价格/费率与项目级费用独立冲突保护 |
 | FEAT-06 | 编制人员 | 工程关联价格/费率集合、引用关系、采用版本、共享变更历史（“文件”是业务概念） | 工程计价环境 + 标准默认 → 独立或复用的版本引用；变更影响传给 FEAT-10/11/12/13 |
@@ -112,11 +112,11 @@ flowchart TD
 | FEAT-09 | PAGE-book | STATE-book-adjust、STATE-book-populated | EVENT-adjust-item | 各适用条件、非法参数和未支持换算状态待按三阶段核定 |
 | FEAT-10 | PAGE-glj、PAGE-book | STATE-glj-populated、STATE-book-adjust | EVENT-change-price | 真实调价、材料预算价、船机台班的适用计算和异常态待核；不新增独立船机入口 |
 | FEAT-11 | PAGE-fee | STATE-fee-populated | EVENT-change-rate | 费率缺项、合法零、用户不计、依赖失败及乘系数实测待补 |
-| FEAT-12 | PAGE-book、PAGE-glj、PAGE-fee | STATE-book-populated、STATE-book-adjust、STATE-fee-populated | EVENT-adopt-item、EVENT-adjust-item、EVENT-change-price、EVENT-change-rate | 计算中/失败/陈旧、结果来源、权威与预览区别待设计 |
+| FEAT-12 | PAGE-book、PAGE-glj、PAGE-fee | STATE-book-populated、STATE-book-adjust、STATE-fee-populated | EVENT-adopt-item、EVENT-adjust-item、EVENT-change-price、EVENT-change-rate | 计算中/失败/陈旧、结果来源、权威与预览区别及公式/逐步追踪入口待设计（D-028/OQ-15；新增界面未验收） |
 | FEAT-13 | PAGE-part23、PAGE-projects、PAGE-project-report | STATE-part23-populated、STATE-project-report-invalid | EVENT-project-fees | 纳入范围、混合专业局部结果、缺失/过期和专项费用状态待核 |
 | FEAT-14 | PAGE-section-report、PAGE-project-report | STATE-section-report-preview、STATE-section-report-invalid、STATE-project-report-preview、STATE-project-report-check、STATE-project-report-invalid | EVENT-preview-report、EVENT-report-check | 真实预览/导出进度、生成失败、有效结果快照与下载状态待补；现原型部分仅 toast |
 | FEAT-15 | PAGE-projects | STATE-projects-populated、STATE-projects-empty | 无已有 ID（见缺口） | 授权中性格式、导入冲突、异常反馈及导出范围待设计 |
-| FEAT-16 | 无已有 ID（见缺口） | 无已有 ID（见缺口） | 无已有 ID（见缺口） | 研发验证能力，不预设专家审核 UI；问题反馈可走既有共创流程 |
+| FEAT-16 | 无已有 ID（见缺口） | 无已有 ID（见缺口） | 无已有 ID（见缺口） | 研发验证能力，老师通过业务页面诊断与反馈；不预设完整专家规则编辑或审核后台，轻量独立试算待 OQ-15 |
 | FEAT-17 | 原型全部 9 个 PAGE | 原型全部 17 个 STATE | 原型全部 10 个 EVENT | 原型外登录、后台、保存、权限、失败等补充界面未批准；所有浏览器状态/响应式/可访问性验收仍未运行 |
 
 原型支持边界：PC 作为当前编制界面候选优先；mobile-web 仅有响应式设计线索，MVP 范围仍待确认；wechat-mini-program 与 dingtalk-mini-program 本轮原型不评估，不是长期永久排除。既有 overlay catalog（modal、dialog、drawer、popover、toast、confirm、alert、global-error）及原生浏览器弹窗禁用政策以原型基线为准。管理后台/登录及保存冲突等是新增交互面，沿用已批准视觉方向，不自动将原型外页面标记为 APPROVED。目标终端及新增管理界面待 OQ-12/11。
