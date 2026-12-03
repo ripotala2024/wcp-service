@@ -11,8 +11,10 @@
 - [产品简报（V1.0 评审稿）](docs/product/wcp/product-brief.md)
 - [产品发现记录](docs/product/wcp/discovery-record.md)
 - [未决问题](docs/product/wcp/open-questions.md)
+- [原型基线（设计承接已批准）](docs/prototypes/wcp/prototype-baseline.json) · [视觉交互契约](docs/prototypes/wcp/visual-contract.md)
+- [产品需求文档（PRD 讨论稿）](docs/product/wcp/prd.md)
 
-产品方向及已确认决策以产品发现记录和获批的产品简报为准。产品简报整体评审、原型基线复核、PRD、功能地图、架构及 MVP 实施规划尚未完成。
+产品方向及已确认决策以产品发现记录和获批的产品简报为准。根目录 index.html 已获用户批准为产品设计基线；实际浏览器及机械验收仍未运行。产品简报整体批准、PRD 评审、功能地图、架构及 MVP 实施规划尚未完成。
 
 ## 来源与方法
 

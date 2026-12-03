@@ -9,7 +9,7 @@
   "prototypeVersion": "wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc:index.html#53a8ec81f9bb991b05afc16e5863c369a494d6df",
   "question": "是否采用仓库根目录现有三入口、高密度计价工作台和项目/单位工程双作用域作为 WCP MVP 的候选视觉与交互基线，而不重做原型？",
   "scope": "product",
-  "decisionFrontier": "只确认已有跨页面产品组织与复用方向；未批准视觉细节、业务覆盖、交付格式、技术实现。",
+  "decisionFrontier": "已确认沿用固定根目录原型的三入口、九页面、高密度计价工作台及项目/单位工程双作用域；未批准原型之外的新功能、实际运行结果或交付格式。",
   "entryPoint": {
     "source": "https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html",
     "path": "index.html",
@@ -753,15 +753,28 @@
     }
   ],
   "approval": {
-    "status": "PENDING",
+    "status": "APPROVED",
     "reviewer": "产品决策者",
-    "decision": "用户已同意继续原型复核；未对固定版本、页面状态或视觉细节批准",
+    "decision": "2026-12-03 用户明确认可根目录 index.html 作为产品设计基线，强调该原型长期打磨且以其为准。批准范围：现有信息架构、九个页面、页面布局与原有核心交互方向的继承；不扩大为业务计算、正式导出、浏览器状态/视觉逐项验收或平台覆盖批准。",
     "unresolvedQuestions": [
-      "OQ-08：根目录版候选基线是否承接",
       "OQ-06：登录、企业隔离相关界面",
       "OQ-07：终端/弱网/导出边界",
       "OQ-03：规则和报表支持范围"
-    ]
+    ],
+    "approvedVersion": "wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc:index.html#53a8ec81f9bb991b05afc16e5863c369a494d6df",
+    "approvedPageIds": [
+      "PAGE-projects",
+      "PAGE-book",
+      "PAGE-glj",
+      "PAGE-fee",
+      "PAGE-section-report",
+      "PAGE-part23",
+      "PAGE-project-report",
+      "PAGE-files",
+      "PAGE-basedata"
+    ],
+    "approvedScope": "source-adoption / product design direction",
+    "stateAcceptance": "NOT_RUN"
   },
   "reviewHistory": [
     {
@@ -770,6 +783,12 @@
       "verdict": "PENDING",
       "candidate": "根目录 index.html（推荐）；冻结历史版仅追溯",
       "notes": "静态源码盘点；没有浏览器证据或原型变更"
+    },
+    {
+      "date": "2026-12-03",
+      "version": "wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc:index.html#53a8ec81f9bb991b05afc16e5863c369a494d6df",
+      "verdict": "APPROVED",
+      "notes": "用户明确确认以长期打磨的根目录原型为准；批准的是设计承接。原型不改动，真实状态及响应式审计未执行。"
     }
   ],
   "gates": [
@@ -796,7 +815,8 @@
     },
     {
       "gate": "approval",
-      "status": "PENDING"
+      "status": "PASS",
+      "scope": "仅用户明确批准固定原型的设计承接；不表示状态级浏览器验收"
     }
   ],
   "next": "dev-blueprint"

@@ -1,13 +1,13 @@
-# WCP 原型复核与视觉交互契约（候选）
+# WCP 原型复核与视觉交互契约（设计基线已批准）
 
-> 2026-12-03 · PENDING · 静态源码复核，不是浏览器验收或正式视觉批准。
-> 机器可读候选：[prototype-baseline.json](prototype-baseline.json)。产品战略见[产品简报](../../product/wcp/product-brief.md)；范围与问题见[未决事项](../../product/wcp/open-questions.md)。
+> 2026-12-03 · APPROVED（设计承接）· 用户明确批准沿用现有原型；浏览器与状态验收仍 NOT_RUN。
+> 机器可读基线：[prototype-baseline.json](prototype-baseline.json)。产品战略见[产品简报](../../product/wcp/product-brief.md)；范围与问题见[未决事项](../../product/wcp/open-questions.md)。
 
 ## 1. 原型采用决策
 
-问题：是否沿用现有三入口、高密度计价工作台和项目/单位工程双作用域组织？采用已有原型即可评审此问题，无需新造竞争性版本。建议保留根目录版，按已确认的沿海三阶段 MVP 边界约束其实现。用户已同意开始复核，尚未批准本固定版本。
+问题：是否沿用现有三入口、高密度计价工作台和项目/单位工程双作用域组织？采用已有原型即可评审此问题，无需新造竞争性版本。已确认保留根目录版，按沿海三阶段 MVP 边界约束实现。用户明确表示认可，并强调原型已长期打磨、希望以它为准。
 
-候选源：[index.html](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html)，blob 53a8ec81f9bb991b05afc16e5863c369a494d6df，9,932 行；固定 source commit d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc。历史冻结版[水运造价原型(3).html](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/水运工程造价-冬月/水运造价原型%283%29.html)，blob 4f9f057ff362a2ca38ddf108ffb14e90ef9e7b64，8,871 行。两者非同一字节版本；根目录[CHANGELOG](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/CHANGELOG.md) 记录施工取费乘系数更新。未将新原型自动视为已签认。
+批准采用的来源：[index.html](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/index.html)，blob 53a8ec81f9bb991b05afc16e5863c369a494d6df，9,932 行；固定 source commit d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc。历史冻结版[水运造价原型(3).html](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/水运工程造价-冬月/水运造价原型%283%29.html)，blob 4f9f057ff362a2ca38ddf108ffb14e90ef9e7b64，8,871 行。两者非同一字节版本；根目录[CHANGELOG](https://github.com/ripotala2024/wcp-docs/blob/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc/CHANGELOG.md) 记录施工取费乘系数更新。本固定版本已经用户明确批准为产品设计基线；历史冻结版本仅追溯。
 
 ## 2. 页面与导航
 
@@ -54,8 +54,8 @@
 
 ## 5. 复核与批准
 
-本轮完成：Git 版本识别、主导航/九页面、候选状态事件、视觉令牌、差异和风险的静态盘点。未运行原型、截图、浏览器审计或正式校验器，无运行证据，批准为 PENDING。
+本轮完成：Git 版本识别、主导航/九页面、候选状态事件、视觉令牌、差异和风险的静态盘点。未运行原型、截图、浏览器审计或正式校验器，无运行证据；设计承接 APPROVED，运行验收 NOT_RUN。
 
 可复现的后续步骤：在有权访问的环境检出 wcp-docs 固定 commit，打开 index.html；以真实允许的测试夹具验证新建→造价书→调整→取费→项目汇总→报表的交互以及异常恢复。按 Harness browser-audit 指南，在取得本地运行环境后执行 `node <plugin-root>/contracts/ui/validate-prototype.mjs --input docs/prototypes/wcp/prototype-baseline.json` 和 `node <plugin-root>/skills/dev-prototype/scripts/prototype-audit.mjs --url <local-url> --out <evidence-dir>`，分别记录机械检查与渲染证据；未运行不等于通过。
 
-当前待确认：是否以根目录版及现有信息架构作为承接基线。确认仅授权继承视觉与交互方向，不证明完整业务支持、视觉验收或三阶段计算正确；其他问题复用产品 open-questions 中 OQ-03、06、07、08。下一入口建议 dev-blueprint（PRD），批准具体版本前仍 PENDING。
+已确认：以根目录版及现有信息架构作为承接基线（D-017 / OQ-08 已解决）。批准授权继承既有信息架构、布局及核心交互，不证明完整业务支持、状态级视觉验收或三阶段计算正确。其他问题复用产品 open-questions 中 OQ-03、06、07；进入 dev-blueprint 的 PRD 讨论，运行及机械门禁仍 NOT_RUN。未经产品确认不另行改版。

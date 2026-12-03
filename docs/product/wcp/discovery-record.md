@@ -8,7 +8,7 @@ sourceRefs: [src-01, src-02, src-03, src-04, src-05, src-06, src-07, src-08, src
 sourceCommit: d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc
 implementationState: greenfield
 knowledgeState: partial
-next: [dev-prototype, dev-blueprint]
+next: [dev-blueprint]
 ---
 # 产品发现记录
 
@@ -85,12 +85,13 @@ next: [dev-prototype, dev-blueprint]
 | D-014 | confirmed | 沿海尽可能覆盖适用功能；沿海完成后扩展其他专业，复用经验 |
 | D-015 | confirmed | 项目允许多专业单位工程，按工程确定适用专业和计价规则；MVP 仅沿海计价及相应范围汇总 |
 | D-016 | confirmed | 客户已确认现有数据的研发验证及内部试用授权，未来正式运营数据由客户确认和提供；实际权属凭证与外部发布范围未独立核验 |
+| D-017 | confirmed | 以 wcp-docs 根目录固定版本 index.html（blob 53a8ec81f9bb991b05afc16e5863c369a494d6df）作为产品设计基线；继承信息架构、页面布局和核心交互，用户明确认可且说明已长期打磨。详见 [原型基线](../../prototypes/wcp/prototype-baseline.json)。设计承接批准不等于运行验收 |
 
 [assumption] 公共能力划分、外部企业试点作为过渡、具体成功指标、最低必要 SaaS 能力是建议；详见 [产品简报](product-brief.md) 与 [未决问题](open-questions.md)。未经批准不视为正式范围。
 
 ## Handoff
 
-- 产品方向的关键讨论已收敛；产品简报 V1.0 整体评审仍 pending，OQ-01 阻塞正式批准，不阻塞只读原型复核。
-- 建议复核已有原型（dev-prototype），然后按 dev-blueprint 补齐正式 PRD、功能地图、架构和 manifest；批准完整蓝图后进入 dev-mvp。
+- 产品方向的关键讨论已收敛；产品简报 V1.0 整体评审仍 pending，OQ-01 阻塞正式批准，不阻塞已获授权的原型复核及 PRD 草拟。
+- 已静态复核现有原型并获得设计基线承接批准（D-017）；进入 dev-blueprint 编写 PRD 评审稿，之后补功能地图、架构和 manifest。运行验收与完整蓝图批准仍待完成，再进入 dev-mvp。
 - 未运行 Harness 本地研究运行器、原型验收及蓝图校验器；当前仅完成对话式方法应用与正式目录的文档初始化，不宣称完整 dev-discover/blueprint-set 机械 PASS。
 - 仅引用原资料固定版本，不复制原始数据库、真实工程、定额包或对话全文到此仓库。
