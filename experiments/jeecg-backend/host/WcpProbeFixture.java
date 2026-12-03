@@ -3,6 +3,7 @@ package org.jeecg.wcpprobe;
 import java.util.*;
 import org.apache.shiro.SecurityUtils;
 import org.jeecg.common.config.TenantContext;
+import org.jeecg.common.constant.CommonConstant;
 import org.jeecg.common.system.vo.LoginUser;
 import org.jeecg.common.util.PasswordUtil;
 import org.springframework.boot.ApplicationRunner;
@@ -76,7 +77,7 @@ class WcpProbeController {
   }
   private ResponseStatusException denied(){return new ResponseStatusException(HttpStatus.FORBIDDEN,"WCP denied");}
   @GetMapping("/project/{id}")
-  public Map<String,Object> read(@PathVariable("id") long id,@RequestHeader(name="tenant-id",required=false)String tenant){
+  public Map<String,Object> read(@PathVariable("id") long id,@RequestHeader(name=CommonConstant.TENANT_ID,required=false)String tenant){
     Scope s=scope(tenant,"wcp:probe:read",id);
     String value=db.queryForObject("SELECT CAST(amount AS CHAR) FROM wcp_probe_project WHERE tenant_id=? AND id=?",String.class,s.tenant(),id);
     return Map.of("id",Long.toString(id),"tenant",s.tenant(),"amount",value);
@@ -84,7 +85,7 @@ class WcpProbeController {
   record Edit(String tenantId,String amount){}
   @PostMapping("/project/{id}")
   @Transactional
-  public Map<String,Object> write(@PathVariable("id")long id,@RequestHeader(name="tenant-id",required=false)String tenant,@RequestBody Edit input){
+  public Map<String,Object> write(@PathVariable("id")long id,@RequestHeader(name=CommonConstant.TENANT_ID,required=false)String tenant,@RequestBody Edit input){
     Scope s=scope(tenant,"wcp:probe:edit",id);
     if(input.tenantId()!=null&&!input.tenantId().equals(Integer.toString(s.tenant())))throw denied();
     java.math.BigDecimal amount=new java.math.BigDecimal(input.amount()).setScale(8,java.math.RoundingMode.UNNECESSARY);
@@ -92,7 +93,7 @@ class WcpProbeController {
     return Map.of("ok",true);
   }
   @GetMapping("/native-permission/{id}")
-  public Map<String,Object> nativePermission(@PathVariable("id")long id,@RequestHeader(name="tenant-id",required=false)String tenant){
+  public Map<String,Object> nativePermission(@PathVariable("id")long id,@RequestHeader(name=CommonConstant.TENANT_ID,required=false)String tenant){
     scope(tenant,"wcp:probe:read",id);
     return Map.of("nativeEdit",SecurityUtils.getSubject().isPermitted("wcp:probe:edit"));
   }
