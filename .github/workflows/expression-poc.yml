@@ -30,3 +30,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/wcp-classes"
           javac -cp "$cp" -d "$RUNNER_TEMP/wcp-classes" Probe.java "$engine/Adapter.java"
           java -cp "$RUNNER_TEMP/wcp-classes:$cp" Probe "$engine"
+          if [[ "$engine" == qlexpress ]]; then
+            javac -cp "$cp" -d "$RUNNER_TEMP/wcp-classes" qlexpress/Recheck.java
+            java -cp "$RUNNER_TEMP/wcp-classes:$cp" Recheck
+          fi
