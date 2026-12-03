@@ -51,3 +51,21 @@ core job 144354922132，JDK 21 + 官方 base-core 源码 Maven 编译，在检�
 ## 4. 剩余放行门禁
 
 AD-002/OQ-14 尚未通过：完整 system-start + Redis + MySQL 真实启动与升级、浏览器/独立 React 或 HTTP 登录、两企业成员/多角色及总部显式授权、伪造/缺失租户、跨租户读写/复制/导出、项目范围、事务与任务隔离、第三方依赖许可和可裁剪性、实际应用写读、独立计算内核适配。核心拦截器结果按实际日志核对，不视为完成生产选择。若框架改造及版本升级成本高于通用能力复用收益，对照原生 Spring Boot + MyBatis-Plus + 明确鉴权及轻量后台；不改变已确认数据、计算、前端方向。
+
+## 5. 完整宿主试验与最小化部署候选（Round 29）
+
+用户同意继续验证 D-039，不等于生产选型批准。候选部署：现有集团独立部署内，Nginx 静态 React/HTTPS/明确 API 白名单，JEECG + WCP Java 单体，独立计算内核，MySQL 8.4，Redis 仅用于所需认证状态/缓存/锁能力。没有新增微服务网关、Nacos、MQ、pgvector 或 BI 平台的需求。Redis/Nginx 的版本、配置、运维与许可仍待审。此为拟议运行结构，不是已通过宿主测试。
+
+### 源码复核
+
+- [LowCodeModeInterceptor](https://github.com/jeecgboot/JeecgBoot/blob/49c29032e18df784f1a75123d90647bc8f74cedb/jeecg-boot/jeecg-boot-base-core/src/main/java/org/jeecg/config/firewall/interceptor/LowCodeModeInterceptor.java) 与 [LowCodeUrlsEnum](https://github.com/jeecgboot/JeecgBoot/blob/49c29032e18df784f1a75123d90647bc8f74cedb/jeecg-boot/jeecg-boot-base-core/src/main/java/org/jeecg/config/firewall/interceptor/enums/LowCodeUrlsEnum.java) 表明 prod 模式拦截列举的在线开发配置路径，admin/允许开发角色有例外，并非全部 Online/AI/BI 运行接口停用。[ShiroConfig](https://github.com/jeecgboot/JeecgBoot/blob/49c29032e18df784f1a75123d90647bc8f74cedb/jeecg-boot/jeecg-boot-base-core/src/main/java/org/jeecg/config/shiro/ShiroConfig.java) 中存在公开路径。故生产模式、权限配置和入口默认拒绝应联合验证，不能只隐藏菜单或称模块已物理剥离。
+- [SysBaseApiImpl](https://github.com/jeecgboot/JeecgBoot/blob/49c29032e18df784f1a75123d90647bc8f74cedb/jeecg-boot/jeecg-module-system/jeecg-system-biz/src/main/java/org/jeecg/modules/system/service/impl/SysBaseApiImpl.java#L1247-L1284) 的角色集合查询按用户 ID；getUserPermissionSet 使用 queryByUser(userId)，开租户模式还合并 test 角色权限。属于固定源码证据，不是已验证的越权运行结论。复用平台角色配置，但 WCP 服务须明确检查当前获准租户、实际成员关系、该租户操作权限和项目授权；不依赖菜单、系统角色或客户端 header 单独判权。
+- [application-docker.yml](https://github.com/jeecgboot/JeecgBoot/blob/49c29032e18df784f1a75123d90647bc8f74cedb/jeecg-boot/jeecg-module-system/jeecg-system-start/src/main/resources/application-docker.yml) 提供 ai-chat.enabled、quartz.auto-startup、xxljob.enabled、lowCodeMode 等候选配置；仍须检查启动 bean/任务/外部调用及实际禁用效果。上游 FlywayConfig 捕获迁移异常而继续启动，因此生产迁移需独立强制门禁，不能用服务启动判定迁移成功。
+
+### 实际提交及范围
+
+[实验 commit 44f7b97](https://github.com/ripotala2024/wcp-service/commit/44f7b97cf69377184b8a72ff44d590418453ba8b)，[完整宿主 CI 47192759993](https://github.com/ripotala2024/wcp-service/actions/runs/47192759993)。固定上游源码、JDK21、真实 system-start monolith；试验启用上游编译期租户开关，增加独立合成账号/企业/项目与授权适配器，官方 SQL 导入后使用 MySQL/Redis 临时实例。使用真实 login、CAPTCHA、JWT/Shiro 流程（仅从自有临时 Redis 读取该次测试验证码），不使用真实客户凭据。入口 Nginx 默认拒绝，只放行登录、验证码及特定测试 API；验证代表性未启用模块路径。候选配置关闭 AI 聊天和任务，非必要模块仍在 classpath；未启用 pgvector 服务。后端仅绑定 loopback。没有完整外部网络出口阻断的验证，不能据此宣称所有第三方调用已禁用。该试验为局部适配验证，不代表生产角色管理 UI、原生角色隔离、全量 API 白名单及安全验收。Flyway 在宿主试验中关闭，迁移仍未验。
+
+读取时 host job 144562463900：in_progress/未有结论，Build actual upstream monolith with fixture adapter。
+
+剩余门禁：读取真实宿主构建、启动及 HTTP 日志，验证失败归因后再决定 AD-002；实际角色配置、多租户成员不同角色/权限缓存、总部显式授权、无权接口/任务、批量/导出、依赖与许可证、迁移、独立计算模块、完整真实应用写读仍须覆盖。实验夹具不进入 main 生产代码。
