@@ -6,27 +6,39 @@
 
 2026 年 12 月底：沿海专业 MVP，覆盖预算、概算、估算三个计价阶段，尽可能覆盖适用业务功能，面向客户内部真实工程试算。尚非正式生产替代。
 
+## 当前工作入口：功能优先（2026-12-04）
+
+用户已明确 MVP 首要目标是把造价功能做出来，并认可调整推进顺序。当前有效的优先级见[产品简报 V1.1 §4.1](docs/product/wcp/product-brief.md)，具体首条业务链见[功能地图 V0.4 §5](docs/product/wcp/feature-map.md#5-功能优先的结果驱动交付顺序)。这项明确的次序调整覆盖早期交接中“下一步继续权限专项”的安排；既有 D-001—D-039 的产品和架构方向保留，不重新选型。
+
+首先打通一个沿海预算单位工程：建立工程 → 采用固定标准版本 → 查定额并套用 → 输入工程量、采用价格及费率 → 计算子目和单位工程金额 → 保存重开 → 查看对应公式、参数、过程及来源。随后接标准换算、项目汇总、二三部分费用、在线预览和真实 Excel 输出，再补齐概算、估算的适用差异。先预算是开发顺序，不缩减沿海三阶段目标。
+
+权限先满足内部试用的基本登录、数据归属和集中授权边界；同账号跨租户差异角色、撤权缓存等专项及完整权限管理体验后置，不再作为业务功能开发的串行前置。不因此关闭 OQ-06/14，也不将未运行检查改成通过。完整标准包管理后台不阻塞首条链，开发可先采用获准初始化的固定版本数据；在线导入和管理需求保留。
+
+计算对照、持久化及 P0 过程追踪随功能一起实现。受控算术夹具可用于机制验证，但不冒充真实沿海工程或行业标准；缺失/待核规则不静默补零，保存成功与计算有效分开，历史结果不冒充当前结果。
+
+本轮已更新产品简报、功能地图和此入口，尚未实现造价业务代码或完成真实工程闭环。下一有效工作是从既有固定来源选定首条沿海预算数据链，明确输入、独立期望及待核项，收敛必要接口和蓝图交接，并在对应 Harness 阶段形成页面—保存—计算—追踪的可运行切片，不继续扩展权限测试主线。
+
 ## 产品文档
 
-- [产品简报（V1.0 产品级基线）](docs/product/wcp/product-brief.md)
+- [产品简报（V1.1 产品级基线及功能优先次序）](docs/product/wcp/product-brief.md)
 - [产品发现记录](docs/product/wcp/discovery-record.md)
 - [未决问题](docs/product/wcp/open-questions.md)
 - [原型基线（设计承接已批准）](docs/prototypes/wcp/prototype-baseline.json) · [视觉交互契约](docs/prototypes/wcp/visual-contract.md)
 - [产品需求文档（PRD V1.2 产品级基线）](docs/product/wcp/prd.md)
-- [功能地图（V0.3 评审稿）](docs/product/wcp/feature-map.md)
+- [功能地图（V0.4；首条沿海预算业务链）](docs/product/wcp/feature-map.md)
 - [总体架构（V0.20 讨论稿）](docs/architecture/wcp/architecture.md)
 - [数据架构与领域逻辑模型（V0.5 讨论稿）](docs/architecture/wcp/data-model.md)
 - [核心逻辑关系模型与约束（V0.3 讨论稿）](docs/architecture/wcp/logical-schema.md)
 
-产品方向及已确认决策以产品发现记录和获批的产品简报为准。wcp-docs 根目录 index.html 已获用户批准为产品设计基线；实际浏览器及机械验收仍未运行。产品简报、PRD 产品级基线已确认；功能地图候选已形成，总体架构开始讨论，AD-001 模块化单体、AD-003 集团专属部署/内部多租户与 AD-004 MySQL 首选已确认；JEECG 后端优先验证（AD-002 候选；[PoC 报告](docs/architecture/wcp/evidence/jeecg-backend-poc.md) 官方 SQL 与核心拦截器局部复测已通过，D-039 确认裁剪使用及非必要能力禁用；完整宿主修正及最新验证结果见下）；[表达式组件 PoC](docs/architecture/wcp/evidence/expression-engine-poc.md) 两条线路实际通过；复评优先 QLExpress 4，结合可解释追踪与组合式计价配置（AD-005/006 方向已确认），精度、安全与交互门禁待验证，React + TypeScript + Vite 已确认（AD-007），专业表格暂定 VTable，[基础浏览器 PoC](docs/architecture/wcp/evidence/professional-grid-poc.md) 双方 16/16，完整交互待验收；自主领域数据模型、来源映射及五域边界已确认（AD-008），组件版本与兼容组合 AD-009 已确认；工程实例与共享方案 AD-010 已确认，计算结果与历史保留 AD-011 已确认，核心逻辑关系与完整性约束 AD-012 方向已确认，[MySQL 基础约束及费用存储对比 PoC](docs/architecture/wcp/evidence/mysql-data-model-poc.md) 已通过；AD-013 混合费用布局优先已确认，完整业务、应用隔离与生产布局待验；具体版本、完整蓝图验收及 MVP 实施规划尚未完成。
+产品方向及已确认决策以产品发现记录和获批的产品简报为准。wcp-docs 根目录 index.html 已获用户批准为产品设计基线；实际浏览器及机械验收仍未运行。产品简报、PRD 产品级基线已确认；功能地图候选已形成，总体架构已有讨论稿，AD-001 模块化单体、AD-003 集团专属部署/内部多租户与 AD-004 MySQL 首选已确认；JEECG 后端优先验证（AD-002 候选；[PoC 报告](docs/architecture/wcp/evidence/jeecg-backend-poc.md) 官方 SQL 与核心拦截器局部复测已通过，D-039 确认裁剪使用及非必要能力禁用；完整宿主修正及历史验证结果见下）；[表达式组件 PoC](docs/architecture/wcp/evidence/expression-engine-poc.md) 两条线路实际通过；复评优先 QLExpress 4，结合可解释追踪与组合式计价配置（AD-005/006 方向已确认），精度、安全与交互门禁待验证，React + TypeScript + Vite 已确认（AD-007），专业表格暂定 VTable，[基础浏览器 PoC](docs/architecture/wcp/evidence/professional-grid-poc.md) 双方 16/16，完整交互待验收；自主领域数据模型、来源映射及五域边界已确认（AD-008），组件版本与兼容组合 AD-009 已确认；工程实例与共享方案 AD-010 已确认，计算结果与历史保留 AD-011 已确认，核心逻辑关系与完整性约束 AD-012 方向已确认，[MySQL 基础约束及费用存储对比 PoC](docs/architecture/wcp/evidence/mysql-data-model-poc.md) 已通过；AD-013 混合费用布局优先已确认，完整业务、应用隔离与生产布局待验；具体版本、完整蓝图验收及 MVP 实施规划尚未完成。
 
-### 2026-12-04 会话续接
+### 2026-12-04 宿主验证历史（保留证据，不再作为工作队列）
 
-已恢复主分支文档与实验分支状态，保留既有 D-001—D-039 决策。JEECG 原宿主试验 47192759993 已结束为 FAIL；继续诊断后修正租户请求头契约与拒绝异常的 HTTP 映射，两次变更仅在 `poc/jeecg-backend`：`22d4da6`、`e4f7000`。最终宿主 CI 47206944146 已 completed/success，真实构建、启动及限定范围的 31 项 HTTP 断言全部通过；[原始失败、中间失败与成功回放摘录](docs/architecture/wcp/evidence/jeecg-host-replay-20261204.md) 已保留。
+已恢复主分支文档与实验分支状态。JEECG 原宿主试验 47192759993 已结束为 FAIL；后续诊断修正租户请求头契约与拒绝异常的 HTTP 映射，两次变更仅在 `poc/jeecg-backend`：`22d4da6`、`e4f7000`。最终宿主 CI 47206944146 已 completed/success，真实构建、启动及限定范围的 31 项 HTTP 断言全部通过；[原始失败、中间失败与成功回放摘录](docs/architecture/wcp/evidence/jeecg-host-replay-20261204.md) 已保留。
 
-这只验证合成夹具的认证、WCP 显式授权适配、金额写读与八个入口禁用路径，不证明原生角色全量租户隔离、权限缓存/撤权、生产数据、迁移、依赖许可或完整安全。AD-002 仍为 PROPOSED，OQ-14 保持 open，详细当前证据及剩余范围以 [PoC 报告 §6—7](docs/architecture/wcp/evidence/jeecg-backend-poc.md) 为准；旧文档中的“宿主 CI 已触发”是历史观察，不是当前运行中状态。
+这只验证合成夹具的认证、WCP 显式授权适配、金额写读与八个入口禁用路径，不证明原生角色全量租户隔离、权限缓存/撤权、生产数据、迁移、依赖许可或完整安全。AD-002 仍为 PROPOSED，OQ-14 保持 open，详细执行证据及剩余范围以 [PoC 报告 §6—7](docs/architecture/wcp/evidence/jeecg-backend-poc.md) 为准；其中旧的“下一有效动作”按本文顶部的用户新确认次序调整。旧文档中的“宿主 CI 已触发”是历史观察，不是当前运行中状态。实验夹具未合并进 main。
 
-当前仍在 dev-blueprint。完整 `blueprint-set.json`、原生蓝图校验及独立评审尚未完成，dev-debug/v2 完整机械回执也未完成；不得标记全流程 PASS 或直接跳至 dev-mvp。下一有效工作为补齐诊断交接和同账号跨租户差异权限/撤权缓存验证，收敛生产授权适配与 AD-002，再完成蓝图交接。实验夹具未合并进 main。
+当前仍在 dev-blueprint 的收敛工作中。完整 `blueprint-set.json`、原生蓝图校验及独立评审尚未完成，dev-debug/v2 完整机械回执也未完成，不宣称全流程 PASS。保留这些准确状态，但区分蓝图交接完整性、业务开发前提和生产验收：不要求先穷尽所有权限及平台专项，才推进首条业务链。
 
 ## 来源与方法
 
