@@ -1,0 +1,31 @@
+name: WCP blueprint closeout
+on:
+  push:
+    branches: [docs/wcp-preparation-closeout-20261204]
+    paths: ['.github/workflows/wcp-blueprint-closeout.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Capture fixed documentation inputs only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/wcp-preparation-inputs
+          git archive --format=tar 0416bed99a453ec0aed1ecf5436ddd63941e2af2 README.md docs .gitignore | gzip > /tmp/wcp-preparation-inputs/source-documents.tar.gz
+          printf '%s\n' 0416bed99a453ec0aed1ecf5436ddd63941e2af2 > /tmp/wcp-preparation-inputs/source-commit.txt
+          git ls-tree -r 0416bed99a453ec0aed1ecf5436ddd63941e2af2 > /tmp/wcp-preparation-inputs/source-tree.txt
+          sha256sum /tmp/wcp-preparation-inputs/source-documents.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wcp-preparation-inputs
+          path: /tmp/wcp-preparation-inputs/
+          retention-days: 7
+          if-no-files-found: error
