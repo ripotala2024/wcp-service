@@ -1,0 +1,31 @@
+name: WCP preparation documentation snapshot
+on:
+  push:
+    branches: [docs/preparation-closeout-20261204]
+    paths: [.github/workflows/preparation-snapshot.yml]
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0416bed99a453ec0aed1ecf5436ddd63941e2af2
+          persist-credentials: false
+      - name: Package only tracked preparation documents
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p snapshot
+          git archive --format=tar HEAD README.md .gitignore docs > snapshot/baseline.tar
+          git rev-parse HEAD > snapshot/source-commit.txt
+          git ls-tree -r HEAD -- README.md .gitignore docs > snapshot/git-blobs.txt
+          sha256sum snapshot/baseline.tar > snapshot/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wcp-preparation-baseline-0416bed
+          path: snapshot/
+          retention-days: 7
+          if-no-files-found: error
