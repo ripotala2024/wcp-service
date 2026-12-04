@@ -1,6 +1,6 @@
 ---
 title: WCP 功能地图
-version: "0.4"
+version: "0.5"
 status: review-draft
 updatedAt: 2026-12-04
 discoveryRef: discovery:wcp
@@ -11,7 +11,7 @@ sourceRevision: 76eea4f1038de4b6c1c3984a8a7b8e6648f88a45
 
 ## 1. 定位与使用方式
 
-本图依据已确认的[产品简报](product-brief.md)、[PRD V1.2](prd.md)、[发现决策](discovery-record.md#decisions-and-assumptions)及[原型基线](../../prototypes/wcp/prototype-baseline.json)。固定原型版本如元数据，设计承接 APPROVED，浏览器状态验收 NOT_RUN。领域资料固定于 wcp-docs@d2907c85；方法按 lingmiao-marketplace@bd00c65f 的 dev-blueprint。
+本图依据已确认的[产品简报](product-brief.md)、[PRD V1.3](prd.md)、[发现决策](discovery-record.md#decisions-and-assumptions)及[原型基线](../../prototypes/wcp/prototype-baseline.json)。固定原型版本如元数据，设计承接 APPROVED，浏览器状态验收 NOT_RUN。领域资料固定于 wcp-docs@d2907c85；方法按 lingmiao-marketplace@bd00c65f 的 dev-blueprint。
 
 本文为 17 个功能能力的关系索引（[PROPOSED] 划分），不等同页面菜单、服务、数据库表、DDD 聚合、Feature Spec 或任务 DAG。PRD 是需求权威；已确认的边界不重开；适用目标按沿海三阶段逐项核定，不承诺未经验证的全覆盖。技术方案须独立论证（D-020）。
 
@@ -210,6 +210,10 @@ flowchart TD
 | FEAT-17 | SM-06/07；真实浏览器逐状态、操作、键盘/焦点/响应式及高密度编辑核验；OQ-07/08/11 |
 
 跨功能规则 RULE-01–11 继续由 [PRD](prd.md#5-跨功能规则候选契约) 统一维护。对应核心作用域 FEAT-04/06/07/12/13/14，精度与追溯 FEAT-03/08–14/16，授权与冲突 FEAT-01/02/03/05/06/15，体验 FEAT-17。未核定规则及报表不得伪装为正式可用。
+
+### 实施交接补充（2026-12-04）
+
+已将 §5 的首链具体化为[实施契约草稿](../../architecture/wcp/mvp-base.md)，包括必要 API、保存/运行状态、追踪版本和候选验收用例；[blueprint-set.json](blueprint-set.json)关联四份主文档与固定原型。单文件格式已可校验，整套蓝图、原型关联完整检查及必要评审仍需执行，状态不自动升为批准。当前不再新增权限专项工作。
 
 ## 7. 当前检查与交接
 

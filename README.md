@@ -18,15 +18,21 @@
 
 本轮已更新产品简报、功能地图和此入口，尚未实现造价业务代码或完成真实工程闭环。下一有效工作是从既有固定来源选定首条沿海预算数据链，明确输入、独立期望及待核项，收敛必要接口和蓝图交接，并在对应 Harness 阶段形成页面—保存—计算—追踪的可运行切片，不继续扩展权限测试主线。
 
+## 准备收尾补充（2026-12-04）
+
+已形成[蓝图清单草稿](docs/product/wcp/blueprint-set.json)与[首条沿海预算业务链实施契约](docs/architecture/wcp/mvp-base.md)。契约含输入、接口、保存与计算状态、追踪和候选验收；配套合成算术例子只验证机制，不是行业费率或真实工程金标。
+
+清单与实施契约的原生格式校验结果、来源及剩余事项见[准备收尾记录](docs/architecture/wcp/evidence/preparation-closeout-20261204.md)。整套蓝图校验及必要评审尚未完成，业务代码和真实数据库闭环尚未实现。正文历史“清单未建立”等文字以本节最新状态为准，但不能据此把准备或运行验收标为全通过。
+
 ## 产品文档
 
 - [产品简报（V1.1 产品级基线及功能优先次序）](docs/product/wcp/product-brief.md)
 - [产品发现记录](docs/product/wcp/discovery-record.md)
 - [未决问题](docs/product/wcp/open-questions.md)
 - [原型基线（设计承接已批准）](docs/prototypes/wcp/prototype-baseline.json) · [视觉交互契约](docs/prototypes/wcp/visual-contract.md)
-- [产品需求文档（PRD V1.2 产品级基线）](docs/product/wcp/prd.md)
-- [功能地图（V0.4；首条沿海预算业务链）](docs/product/wcp/feature-map.md)
-- [总体架构（V0.20 讨论稿）](docs/architecture/wcp/architecture.md)
+- [产品需求文档（PRD V1.3 产品级基线）](docs/product/wcp/prd.md)
+- [功能地图（V0.5；首条沿海预算业务链）](docs/product/wcp/feature-map.md)
+- [总体架构（V0.21 讨论稿）](docs/architecture/wcp/architecture.md)
 - [数据架构与领域逻辑模型（V0.5 讨论稿）](docs/architecture/wcp/data-model.md)
 - [核心逻辑关系模型与约束（V0.3 讨论稿）](docs/architecture/wcp/logical-schema.md)
 

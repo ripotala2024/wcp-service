@@ -1,8 +1,8 @@
 ---
 title: WCP 总体架构
-version: "0.20"
+version: "0.21"
 status: review-draft
-updatedAt: 2026-12-03
+updatedAt: 2026-12-04
 sourceRevision: 34399a340cb40c786745f879d9434b94cf562eb5
 discoveryRef: discovery:wcp
 ---
@@ -10,9 +10,17 @@ discoveryRef: discovery:wcp
 
 > 本文件是渐进式架构讨论记录。AD-001、AD-003/004、AD-005/006 架构方向已确认；AD-002 JEECG v3.9.6 官方 SQL 与实际租户拦截器局部复测通过，裁剪使用/非必要能力禁用原则已确认（D-039），完整宿主试验已提交，实际结果见证据报告，完整授权门禁仍待完成；AD-007 React + TypeScript + Vite 方向已确认，VTable 为暂定首选，AG Grid Enterprise 为备选，基础浏览器 PoC 双方 16/16 通过，完整专业交互验收待完成。QLExpress 4 为已确认首选，EvalEx 为备选；生产版本、精度、安全、全量业务规则及页面验收门禁仍待完成。AD-008 自主领域数据模型、来源映射与五域责任已确认；AD-009 标准组件独立版本与兼容组合已确认；AD-010 工程实例与价格/费率显式采用已确认；AD-011 输入/结果/历史成果保留原则已确认；AD-012 核心关系型模型与租户完整性方向已确认，MySQL 局部约束 PoC 两次 39/39；AD-013 混合费用存储优先方向已确认，生产字段/性能仍待验证。非完整已批准蓝图。
 
+## 0. 2026-12-04 接续状态与工作优先级
+
+本节更新当前事实与实施顺序，不撤销后文历史决策及证据。产品简报现为 V1.1，功能地图同步后为 V0.5；D-040 记录用户已确认的功能优先安排。已有 JEECG 宿主回放 `e4f7000` / CI `47206944146` 的限定 31 项 HTTP 断言通过，详见已有证据报告；旧的“已触发/待结果”保留为历史观察，不代表当前仍在运行。
+
+同账号跨企业差异权限、撤权缓存专项和完整角色管理体验不再阻塞首条业务链；AD-002 仍为 PROPOSED，不由局部验证自动转为生产批准。首链实施建议沿已验证候选宿主接入，但完整安全、许可、迁移及实际业务验收各按受影响范围处理，不重新扩展权限主线。
+
+新增[蓝图清单](../../product/wcp/blueprint-set.json)仍为 DRAFT，新增[首条业务链实施契约](mvp-base.md)为实施草稿。单文件格式校验不替代整套蓝图校验、必要评审或真实运行。当前工作是首条沿海预算链的数据和实现衔接，不把全部后置 OQ 合并为开发门槛。
+
 ## 1. 架构输入与决策权威
 
-- [产品简报 V1.0](../../product/wcp/product-brief.md)、[PRD V1.2](../../product/wcp/prd.md)、[功能地图 V0.3](../../product/wcp/feature-map.md)。
+- [产品简报 V1.1](../../product/wcp/product-brief.md)、[PRD V1.3](../../product/wcp/prd.md)、[功能地图 V0.5](../../product/wcp/feature-map.md)。
 - [原型基线](../../prototypes/wcp/prototype-baseline.json)：设计承接已批准，实际浏览器状态和视觉验收 NOT_RUN。
 - [发现决策](../../product/wcp/discovery-record.md) D-001–D-039；特别是 D-020 要求批判性审查历史技术方案。历史架构中的技术栈、双引擎、离线实现及旧 DDL 不是本项目的已采纳约束。
 - 灵妙 Harness：固定于 lingmiao-marketplace@bd00c65f，[ADR-0006 §五](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/docs/decisions/0006-aib-native-prototype-driven-workflow.md#L133-L160)、[dev-blueprint 架构契约](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-blueprint/references/artifact-composition.md)、[dev-mvp](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-mvp/SKILL.md)。

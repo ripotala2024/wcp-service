@@ -1,0 +1,74 @@
+{
+  "fixtureId": "SYNTH-ARITH-001",
+  "classification": "synthetic-mechanism-only",
+  "industryAcceptance": false,
+  "quantity": "250",
+  "quantityUnit": "m3",
+  "quotaBasis": "100",
+  "quotaBasisUnit": "m3",
+  "resources": [
+    {
+      "id": "DEMO-LABOR",
+      "consumptionPerBasis": "0.4",
+      "price": "100"
+    },
+    {
+      "id": "DEMO-MATERIAL",
+      "consumptionPerBasis": "2",
+      "price": "30"
+    },
+    {
+      "id": "DEMO-MACHINE",
+      "consumptionPerBasis": "0.2",
+      "price": "200"
+    }
+  ],
+  "fee": {
+    "id": "FEE-DEMO",
+    "basis": "sumResourceAmounts",
+    "rate": "0.10",
+    "enabled": true
+  },
+  "expected": {
+    "factor": "2.5",
+    "resourceAmounts": [
+      "100",
+      "150",
+      "100"
+    ],
+    "direct": "350",
+    "fee": "35",
+    "total": "385.00"
+  },
+  "variants": [
+    {
+      "name": "material-price-32",
+      "change": {
+        "resourceId": "DEMO-MATERIAL",
+        "price": "32"
+      },
+      "expectedTotal": "396.00"
+    },
+    {
+      "name": "quantity-500",
+      "change": {
+        "quantity": "500"
+      },
+      "expectedTotal": "770.00"
+    },
+    {
+      "name": "zero-fee",
+      "change": {
+        "rate": "0"
+      },
+      "expectedTotal": "350.00"
+    },
+    {
+      "name": "disabled-fee",
+      "change": {
+        "enabled": false
+      },
+      "expectedTotal": "350.00"
+    }
+  ]
+}
