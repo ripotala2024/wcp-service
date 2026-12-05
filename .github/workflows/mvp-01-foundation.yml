@@ -31,6 +31,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
+      - name: Native pinned Harness MVP contract mechanics
+        run: bash backend/host/verify-mvp-contract.sh --pinned-validator
       - name: Check bounded reference import mapping (synthetic fixtures only)
         run: |
           node --check backend/host/test/workbench-smoke.mjs
