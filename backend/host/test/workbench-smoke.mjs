@@ -218,8 +218,29 @@ try {
   await page.getByLabel('查额').fill('');await page.getByRole('button',{name:'搜索',exact:true}).click();
   await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).waitFor();
   await screenshot('book-1440');
+  // State-level structural layout, not pixel equivalence to the source prototype.
+  const layoutOk=stacked=>{
+    const sheet=document.querySelector('.workspace-grid .sheet')?.getBoundingClientRect();
+    const library=document.querySelector('.workspace-grid .quota-library')?.getBoundingClientRect();
+    const panes=Array.from(document.querySelectorAll('.drawer-grid .drawer-pane'),el=>el.getBoundingClientRect());
+    if(!sheet||!library||panes.length!==3)return false;
+    if(document.documentElement.scrollWidth>document.documentElement.clientWidth+1)return false;
+    return stacked
+      ?library.top>=sheet.bottom-1&&panes[1].top>=panes[0].bottom-1&&panes[2].top>=panes[1].bottom-1
+      :library.left>=sheet.right-1&&Math.abs(library.top-sheet.top)<2&&
+        panes[1].left>=panes[0].right-1&&panes[2].left>=panes[1].right-1&&Math.abs(panes[2].top-panes[0].top)<2;
+  };
+  await page.waitForFunction(layoutOk,false);
+  await page.setViewportSize({width:1280,height:900});await page.waitForFunction(layoutOk,false);
+  await screenshot('book-1280');
+  await page.setViewportSize({width:900,height:900});await page.waitForFunction(layoutOk,true);
+  await screenshot('book-900');
+  await page.setViewportSize({width:1440,height:960});await page.waitForFunction(layoutOk,false);
+  pass('WORKBENCH_DESKTOP_LAYOUT_AND_NARROW_FALLBACK');
   await page.getByRole('button',{name:'专业表格',exact:true}).click();
-  const grid=page.getByTestId('professional-book-grid');
+  const grid=page.getByRole('region',{name:'VTable 专业造价书',exact:true});
+  const description=await grid.getAttribute('aria-describedby');assert.ok(description);
+  assert.match(await page.locator('[id='+JSON.stringify(description)+']').innerText(),/F2.*Escape/);
   const canvas=grid.locator('canvas').first();await canvas.waitFor({state:'visible'});
   const bounds=await canvas.boundingBox();assert.ok(bounds&&bounds.width>400&&bounds.height>100);
   await page.mouse.click(bounds.x+80,bounds.y+44);
@@ -261,6 +282,13 @@ try {
   await page.mouse.click(treeBounds.x+180,treeBounds.y+100);
   assert.equal(await page.getByTestId('selected-resources').getByRole('row').count(),3);await total('396.00');
   await screenshot('professional-tree-1440');pass('VTABLE_TREE_SCOPE_AND_DETAIL');
+  const treeSelect=page.getByRole('combobox',{name:'工程树表子目',exact:true});
+  assert.ok(await treeSelect.inputValue());
+  await treeSelect.selectOption('');
+  await page.waitForFunction(()=>document.querySelector('[data-testid="selected-item"]')?.textContent==='请选择定额子目');
+  await treeSelect.selectOption({index:1});
+  assert.equal(await page.getByTestId('selected-resources').getByRole('row').count(),3);
+  pass('TREE_NATIVE_SELECTION_ACCESSIBLE_DETAIL');
   await page.getByRole('button',{name:'可访问表格',exact:true}).click();
   await page.getByRole('button',{name:'工料机单价',exact:true}).click();await screenshot('resource-price-1440');
   await page.getByRole('button',{name:'施工取费',exact:true}).click();
