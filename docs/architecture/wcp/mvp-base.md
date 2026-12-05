@@ -479,3 +479,10 @@ wcp-foundation 仅隔离研发：/health/ready 在 MySQL 连通、V001—V006 �
 V007 新增独立 `wcp_reference_snapshot`，以企业、参考配置、定额编号为键，保存不可变参考 JSON 及摘要；不向 wcp_quota/resource/consumption 或工程表写入真实参考数据。无真实 seed，无网络写入口。离线 `node backend/host/tools/reference-store.mjs <disposable-container> <authorized-tenant-id> <authorized-source-directory>` 仅在操作者持有研发迁移凭据、合法原文件和企业数据授权时运行；验证五个固定 blob 后事务写入，同摘要重放无变更、异摘要拒绝。开发 root 工具不代表生产导入许可/审计/最小权限。参考数据按企业限定读取，其他企业即便有读权限也不可见；现有标准 list/detail GET 按参考配置分流，通过已有 ProjectAccess 身份、企业成员及读取角色校验。仅允许固定参考定额 10248 和独立 SYNTHETIC_TEST 夹具；保留源 ID、源版本、摘要、普通资源及独立排除的基价伪行。参考配置不可创建工程或套额/核价，保持旧合成路径及 readiness 语义（V007 表结构必需、真实参考数据非研发 readiness 条件）。
 
 本轮新增 CI disposable 合成存储/重放/冲突与无效企业反例，以及真实 HTTP 读取、搜索、来源、租户隔离、拒绝写入及套额、DB 数量验证。合成测试使用独立 TEST-REF-001，不含实际行业值，不伪称真实原文件导入；新候选原生运行 NOT_RUN。完整授权真实源文件的 native CLI 与实际真实数据持久化仍需执行；AC-03/06 保持 PARTIAL、AC-14 BLOCKED、原生 Harness 与独立评审未闭合。D-041、AD-002 PROPOSED、Draft PR 不变。
+
+
+## 30. V007 首次真实迁移失败与最小修复候选（2026-12-05）
+
+固定失败候选 `b93db620750aba30dac547e29efe30d4c52c941e`；[push 47495117612](https://github.com/ripotala2024/wcp-service/actions/runs/47495117612) job 145596374619 / [PR 47495121080](https://github.com/ripotala2024/wcp-service/actions/runs/47495121080) job 145596386347。两轮 core/frontend success，宿主编译成功，真实 MySQL 8.4.13、Redis 7.4.12、V001–V006 applied，V007 CREATE TABLE 分别于 07:43:41Z / 07:43:30Z 失败（ERROR 3812: An expression of non-boolean type specified to a check constraint 'ck_wcp_reference_payload'），runtime exit 1。未进入参考存储、HTTP、浏览器及后续健康实测。此前通过的 15709e1 证据只绑定旧候选。V007 未成功创建或登记；仅修复尚未成功实施的研发迁移，不改 V001–V006，不操作真实数据库。
+
+按 quick 诊断：H-01 为外层 COALESCE 返回数值表达式而非 MySQL CHECK 所需显式布尔谓词。最小候选只将 CHECK 的外层改为 COALESCE(...,0)=1，原全部 JSON 条件保留，NULL 仍拒绝。预测同一原生 MySQL 8.4.13 迁移通过。另在实际 disposable DB 添加四项绕过 mapper 的负例：缺采用标志、启用核价、普通资源伪行类型、缺排除行，须由原约束 3819 明确拒绝且最终无额外行。保留原失败与全部回归，不放宽门禁。因当前渠道无本地 MySQL 原生实例，独立最小原生探针尚未执行，H-01 与修复仍待同一 CI 实证，不能签发 dev-debug/v2 正式回执或 PASS。AC-11 行锁竞争测试已准备但未推进到分支，待 V007 复测闭合后单独提交。D-041、AD-002 PROPOSED、Draft PR 保持不变。

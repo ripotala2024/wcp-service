@@ -26,5 +26,5 @@ CREATE TABLE wcp_reference_snapshot (
    AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.resources[1].typeCode'))='2'
    AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.excludedRows[0].typeCode'))='3'
    AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.excludedRows[0].reason'))='BASE_PRICE_PSEUDO_ROW'
- ),FALSE))
+ ),0)=1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
