@@ -176,7 +176,7 @@ public class OrdinaryReferenceRunService {
         }catch(IllegalArgumentException e){throw unavailable();}
     }
 
-    private static void compare(OrdinaryFeeReference.Result expected,FeeExecutionPlan.Result observed){
+    static void compare(OrdinaryFeeReference.Result expected,FeeExecutionPlan.Result observed){
         if(expected==null||observed==null||observed.adoptionAllowed()||observed.calculationAllowed()||observed.issueAllowed()
             ||expected.steps().size()!=16||observed.fees().size()!=16)throw unavailable();
         var byCode=new HashMap<String,FeeExecutionPlan.FeeTrace>();
@@ -206,7 +206,7 @@ public class OrdinaryReferenceRunService {
     private static Artifact readArtifact(byte[] b,String sha,int limit){
         if(b==null||b.length>limit)throw unavailable();return FeePlanSnapshot.fromBytes(b,sha);
     }
-    private static String scopeRef(Scope scope){return "tenant:"+scope.tenant()+"/user:"+hash(scope.user().getBytes(StandardCharsets.UTF_8));}
+    static String scopeRef(Scope scope){return "tenant:"+scope.tenant()+"/user:"+hash(scope.user().getBytes(StandardCharsets.UTF_8));}
     private static String hash(byte[] b){
         try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(b));}
         catch(Exception e){throw new IllegalStateException(e);}

@@ -271,6 +271,7 @@ node backend/host/test/rate-reference-browser-smoke.mjs
 node backend/host/test/ordinary-reference-smoke.mjs --synthetic
 node backend/host/test/ordinary-reference-browser-smoke.mjs
 node backend/host/test/ordinary-reference-run-smoke.mjs
+node backend/host/test/ordinary-rate-bound-smoke.mjs
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot WHERE tenant_id=91001 AND evidence_kind='SYNTHETIC_TEST' AND SHA2(payload,256)=payload_sha256")" = 1
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot")" = 1
 echo 'WCP-RATE-REFERENCE DATABASE_AND_BROWSER_NO_ADOPTION PASS'

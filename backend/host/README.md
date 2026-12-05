@@ -82,3 +82,7 @@ bash backend/host/verify-dev-runtime.sh /tmp/wcp-jeecg
 ### 个人普通取费参考运行归档（候选宿主）
 
 独立参考模块的固定五个 Java 源及 QLExpress 4.1.4 仅编入一次性候选宿主；正式 JDK-only 计算路径不改，不复制本地 CAS/CLI。V012 仅存个人参考场景完整原输入、来源视图、原独立核结果、计划/输入/回执原字节及摘要；租户+当前用户+命令唯一键、有限历史列表（50），新增需要既有 project:create 权限，读取须当前 project:read 且本人，未扩张 viewer 写权限。POST /api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs/create/{kind} 接受 commandId 与既有 fee-preview 完整 scenario，服务端重新验证实际来源/计算，双内核逐项一致后原子插入，重复同命令仅读回、异内容冲突。GET 同根路径列本人历史，GET /{id} 校验冻结字节及回执；POST /{id}/replay（空正文）仅同实际 build ID，独立重算冻结来源/场景与回执，不使用当前定额/费率。原手填百分数机制标明 EXPLICIT_SCENARIO_PERCENTAGE_ONLY，不是已采用标准费率；完整 V011 选定源率连接后续。所有flags false，无正式工程结果/当前指针、报表、规则发布、生产留存或清理。V012、真实原生宿主及授权待验证。
+
+### V011 来源费率驱动普通参考预览（候选）
+
+POST /api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-rate-reference/{kind}/candidates：在已有普通参考请求中增加 expectedRatePayloadSha256，rates 为11个明确状态（NOT_COUNTED只feeCode/state；APPLIED需key含rateProjectId/feeType/feeRateName/distanceBand/regionCode/otherCondition）。禁止传 percentage。服务端读取同租户同kind的V007/V011，精确校验payload/view、项目叶及费码/类别；结构计划的零占位不执行。返回实际双价格、计划/目录指纹及原候选。POST /{kind}/preview 接受 scenario、expectedPlanSha256、expectedCatalogSha256、selections（每个计取feeCode/sourceId/choice/reviewRef/candidateSha256），候选绑定本人scope、来源/计划/策略；重新验证全部候选，不允许自行覆盖比例，费率实际来自固定源行。原JDK-only和QLExpress逐项对拍，返回完整逐项来源及trace；只读，无自动采用/正式核价/归档/出具。歧义明确审阅引用是机械记录非真实专家批准，不建立优先级。当前真实授权目录/审批未执行；CI临时扩展作者V011 fixture并恢复原字节。

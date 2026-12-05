@@ -21,7 +21,7 @@ cp -R "$root/backend/calculation-core/src/main/java/wcp/calculation" "$start/src
 # Candidate-only isolated ordinary reference replay. Do not import the local
 # filesystem/CLI tooling or route official calculation through QLExpress.
 mkdir -p "$start/src/main/java/wcp/expression"
-for source in TypedExpressionReference ControlledFeeExpression FeeExecutionPlan OrdinaryFeeDagReference FeePlanSnapshot; do
+for source in TypedExpressionReference ControlledFeeExpression FeeExecutionPlan OrdinaryFeeDagReference FeePlanSnapshot FeeRateBinding; do
   cp "$root/backend/expression-reference/src/wcp/expression/$source.java" "$start/src/main/java/wcp/expression/"
 done
 python3 - "$start/pom.xml" "$root/backend/expression-reference/pom.xml" <<'PY'
