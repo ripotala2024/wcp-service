@@ -47,7 +47,7 @@ export function prepare(rows,text,ctx){
   if(lines.at(-1)==='')lines.pop();
   require(lines.shift()===header(ctx),'MANIFEST_SOURCE_MISMATCH');
   require(lines.length===rows.length,'MANIFEST_ROW_COUNT');
-  const known=new Map(rows.map(r=>[r.id,r])), seen=new Set(), compile=[];
+  const known=new Map(rows.map(r=>[r.id,r])), seen=new Set(), compile=[],reviewedRows=new Map();
   let unreviewed=0,notDirect=0;
   for(const line of lines){
     require(line.length>0&&line.length<=16384&&!line.includes('\r'),'MANIFEST_ROW_FORMAT');
@@ -60,9 +60,9 @@ export function prepare(rows,text,ctx){
     require(cleanField(countText,/^(?:0|[1-9][0-9]?)$/),'SLOT_COUNT');
     const n=Number(countText);
     require(n<=64&&cols.length===7+3*n,'SLOT_COUNT');
-    if(state==='UNREVIEWED'){require(review==='-'&&n===0,'UNREVIEWED_HAS_BINDINGS');unreviewed++;continue;}
+    if(state==='UNREVIEWED'){require(review==='-'&&n===0,'UNREVIEWED_HAS_BINDINGS');reviewedRows.set(id,{state,review,slots:[]});unreviewed++;continue;}
     require(review!=='-'&&cleanField(review,REVIEW),'REVIEW_REFERENCE_REQUIRED');
-    if(state==='NOT_DIRECT_EXPRESSION'){require(n===0,'NON_DIRECT_HAS_BINDINGS');notDirect++;continue;}
+    if(state==='NOT_DIRECT_EXPRESSION'){require(n===0,'NON_DIRECT_HAS_BINDINGS');reviewedRows.set(id,{state,review,slots:[]});notDirect++;continue;}
     require(state==='REFERENCE_COMPILE'&&n>0,'MANIFEST_DISPOSITION');
     const names=new Set(),values=new Set();
     for(let i=7;i<cols.length;i+=3){
@@ -71,10 +71,11 @@ export function prepare(rows,text,ctx){
         &&!names.has(symbol)&&!values.has(valueId),'SLOT_DECLARATION');
       names.add(symbol);values.add(valueId);
     }
+    reviewedRows.set(id,{state,review,slots:cols.slice(7)});
     compile.push({id,line:[ctx.profile,ctx.blob,id,code,baseType,exprHash,
       Buffer.from(row.expression,'utf8').toString('base64'),String(n),...cols.slice(7)].join('\t')});
   }
-  return {counts:{sourceExpressions:rows.length,unreviewed,notDirect,referenceCompile:compile.length},
+  return {counts:{sourceExpressions:rows.length,unreviewed,notDirect,referenceCompile:compile.length},reviewedRows,
     payload:compile.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(r=>r.line).join('\n')+(compile.length?'\n':'')};
 }
 

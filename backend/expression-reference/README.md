@@ -47,3 +47,28 @@ OrdinaryFeeDagReference 使用已有 OrdinaryFeeReference.Input 契约，独立�
 ### 普通参考精确中间值预算
 
 原通用执行器默认 64 整数位 / 48 小数位 / 112 总精度保持不变。普通参考已有 B/M 允许 64/48，百分数 16/8（比例小数可达10位），精确乘积小数可达58位，且已舍入费用最多80总精度。DAG-3 显式选择内部 ORDINARY_REFERENCE 中间值预算 96整数位/64小数位/160总精度，足以容纳既定普通16节点链中合法输入、已舍入金额依赖的精确基数和乘积（普通输入限制不变，每个最终节点仍最多80总精度）。默认引擎拒绝执行该预算的计划；预算进入计划身份，不自动扩展普通公式范围。极端分数位、宽金额、最终溢出拒绝及非法计取状态专项待验证。
+
+## 完整费用范围审阅与图编译（预备）
+
+原17非空表达式 TSV 只解决符号绑定，不能独立决定26费用定义的范围及执行方式。新增完整图 TSV。固定11原文件与源树核对后创建本地文件（不覆盖）：
+
+```sh
+node backend/expression-reference/review-fee-graph.mjs template /authorized/standard-rules-v0 /authorized/private-graph.tsv
+```
+
+第一行依次是 WCP-FEE-GRAPH-1 / source revision / profile / blob / 已完成表达式 TSV 的实际 SHA256 / 范围审阅证据引用 / 精度策略版本。后三项默认 -，由有权审阅者明确填入。FEE 行前10列（含FEE标记、源行ID、完整投影行SHA、费用树ID、父ID、费码、基数类型、计算/编辑标志、重算序号）为源身份，不修改；后四列为 disposition、输出值ID、行审阅引用、金额策略。所有源行默认 UNREVIEWED / - / - / -。不得因为原 flag 或基数类型自动批准。
+
+额外 INPUT 行格式：INPUT / 独立值ID / BASE_AMOUNT|MARKET_AMOUNT|FEE_AMOUNT|RATE_RATIO / 实际外部证据稳定引用。使用 tab 分列。每个已审阅 FEE 行必须按实际范围选择：
+
+- EXCLUDED：无输出、无金额策略、无额外字段，须真实行审阅引用；不表示其行业金额为0。
+- EXTERNAL_VALUE：输出ID对应明确 INPUT 金额（不是费率），金额策略 -；无额外字段。
+- MANUAL_AMOUNT：计算节点输出ID及 EXACT 或 ROUND:0–8:HALF_UP|HALF_EVEN|DOWN|UP，后接明确 FEE_AMOUNT INPUT ID。
+- TREE_SUM：明确金额策略，后接按审核顺序排列的全部未排除直接子项 sourceId；必须都是计算节点，不允许跳级、遗漏、重复或自动纳入外部费率。
+- DIRECT_FORMULA：明确金额策略，不追加公式；仅使用原17行表达式审阅中对应 REFERENCE_COMPILE 的明确槽，禁止另给替代字符串。
+- RATE_ON_BASIS：明确金额策略，后接 APPLIED|NOT_COUNTED / 比例 INPUT ID（不计填 -）/ 独立审核后的金额基数表达式 / 槽数量 N / N 组原符号、独立值ID、角色。这里的基数是审阅者构造的参考基数，不是自动从原表达式截取，原行原公式仍由双清单及源指纹绑定。非 DIRECT_FORMULA 的非空原式必须在17行 TSV 被明确审阅为 NOT_DIRECT_EXPRESSION。
+
+```sh
+bash backend/expression-reference/check.sh --graph /authorized/standard-rules-v0 /authorized/private-review.tsv /authorized/private-graph.tsv
+```
+
+要求源完整26行、原17行表达式全部审阅、两个实际 TSV 字节指纹，未审阅返回非零。只经有界 stdin 本地传入实际 Java 图编译器，不执行金额，不输出原式/行身份/审批内容。输出聚合及计划指纹，MECHANICAL_GRAPH_COMPILED_ONLY 不代表真实来源、精度、专业重算策略或行业审批已核定，未校验实际审批真实性。正常CI使用独立作者6行夹具，实际源目录与已审阅清单仍需授权。真实 graph 使用默认通用数值预算；真实专业的数值/输出预算和执行策略需另外核定，禁止直接使用作者普通宽预算替代。
