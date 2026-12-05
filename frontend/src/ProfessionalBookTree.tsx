@@ -20,8 +20,8 @@ export function ProfessionalBookTree({sectionId,sectionName,rows,onSelect}:{sect
       {field:'name',title:'工程 / 子目',width:280,tree:true},
       {field:'code',title:'定额编号',width:155},
       {field:'unit',title:'单位',width:80},
-      {field:'basis',title:'计量基数',width:100},
-      {field:'quantity',title:'工程量',width:125}
+      {field:'basis',title:'计量基数',width:100,style:{textAlign:'right'},headerStyle:{textAlign:'right'}},
+      {field:'quantity',title:'工程量',width:125,style:{textAlign:'right'},headerStyle:{textAlign:'right'}}
     ],hierarchyExpandLevel:expanded?3:1,frozenColCount:1,defaultRowHeight:28,defaultHeaderRowHeight:30,widthMode:'standard',heightMode:'standard',keyboardOptions:{copySelected:true,pasteValueToCell:false}});
     instance.current=table;
     setVisibleRows(table.rowCount-1);

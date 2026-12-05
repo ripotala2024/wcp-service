@@ -47,9 +47,9 @@ async function total(expected) { await page.waitForFunction(v=>document.querySel
 async function openQuantityCell(){
   const canvas=page.getByTestId('professional-book-grid').locator('canvas').first();
   await canvas.waitFor({state:'visible'});
-  const bounds=await canvas.boundingBox();assert.ok(bounds&&bounds.width>750);
-  // Frozen index/code columns and explicit 50+155+240+80+100+125 widths.
-  await page.mouse.dblclick(bounds.x+687,bounds.y+44);
+  const bounds=await canvas.boundingBox();assert.ok(bounds&&bounds.width>772);
+  // Frozen index/code columns and explicit 72+155+240+80+100+125 widths.
+  await page.mouse.dblclick(bounds.x+709,bounds.y+44);
   const input=page.getByTestId('vtable-quantity-editor');await input.waitFor({state:'visible'});return input;
 }
 try {
@@ -93,13 +93,13 @@ try {
   await page.getByRole('button',{name:'专业价格表',exact:true}).click();
   const priceCanvas=page.getByTestId('professional-price-grid').locator('canvas').first();
   await priceCanvas.waitFor({state:'visible'});
-  const priceBounds=await priceCanvas.boundingBox();assert.ok(priceBounds&&priceBounds.width>795);
+  const priceBounds=await priceCanvas.boundingBox();assert.ok(priceBounds&&priceBounds.width>817);
   const resourceSelect=page.getByLabel('专业表格资源',{exact:true});
   const resourceOptions=await resourceSelect.locator('option').allTextContents();
   const materialIndex=resourceOptions.findIndex(v=>v.includes('MATERIAL'));assert.ok(materialIndex>=0);
   async function openPriceCell(row){
-    const bounds=await priceCanvas.boundingBox();assert.ok(bounds&&bounds.width>795);
-    await page.mouse.dblclick(bounds.x+732,bounds.y+44+28*row);
+    const bounds=await priceCanvas.boundingBox();assert.ok(bounds&&bounds.width>817);
+    await page.mouse.dblclick(bounds.x+754,bounds.y+44+28*row);
     const input=page.getByTestId('vtable-price-editor');await input.waitFor({state:'visible'});return input;
   }
   let priceCell=await openPriceCell(materialIndex);
@@ -114,6 +114,12 @@ try {
   await page.getByRole('button',{name:'执行计算'}).click();await total('396.00');pass('REAL_RECALC_396');
   await page.getByRole('button',{name:'专业价格表',exact:true}).click();
   await screenshot('professional-price-1440');
+  await resourceSelect.selectOption({index:0});
+  const priceGrid=page.getByTestId('professional-price-grid');await priceGrid.focus();await page.keyboard.press('ArrowDown');
+  assert.equal(await resourceSelect.evaluate(el=>el.selectedIndex),1);
+  await page.keyboard.press('F2');let keyboardPrice=page.getByTestId('vtable-price-editor');await keyboardPrice.waitFor({state:'visible'});
+  assert.equal(await keyboardPrice.inputValue(),await page.getByLabel('专业表格采用价格',{exact:true}).inputValue());
+  await keyboardPrice.press('Escape');await keyboardPrice.waitFor({state:'detached'});await total('396.00');pass('VTABLE_KEYBOARD_RESOURCE_NAVIGATION');
   // Browser clipboard: paste into the real in-cell editor, not direct React state.
   await context.grantPermissions(['clipboard-read','clipboard-write']);
   const initialPrices=[];
@@ -187,6 +193,10 @@ try {
   assert.equal(await page.getByTestId('selected-resources').getByRole('row').count(),3);
   pass('VTABLE_CANVAS_AND_DETAIL');
   await screenshot('professional-book-1440');
+  await grid.focus();await page.keyboard.press('F2');
+  cell=page.getByTestId('vtable-quantity-editor');await cell.waitFor({state:'visible'});
+  assert.equal(await cell.inputValue(),'250');await cell.fill('249');await total('—');await cell.press('Escape');await cell.waitFor({state:'detached'});await total('396.00');
+  assert.equal(await grid.evaluate(el=>document.activeElement===el),true);pass('VTABLE_KEYBOARD_F2_ESCAPE_FOCUS');
   cell=await openQuantityCell();assert.equal(await cell.inputValue(),'250');
   await cell.fill('0');await total('—');assert.equal(await cell.getAttribute('aria-invalid'),'false');
   await cell.fill('abc');assert.equal(await cell.getAttribute('aria-invalid'),'true');
@@ -219,7 +229,11 @@ try {
   await screenshot('professional-tree-1440');pass('VTABLE_TREE_SCOPE_AND_DETAIL');
   await page.getByRole('button',{name:'可访问表格',exact:true}).click();
   await page.getByRole('button',{name:'工料机单价',exact:true}).click();await screenshot('resource-price-1440');
-  await page.getByRole('button',{name:'施工取费',exact:true}).click();await screenshot('fee-1440');
+  await page.getByRole('button',{name:'施工取费',exact:true}).click();
+  const activeTab=page.getByRole('button',{name:'施工取费',exact:true});await activeTab.hover();
+  const colors=await activeTab.evaluate(el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}));
+  assert.equal(colors.fg,'rgb(255, 255, 255)');assert.equal(colors.bg,'rgb(27, 80, 184)');
+  pass('ACTIVE_TAB_HOVER_CONTRAST');await screenshot('fee-1440');
   await page.getByRole('button',{name:'专业取费表',exact:true}).click();await screenshot('professional-fee-1440');
   assert.equal(await page.getByLabel('费率',{exact:true}).inputValue(),'0.1');
   feeCell=await openFeeCell();await feeCell.fill('0');assert.equal(await feeCell.getAttribute('aria-invalid'),'false');await total('—');
@@ -236,6 +250,9 @@ try {
   await page.getByRole('button',{name:'计算历史',exact:true}).click();
   await page.getByRole('button',{name:'查看修订 2 过程'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="trace-total"]')?.textContent==='385.00');pass('REOPEN_HISTORY_FROM_DB');
+  await page.getByRole('button',{name:'关闭计算过程',exact:true}).click();
+  assert.equal(await page.getByTestId('trace-total').count(),0);await total('396.00');
+  await page.getByRole('button',{name:'查看修订 2 过程'}).click();await page.waitForFunction(()=>document.querySelector('[data-testid="trace-total"]')?.textContent==='385.00');pass('TRACE_CLOSE_REOPEN_FROZEN');
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);pass('NO_PERSISTED_SESSION');
   console.log('WCP-WORKBENCH TOTAL',count,'assertions');
 } catch(e) {

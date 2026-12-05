@@ -10,29 +10,31 @@ type PriceProps = {rows:PriceGridRow[];selectedId:string|null;onSelect:(id:strin
 type FeeGridRow={id:string;index:number;name:string;state:string;value:string;amount:string;editable:boolean};
 type GridProps = {rows:(DecimalRow&{editable?:boolean})[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onValueChange:(id:string,value:string)=>void;mode:'quantity'|'price'|'fee';onBatchChange?:PriceProps['onBatchChange']};
 const decimal=/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/;
+const numericStyle={textAlign:'right' as const};
+const indexStyle={textAlign:'center' as const};
 const bookColumns=[
-  {field:'index',title:'序号',width:50},
+  {field:'index',title:'序号',width:72,style:indexStyle,headerStyle:indexStyle},
   {field:'code',title:'定额编号',width:155},
   {field:'name',title:'名称',width:240},
   {field:'unit',title:'单位',width:80},
-  {field:'basis',title:'计量基数',width:100},
-  {field:'value',title:'工程量',width:125}
+  {field:'basis',title:'计量基数',width:100,style:numericStyle,headerStyle:numericStyle},
+  {field:'value',title:'工程量',width:125,style:numericStyle,headerStyle:numericStyle}
 ];
 const priceColumns=[
-  {field:'index',title:'子目',width:50},
+  {field:'index',title:'子目',width:72,style:indexStyle,headerStyle:indexStyle},
   {field:'name',title:'资源名称',width:230},
   {field:'kind',title:'类别',width:110},
   {field:'unit',title:'单位',width:80},
-  {field:'consumption',title:'标准耗量',width:100},
-  {field:'basePrice',title:'标准基价',width:100},
-  {field:'value',title:'采用价格',width:125}
+  {field:'consumption',title:'标准耗量',width:100,style:numericStyle,headerStyle:numericStyle},
+  {field:'basePrice',title:'标准基价',width:100,style:numericStyle,headerStyle:numericStyle},
+  {field:'value',title:'采用价格',width:125,style:numericStyle,headerStyle:numericStyle}
 ];
 const feeColumns=[
   {field:'id',title:'费用编号',width:150},
   {field:'name',title:'费用名称',width:230},
   {field:'state',title:'计取状态',width:120},
-  {field:'value',title:'费率',width:125},
-  {field:'amount',title:'当前有效费用',width:155}
+  {field:'value',title:'费率',width:125,style:numericStyle,headerStyle:numericStyle},
+  {field:'amount',title:'当前有效费用',width:155,style:numericStyle,headerStyle:numericStyle}
 ];
 export function ProfessionalFeeGrid({row,disabled,onRateChange}:{row:FeeGridRow;disabled:boolean;onRateChange:(value:string)=>void}){
   const rows=useMemo(()=>[row],[row]);
@@ -62,6 +64,21 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
   const editor=useRef<HTMLInputElement>(null);
   const active=useRef<CellEdit|null>(null);
   function closeEditor(){active.current=null;setEditing(null);}
+  const valueColumn=mode==='quantity'?5:mode==='price'?6:3;
+  function openCell(grid:ListTable,col:number,row:number){
+    if(latest.current.disabled||col!==valueColumn||row<1||active.current)return;
+    const record=grid.getCellOriginRecord(col,row) as DecimalRow|undefined;
+    const source=latest.current.rows.find(r=>r.id===record?.id);
+    if(!source||source.editable===false||!host.current)return;
+    const rect=grid.getCellRangeRelativeRect({col,row});
+    const left=Math.max(0,rect.left),top=Math.max(0,rect.top);
+    const width=Math.min(rect.right,host.current.clientWidth)-left;
+    const height=Math.min(rect.bottom,host.current.clientHeight)-top;
+    if(width<30||height<16)return;
+    const cell={id:source.id,initial:source.value,left,top,width,height};
+    latest.current.onSelect(source.id);
+    setPasteError('');active.current=cell;setEditing(cell);
+  }
   useEffect(()=>{
     if(!host.current)return;
     const grid=new ListTable(host.current,{
@@ -76,20 +93,7 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
       const record=grid.getCellOriginRecord(event.col,event.row) as DecimalRow|undefined;
       if(record&&latest.current.rows.some(r=>r.id===record.id))latest.current.onSelect(record.id);
     });
-    grid.on('dblclick_cell',event=>{
-      if(latest.current.disabled||event.col!==(mode==='quantity'?5:mode==='price'?6:3)||event.row<1||active.current)return;
-      const record=grid.getCellOriginRecord(event.col,event.row) as DecimalRow|undefined;
-      const source=latest.current.rows.find(r=>r.id===record?.id);
-      if(!source||source.editable===false||!host.current)return;
-      const rect=grid.getCellRangeRelativeRect({col:event.col,row:event.row});
-      const left=Math.max(0,rect.left),top=Math.max(0,rect.top);
-      const width=Math.min(rect.right,host.current.clientWidth)-left;
-      const height=Math.min(rect.bottom,host.current.clientHeight)-top;
-      if(width<30||height<16)return;
-      const cell={id:source.id,initial:source.value,left,top,width,height};
-      latest.current.onSelect(source.id);
-      setPasteError('');active.current=cell;setEditing(cell);
-    });
+    grid.on('dblclick_cell',event=>openCell(grid,event.col,event.row));
     // Inputs are journaled as they change. Close an overlay if its geometry
     // changes; the value is not lost when scrolling/resizing or changing tabs.
     grid.on('scroll',()=>{if(active.current)closeEditor();});
@@ -115,7 +119,21 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
   const editedRow=editing?rows.find(r=>r.id===editing.id):undefined;
   const invalid=editedRow!==undefined&&(mode==='fee'?(!decimal.test(editedRow.value)||! /^(?:0(?:\.\d{1,8})?|1(?:\.0{1,8})?)$/.test(editedRow.value)):(editedRow.value!==''&&!decimal.test(editedRow.value)));
   return <div className="professional-grid-frame">
-    <div className="professional-grid-host" data-testid={mode==='quantity'?'professional-book-grid':mode==='price'?'professional-price-grid':'professional-fee-grid'} ref={host} aria-label={mode==='quantity'?'VTable 专业造价书':mode==='price'?'VTable 工料机单价':'VTable 施工取费'}/>
+    <div className="professional-grid-host" tabIndex={0} aria-keyshortcuts="ArrowUp ArrowDown F2 Enter" onKeyDownCapture={e=>{
+      if(e.nativeEvent.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||active.current||!table.current||!rows.length)return;
+      if(!['ArrowUp','ArrowDown','F2','Enter'].includes(e.key))return;
+      e.preventDefault();e.stopPropagation();
+      const grid=table.current;
+      const index=rows.findIndex(r=>r.id===selectedId);
+      if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+        const next=index<0?0:Math.max(0,Math.min(rows.length-1,index+(e.key==='ArrowDown'?1:-1)));
+        onSelect(rows[next].id);grid.scrollToCell({row:next+1});grid.selectCell(1,next+1);
+      }else if(!disabled){
+        const row=Math.max(0,index)+1;
+        grid.scrollToCell({col:valueColumn,row});
+        openCell(grid,valueColumn,row);
+      }
+    }} data-testid={mode==='quantity'?'professional-book-grid':mode==='price'?'professional-price-grid':'professional-fee-grid'} ref={host} aria-label={mode==='quantity'?'VTable 专业造价书':mode==='price'?'VTable 工料机单价':'VTable 施工取费'}/>
     {pasteError&&<p role="alert" className="warning" data-testid="vtable-paste-error">{pasteError}</p>}
     {editing&&editedRow&&<input ref={editor} data-testid={mode==='quantity'?'vtable-quantity-editor':mode==='price'?'vtable-price-editor':'vtable-rate-editor'} className="vtable-cell-editor" type="text"
       aria-label={(mode==='quantity'?'专业表格单元格工程量 ':mode==='price'?'专业表格单元格采用价格 ':'专业表格单元格费率 ')+editedRow.index} aria-invalid={invalid}
@@ -141,8 +159,8 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
       onBlur={closeEditor}
       onKeyDown={e=>{
         if(e.nativeEvent.isComposing)return;
-        if(e.key==='Enter'){e.preventDefault();e.stopPropagation();closeEditor();}
-        else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!disabled)onValueChange(editing.id,editing.initial);closeEditor();}
+        if(e.key==='Enter'){e.preventDefault();e.stopPropagation();closeEditor();host.current?.focus({preventScroll:true});}
+        else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!disabled)onValueChange(editing.id,editing.initial);closeEditor();host.current?.focus({preventScroll:true});}
       }}
     />}
   </div>;

@@ -530,3 +530,9 @@ V007 新增独立 `wcp_reference_snapshot`，以企业、参考配置、定额�
 父候选 `d56c0832151afcfe34385b7399068bf335ad9d19` [push 47506071627](https://github.com/ripotala2024/wcp-service/actions/runs/47506071627) 三 job success；host 145630520365 实际日志 301 HTTP/集成、61 Chromium，价格单格真实保存、非法粘贴整批拒绝、真实剪贴板资源实例 ID/精确值及恢复、385/396 回归、数据库与 SYNTHETIC_FIRST_LOOP_PASS。截图工件 15926628564 上传。原 [PR 47506075861](https://github.com/ripotala2024/wcp-service/actions/runs/47506075861) core/frontend success、host 145630533905 因 Maven Central HTTP 429 插件解析失败，未进入运行；已申请同 SHA 失败任务重跑，不换依赖、不跳过验收。
 
 本轮接入 VTable 只读工程树表（单位工程真实名称/ID → 固定展示分组“第一部分 工程费用” → 实际定额子目 UUID 与草稿量），保留平面编辑及可访问模式。支持展开折叠与选中明细；不新增持久化分部/移动/树结构编辑、不推算组级金额。施工取费专业表格复用 DecimalGrid，现有 FEE-DEMO 单项，计取状态仍由原生下拉控制，计取时方可编辑费率，精确字符串/0至1比例标识、共享 journal 与原 save/计算路径，当前有效费用仅服务端结果；未开放批量费率、系数或新行业规则。新增实际 Chromium 树表、费率双击输入、撤销/零及禁用保护、原385/396计算保存回归、两张截图；新候选待 CI，不提前声明 PASS，未完成原型视觉比对、完整键盘/IME 或真实行业业务验收。D-041、AD-002 PROPOSED、Draft 不变。真实源文件导入、AC-14、原生 Harness 和独立评审仍未闭合。
+
+## 38. 树表取费双轮通过与视觉键盘细节候选（2026-12-05）
+
+固定父候选 `4a6cc98605dc8c98c6e25a7f31696f0573fbaaf8` [push 47509636782](https://github.com/ripotala2024/wcp-service/actions/runs/47509636782) attempt 1 / [PR 47509641447](https://github.com/ripotala2024/wcp-service/actions/runs/47509641447) attempt 2 三 job 均 success。PR attempt 1 Maven 插件解析失败证据保留；host 145641756949 / 145642320864 原始日志各 301 HTTP/集成、64 Chromium，VTABLE_TREE_SCOPE_AND_DETAIL、VTABLE_FEE_RATE_DIRECT_EDIT_JOURNAL、VTABLE_FEE_ZERO_ESCAPE_DISABLED_GUARD、原价格/数量/草稿/数据库指针及 SYNTHETIC_FIRST_LOOP_PASS。七张截图工件 15928446728 / 15928975169 已上传。先前实际截图初审见 PR 评论 7436515950；未声称完整原型运行对比通过。
+
+本轮按已记录视觉缺口将专业表格首列从50扩至72px、数值列右对齐及活动页签 hover 对比修正；树表数值对齐、计算过程独立有界滚动并支持关闭/从历史重新打开，不更改金额或持久化。专业平面表格增加可聚焦键盘入口，上下键按真实行 ID 选择、F2/Enter 打开现有单格编辑器、Enter/Escape 返回表格焦点；保留禁用/草稿及原剪贴板边界，不承诺任意单元格方向导航、完整键盘/IME、树编辑或跨浏览器。真实 Chromium 增加键盘焦点/资源导航/活动页签计算样式/历史关闭重开断言，保留原真实双击及全部回归。新候选尚待 CI 及截图内容复核，不能提前声明 PASS。D-041、AD-002 PROPOSED、Draft 不变；AC-03/06 实际完整源导入、AC-14、原生 Harness、独立评审与完整视觉验收仍未闭合。
