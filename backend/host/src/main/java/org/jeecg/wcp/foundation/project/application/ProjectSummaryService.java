@@ -1,0 +1,110 @@
+package org.jeecg.wcp.foundation.project.application;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import org.jeecg.wcp.foundation.project.domain.InputChange;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Profile("wcp-foundation")
+public class ProjectSummaryService {
+    private static final int MAX_SECTIONS=100;
+    private static final String MODE="SYNTHETIC_PREVIEW_ONLY";
+    private static final String CONFIG="SYNTH-COASTAL-BUDGET-01";
+    private final ProjectAccess access;
+    private final ProjectSummaryStore store;
+
+    public ProjectSummaryService(ProjectAccess access,ProjectSummaryStore store) {
+        this.access=access; this.store=store;
+    }
+
+    public record Candidate(String sectionId,String sectionName,String inputRevision,String calculationState,
+                            String availability,String runId,String configurationId,String pricePlanVersionId,
+                            String ratePlanVersionId,String ruleVersion,String engineVersion,String buildId,String total) {}
+    public record Candidates(String projectId,String projectName,String mode,boolean issueAllowed,List<Candidate> sections) {}
+    public record Preview(String projectId,String projectName,String mode,boolean issueAllowed,int selectedCount,
+                          int unselectedCount,String selectedSectionTotal,List<Candidate> members) {}
+
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public Candidates candidates(String tenant,String project) {
+        return load(access.require(tenant,false),id(project));
+    }
+
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public Preview preview(String tenant,String project,Object rawMembers) {
+        var scope=access.require(tenant,false);
+        String projectId=id(project);
+        var requested=members(rawMembers);
+        var snapshot=load(scope,projectId);
+        Map<String,Candidate> byId=new LinkedHashMap<>();
+        for(var row:snapshot.sections())byId.put(row.sectionId(),row);
+        // Validate every selected scope before returning any amounts.
+        for(String section:requested.keySet())if(!byId.containsKey(section))throw denied();
+        List<Candidate> accepted=new ArrayList<>();
+        BigDecimal total=BigDecimal.ZERO.setScale(2);
+        for(var entry:requested.entrySet()){
+            var row=byId.get(entry.getKey());
+            if(!"READY".equals(row.availability()))throw unavailable();
+            if(!entry.getValue().equals(row.runId()))throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
+            total=total.add(new BigDecimal(row.total()));
+            accepted.add(row);
+        }
+        // This sums persisted two-decimal synthetic section totals only. It is
+        // not a project calculation, A/B/C/N/I rule, or a frozen report batch.
+        return new Preview(projectId,snapshot.projectName(),MODE,false,accepted.size(),
+            snapshot.sections().size()-accepted.size(),total.toPlainString(),List.copyOf(accepted));
+    }
+
+    private Candidates load(ProjectAccess.Scope scope,String projectId) {
+        var project=store.project(scope.tenant(),scope.user(),projectId).orElseThrow(ProjectSummaryService::denied);
+        if(!"BUDGET".equals(project.stage()))throw unavailable();
+        var rows=store.sections(scope.tenant(),scope.user(),projectId,MAX_SECTIONS+1);
+        if(rows.size()>MAX_SECTIONS)throw new ProjectFailure(ProjectFailure.Kind.CALCULATION_LIMIT);
+        return new Candidates(projectId,project.name(),MODE,false,rows.stream().map(ProjectSummaryService::candidate).toList());
+    }
+
+    private static Candidate candidate(ProjectSummaryStore.Row r) {
+        String reason;
+        if(!"COASTAL".equals(r.professional())||!"BUDGET".equals(r.stage())||!CONFIG.equals(r.configurationId()))
+            reason="UNSUPPORTED";
+        else if(!"VALID".equals(r.calculationState()))
+            reason=Set.of("NOT_CALCULATED","STALE","FAILED").contains(r.calculationState())?r.calculationState():"INCONSISTENT";
+        else if(r.runId()==null||!"SUCCESS".equals(r.runStatus())||!r.inputRevision().equals(r.runRevision())||
+            !r.configurationId().equals(r.runConfigurationId())||r.priceVersionId()==null||r.rateVersionId()==null||
+            !Objects.equals(r.priceVersionId(),r.runPriceVersionId())||!Objects.equals(r.rateVersionId(),r.runRateVersionId())||
+            !"SYNTH-RULE-1".equals(r.ruleVersion())||!"SYNTH-BIGDECIMAL-1".equals(r.engineVersion())||
+            r.buildId()==null||!r.buildId().matches("[0-9a-f]{40}")||
+            r.total()==null||!r.total().matches("(0|[1-9][0-9]{0,124})\\.[0-9]{2}"))
+            reason="INCONSISTENT";
+        else reason="READY";
+        boolean ready="READY".equals(reason);
+        return new Candidate(r.sectionId(),r.sectionName(),r.inputRevision(),r.calculationState(),reason,
+            ready?r.runId():null,r.configurationId(),r.priceVersionId(),r.rateVersionId(),
+            ready?r.ruleVersion():null,ready?r.engineVersion():null,ready?r.buildId():null,ready?r.total():null);
+    }
+
+    private static LinkedHashMap<String,String> members(Object raw) {
+        if(!(raw instanceof List<?> list)||list.isEmpty()||list.size()>MAX_SECTIONS)throw invalid();
+        var requested=new LinkedHashMap<String,String>();
+        for(Object value:list){
+            if(!(value instanceof Map<?,?> row)||!row.keySet().equals(Set.of("sectionId","runId"))||
+                !(row.get("sectionId") instanceof String section)||!(row.get("runId") instanceof String run))throw invalid();
+            if(requested.putIfAbsent(id(section),id(run))!=null)throw invalid();
+        }
+        return requested;
+    }
+    private static String id(String value) {
+        try{return InputChange.uuid(value);}catch(IllegalArgumentException ex){throw invalid();}
+    }
+    private static ProjectFailure invalid(){return new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);}
+    private static ProjectFailure denied(){return new ProjectFailure(ProjectFailure.Kind.FORBIDDEN);}
+    private static ProjectFailure unavailable(){return new ProjectFailure(ProjectFailure.Kind.CONFIGURATION_UNAVAILABLE);}
+}
