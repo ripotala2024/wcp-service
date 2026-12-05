@@ -268,6 +268,8 @@ python3 backend/host/test/report-smoke.py
 node backend/host/test/reference-roundtrip-smoke.mjs --synthetic
 node backend/host/test/rate-reference-smoke.mjs --synthetic
 node backend/host/test/rate-reference-browser-smoke.mjs
+node backend/host/test/ordinary-reference-smoke.mjs --synthetic
+node backend/host/test/ordinary-reference-browser-smoke.mjs
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot WHERE tenant_id=91001 AND evidence_kind='SYNTHETIC_TEST' AND SHA2(payload,256)=payload_sha256")" = 1
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot")" = 1
 echo 'WCP-RATE-REFERENCE DATABASE_AND_BROWSER_NO_ADOPTION PASS'
@@ -278,6 +280,8 @@ if [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 1 ]]; then
   test -d "$WCP_AUTHORIZED_REFERENCE_DIR"
   node backend/host/test/reference-roundtrip-smoke.mjs --authorized-source "$WCP_AUTHORIZED_REFERENCE_DIR"
   node backend/host/test/rate-reference-smoke.mjs --authorized-source "$WCP_AUTHORIZED_REFERENCE_DIR"
+  node backend/host/test/ordinary-reference-smoke.mjs --authorized-source "$WCP_AUTHORIZED_REFERENCE_DIR"
+  echo 'WCP-ORDINARY-REFERENCE REAL_PINNED_SOURCE_TO_REFERENCE_FEES PASS (not industry golden)'
   test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot WHERE tenant_id=91001 AND evidence_kind='REFERENCE_ONLY' AND SHA2(payload,256)=payload_sha256")" = 1
   test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot")" = 2
   echo 'WCP-RATE-REFERENCE REAL_PINNED_STORAGE_AND_HTTP PASS (reference only)'
@@ -287,6 +291,7 @@ if [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 1 ]]; then
 elif [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 0 && -z "${WCP_AUTHORIZED_REFERENCE_DIR:-}" ]]; then
   echo 'WCP-REFERENCE REAL_PINNED_STORAGE_AND_HTTP NOT_RUN (explicit authorized source required)'
   echo 'WCP-RATE-REFERENCE REAL_PINNED_STORAGE_AND_HTTP NOT_RUN (explicit authorized source required)'
+  echo 'WCP-ORDINARY-REFERENCE REAL_PINNED_SOURCE_TO_REFERENCE_FEES NOT_RUN (explicit authorized source required)'
 else
   echo 'WCP-REFERENCE INVALID_REAL_SOURCE_OPT_IN' >&2; exit 1
 fi
