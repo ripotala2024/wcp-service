@@ -7,7 +7,8 @@ export type PriceGridRow = {id:string;index:number;name:string;kind:string;unit:
 type DecimalRow = {id:string;index:number;value:string};
 type Props = {rows:BookGridRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onQuantityChange:(id:string,value:string)=>void};
 type PriceProps = {rows:PriceGridRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onPriceChange:(id:string,value:string)=>void;onBatchChange:(updates:ReadonlyArray<{id:string;value:string}>)=>boolean};
-type GridProps = {rows:DecimalRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onValueChange:(id:string,value:string)=>void;mode:'quantity'|'price';onBatchChange?:PriceProps['onBatchChange']};
+type FeeGridRow={id:string;index:number;name:string;state:string;value:string;amount:string;editable:boolean};
+type GridProps = {rows:(DecimalRow&{editable?:boolean})[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onValueChange:(id:string,value:string)=>void;mode:'quantity'|'price'|'fee';onBatchChange?:PriceProps['onBatchChange']};
 const decimal=/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/;
 const bookColumns=[
   {field:'index',title:'序号',width:50},
@@ -26,6 +27,17 @@ const priceColumns=[
   {field:'basePrice',title:'标准基价',width:100},
   {field:'value',title:'采用价格',width:125}
 ];
+const feeColumns=[
+  {field:'id',title:'费用编号',width:150},
+  {field:'name',title:'费用名称',width:230},
+  {field:'state',title:'计取状态',width:120},
+  {field:'value',title:'费率',width:125},
+  {field:'amount',title:'当前有效费用',width:155}
+];
+export function ProfessionalFeeGrid({row,disabled,onRateChange}:{row:FeeGridRow;disabled:boolean;onRateChange:(value:string)=>void}){
+  const rows=useMemo(()=>[row],[row]);
+  return <ProfessionalDecimalGrid rows={rows} selectedId={row.id} onSelect={()=>{}} disabled={disabled} mode="fee" onValueChange={(_,value)=>onRateChange(value)}/>;
+}
 export function ProfessionalBookGrid({rows,onQuantityChange,...props}:Props){
   const records=useMemo(()=>rows.map(r=>({...r,value:r.quantity})),[rows]);
   return <ProfessionalDecimalGrid {...props} rows={records} mode="quantity" onValueChange={onQuantityChange}/>;
@@ -54,7 +66,7 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
     if(!host.current)return;
     const grid=new ListTable(host.current,{
       records:latest.current.rows.map(r=>({...r})),
-      columns:mode==='quantity'?bookColumns:priceColumns,
+      columns:mode==='quantity'?bookColumns:mode==='price'?priceColumns:feeColumns,
       frozenColCount:2,defaultRowHeight:28,defaultHeaderRowHeight:30,
       widthMode:'standard',heightMode:'standard',
       keyboardOptions:{copySelected:true,pasteValueToCell:false}
@@ -65,10 +77,10 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
       if(record&&latest.current.rows.some(r=>r.id===record.id))latest.current.onSelect(record.id);
     });
     grid.on('dblclick_cell',event=>{
-      if(latest.current.disabled||event.col!==(mode==='quantity'?5:6)||event.row<1||active.current)return;
+      if(latest.current.disabled||event.col!==(mode==='quantity'?5:mode==='price'?6:3)||event.row<1||active.current)return;
       const record=grid.getCellOriginRecord(event.col,event.row) as DecimalRow|undefined;
       const source=latest.current.rows.find(r=>r.id===record?.id);
-      if(!source||!host.current)return;
+      if(!source||source.editable===false||!host.current)return;
       const rect=grid.getCellRangeRelativeRect({col:event.col,row:event.row});
       const left=Math.max(0,rect.left),top=Math.max(0,rect.top);
       const width=Math.min(rect.right,host.current.clientWidth)-left;
@@ -98,16 +110,16 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
     if(editing){editor.current?.focus();editor.current?.select();}
   },[editing]);
   useEffect(()=>{
-    if(editing&&(disabled||!rows.some(r=>r.id===editing.id)))closeEditor();
+    if(editing&&(disabled||!rows.some(r=>r.id===editing.id&&r.editable!==false)))closeEditor();
   },[disabled,rows,editing]);
   const editedRow=editing?rows.find(r=>r.id===editing.id):undefined;
-  const invalid=editedRow!==undefined&&editedRow.value!==''&&!decimal.test(editedRow.value);
+  const invalid=editedRow!==undefined&&(mode==='fee'?(!decimal.test(editedRow.value)||! /^(?:0(?:\.\d{1,8})?|1(?:\.0{1,8})?)$/.test(editedRow.value)):(editedRow.value!==''&&!decimal.test(editedRow.value)));
   return <div className="professional-grid-frame">
-    <div className="professional-grid-host" data-testid={mode==='quantity'?'professional-book-grid':'professional-price-grid'} ref={host} aria-label={mode==='quantity'?'VTable 专业造价书':'VTable 工料机单价'}/>
+    <div className="professional-grid-host" data-testid={mode==='quantity'?'professional-book-grid':mode==='price'?'professional-price-grid':'professional-fee-grid'} ref={host} aria-label={mode==='quantity'?'VTable 专业造价书':mode==='price'?'VTable 工料机单价':'VTable 施工取费'}/>
     {pasteError&&<p role="alert" className="warning" data-testid="vtable-paste-error">{pasteError}</p>}
-    {editing&&editedRow&&<input ref={editor} data-testid={mode==='quantity'?'vtable-quantity-editor':'vtable-price-editor'} className="vtable-cell-editor" type="text"
-      aria-label={(mode==='quantity'?'专业表格单元格工程量 ':'专业表格单元格采用价格 ')+editedRow.index} aria-invalid={invalid}
-      title={invalid?'请输入非负十进制数（整数最多16位，小数最多8位）':'Enter 完成，Escape 撤销本次编辑'}
+    {editing&&editedRow&&<input ref={editor} data-testid={mode==='quantity'?'vtable-quantity-editor':mode==='price'?'vtable-price-editor':'vtable-rate-editor'} className="vtable-cell-editor" type="text"
+      aria-label={(mode==='quantity'?'专业表格单元格工程量 ':mode==='price'?'专业表格单元格采用价格 ':'专业表格单元格费率 ')+editedRow.index} aria-invalid={invalid}
+      title={invalid?(mode==='fee'?'请输入0至1的非负十进制比例，最多8位小数':'请输入非负十进制数（整数最多16位，小数最多8位）'):'Enter 完成，Escape 撤销本次编辑'}
       inputMode="decimal" maxLength={128} disabled={disabled}
       style={{left:editing.left+1,top:editing.top+1,width:editing.width,height:editing.height}}
       value={editedRow.value} onChange={e=>{if(!disabled){setPasteError('');onValueChange(editing.id,e.target.value);}}}
