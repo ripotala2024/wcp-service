@@ -16,5 +16,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
       - run: bash -n backend/expression-reference/check.sh
       - run: bash backend/expression-reference/check.sh

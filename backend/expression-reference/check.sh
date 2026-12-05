@@ -6,6 +6,14 @@ trap 'rm -rf "$tmp"' EXIT
 mvn -B -ntp org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath -Dmdep.outputFile="$tmp/cp"
 cp=$(cat "$tmp/cp")
 mkdir -p "$tmp/classes"
-javac -encoding UTF-8 -cp "$cp" -d "$tmp/classes" src/wcp/expression/TypedExpressionReference.java src/wcp/expression/ControlledFeeExpression.java test/wcp/expression/TypedExpressionProbe.java test/wcp/expression/ControlledFeeExpressionProbe.java
-java -cp "$tmp/classes:$cp" wcp.expression.TypedExpressionProbe
-java -cp "$tmp/classes:$cp" wcp.expression.ControlledFeeExpressionProbe
+javac -encoding UTF-8 -cp "$cp" -d "$tmp/classes" src/wcp/expression/TypedExpressionReference.java src/wcp/expression/ControlledFeeExpression.java src/wcp/expression/ControlledFeeBindingCli.java test/wcp/expression/TypedExpressionProbe.java test/wcp/expression/ControlledFeeExpressionProbe.java
+if [[ $# -eq 0 ]]; then
+  java -cp "$tmp/classes:$cp" wcp.expression.TypedExpressionProbe
+  java -cp "$tmp/classes:$cp" wcp.expression.ControlledFeeExpressionProbe
+  WCP_EXPRESSION_CLASSPATH="$tmp/classes:$cp" node --test review-bindings.test.mjs
+elif [[ $# -eq 3 && "$1" == "--review" ]]; then
+  node review-bindings.mjs compile "$2" "$3" "$tmp/classes:$cp"
+else
+  echo 'Usage: check.sh [--review AUTHORIZED_SOURCE_DIR LOCAL_REVIEW_TSV]' >&2
+  exit 2
+fi

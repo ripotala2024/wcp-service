@@ -880,3 +880,11 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 本轮通过固定 wcp-docs 源 blob 9bafefab7df33259a04827e19f9a5588c8c9e065（§67.1 已独立核对原始字节；本轮 connector 读取完整文本、V8 CSV 结构观察）得到26条沿海预算费用定义、17非空表达式、加法23/乘法10/一组括号、10条自名引用、函数形态0，均由ASCII标识符和上述符号组成；五条基数类型0、八条类型1、类型6/7/8/9各1。不输出/提交原公式、费率或受保护数据；此仅语法形态，不是逐条语义编译或行业证明。固定07号业务资料指出同费码可作费率占位，类型0可能走费用树汇总，不能仅按字符串执行。
 
 新增隔离 ControlledFeeExpression：仅标识符/+/*/括号窄语法，明确源行与原表达式指纹、逐标识符独立值ID及金额/比例角色声明、自名仅显式比例，拒绝自金额、无绑定/多绑定/别名、量纲不符、函数/属性/赋值/原始脚本及预算超限；不推断基数类型分派、百分数或精度。编译计划指纹含源身份、原表达式字节、编译与引擎版本、确定序映射；执行须精确指纹和实际值角色，仅闭合AST进入三模板适配器，输出精确参考金额与追踪、全false旗标。独立作者正反例及原36项适配器回归待专用CI，NOT_RUN；尚未逐条真实源绑定、验证真实环境、接宿主或放行行业规则。
+
+### 72.3. 受控编译器原生实测（2026-12-06）
+
+固定候选 18434f6c104ff040ea1ba678e3ccd5f62afd28cb [专用CI 47550263231](https://github.com/ripotala2024/wcp-service/actions/runs/47550263231)。attempt1 job 145768092123 在 Maven Central HTTP429 依赖解析失败，未进入 Java；原失败保留。同SHA attempt2 [145768591495](https://github.com/ripotala2024/wcp-service/actions/runs/47550263231/job/145768591495) completed/success，原始 checkout 精确SHA、Maven BUILD SUCCESS、WCP-QLEXPRESS-TYPED-REFERENCE PASS 36 及 WCP-CONTROLLED-FEE-EXPRESSION PASS 52。窄语法、优先级/括号、精确BigDecimal、自名比例、量纲/绑定/指纹与非法输入/预算通过；仅作者绑定，无真实行业采用、原始脚本沙箱或宿主集成验收。
+
+### 72.4. 授权真实源逐条绑定审阅与原生编译入口（预备，未验证）
+
+沿用固定11源文件指纹/结构验证，精确选择17非空沿海费用定义，离线创建UNREVIEWED本地TSV（不覆盖），逐行原身份/表达式SHA不变；由专家明确三类 disposition（待审、非直接公式、参考编译）、实际审阅证据及后者每个符号的独立值ID/角色。不自动推断规则或审批。全行核验、缺/重/陈旧/无审阅/槽不符拒绝，真实原公式只在本地 stdin 传给有界Java编译进程，不执行金额；返回聚合计数及TSV/编译计划集合指纹，无原始数据或逐行源身份日志。未审阅非零、机械齐全不代表行业许可。独立作者 Node TSV、真实Java桥接正反例及原88断言待专用CI；真实授权目录与专家绑定清单尚不可用，真实运行NOT_RUN。详见 backend/expression-reference/README.md。
