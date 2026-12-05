@@ -1,0 +1,20 @@
+name: WCP G05 offline evidence preparation probe
+on:
+  push:
+    branches: [prep/mvp-01-g05-evidence-isolation]
+    paths: ['backend/host/tools/g05-intake.py','backend/host/tools/test-g05-intake.py','.github/workflows/wcp-g05-evidence-prep.yml']
+permissions:
+  contents: read
+jobs:
+  g05-mechanics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          python3 --version
+          python3 -m py_compile backend/host/tools/g05-intake.py backend/host/tools/test-g05-intake.py
+          python3 backend/host/tools/test-g05-intake.py -v
+          git diff --check 8ccd1f22dfdedcab827057817f02d9e5bb86fba8 HEAD
