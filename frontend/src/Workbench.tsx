@@ -120,7 +120,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     return {kind:'save',path:'/api/v1/sections/'+id+'/inputs',method:'PATCH',
       body:JSON.stringify({expectedRevision:entry.revision,changes:entry.changes,commandId:entry.commandId})};
   }
-  async function load(id:string,confirmed=false) {
+  async function load(id:string,confirmed:Pending|null=null) {
     const base='/api/v1/sections/'+id;
     const [s,i,v,h]=await Promise.all([api<Section>(base),api<Item[]>(base+'/items'),api<Inputs>(base+'/inputs'),api<View[]>(base+'/calculations')]);
     if(s.inputRevision!==v.inputRevision) throw new Error('读取期间工程发生变化，请重试');
@@ -130,7 +130,14 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     if(check.inputRevision!==s.inputRevision||check.calculationState!==s.calculationState)throw new Error('读取期间工程发生变化，请重试');
     let entry:Journal|null=null;
     if(confirmed) {
-      if(!localWrite(id,null))throw new Error('保存已确认，但本地命令清理失败，请重试原命令');
+      // A sibling tab may have changed the journal while this request was in flight.
+      // Never clear a journal whose full command no longer matches the receipt.
+      const actual=readJournal(key(id));
+      if(actual?.commandId&&savePending(id,actual).body===confirmed.body) {
+        if(!localWrite(id,null))throw new Error('保存已确认，但本地命令清理失败，请重试原命令');
+      } else {
+        entry=actual;
+      }
     } else {
       try {entry=readJournal(key(id));setStorageWarning(false);}
       catch {setStorageWarning(true);throw new Error('本地草稿无法读取，请保留数据并检查浏览器存储');}
@@ -244,7 +251,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
         await api<unknown>(p.path,p.method,p.body);
         if(p.kind==='save') {
           // Keep the original command until the committed state has been read.
-          await load(resultSection(p.path),true);setPending(null);setMessage('已保存');
+          await load(resultSection(p.path),p);setMessage('已保存；已重新读取本地草稿');
         } else {
           await reloadAfterCommitted(p,'套额');setMessage('已套额');
         }
