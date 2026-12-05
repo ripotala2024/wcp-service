@@ -8,7 +8,7 @@
 
 ## 当前工作入口：功能优先（2026-12-04）
 
-用户已明确 MVP 首要目标是把造价功能做出来，并认可调整推进顺序。当前有效的优先级见[产品简报 V1.1 §4.1](docs/product/wcp/product-brief.md)，具体首条业务链见[功能地图 V0.4 §5](docs/product/wcp/feature-map.md#5-功能优先的结果驱动交付顺序)。这项明确的次序调整覆盖早期交接中“下一步继续权限专项”的安排；既有 D-001—D-039 的产品和架构方向保留，不重新选型。
+用户已明确 MVP 首要目标是把造价功能做出来，并认可调整推进顺序。当前有效的优先级见[产品简报 V1.1 §4.1](docs/product/wcp/product-brief.md)，具体首条业务链见[功能地图 V0.6 §5](docs/product/wcp/feature-map.md#5-功能优先的结果驱动交付顺序)。这项明确的次序调整覆盖早期交接中“下一步继续权限专项”的安排；既有 D-001—D-039 的产品和架构方向保留，不重新选型。
 
 首先打通一个沿海预算单位工程：建立工程 → 采用固定标准版本 → 查定额并套用 → 输入工程量、采用价格及费率 → 计算子目和单位工程金额 → 保存重开 → 查看对应公式、参数、过程及来源。随后接标准换算、项目汇总、二三部分费用、在线预览和真实 Excel 输出，再补齐概算、估算的适用差异。先预算是开发顺序，不缩减沿海三阶段目标。
 
@@ -24,15 +24,21 @@
 
 清单与实施契约的原生格式校验结果、来源及剩余事项见[准备收尾记录](docs/architecture/wcp/evidence/preparation-closeout-20261204.md)。整套蓝图校验及必要评审尚未完成，业务代码和真实数据库闭环尚未实现。正文历史“清单未建立”等文字以本节最新状态为准，但不能据此把准备或运行验收标为全通过。
 
+## 蓝图校验收尾（2026-12-05）
+
+[本轮审计记录](docs/architecture/wcp/evidence/blueprint-audit-20261205.md)：原生 blueprint-contract、blueprint-set（含原型）及 mvp-contract 均 PASS；使用实际历史四文档基线执行稳定 ID 检查也 PASS。原生 architecture-mechanics 仍 FAIL：固定 Harness 版本不识别现有 AD-001 至 AD-013。独立最小兼容性修正已通过 9 项回归与 13 项架构决策检查，提交至 [Harness 草稿 PR #86](https://github.com/ripotala2024/lingmiao-marketplace/pull/86)，尚未被采纳，原生失败不得改写为通过。
+
+蓝图清单保持 DRAFT，正式下一阶段修正为 dev-mvp。尚需方法维护者采纳兼容修复、锁定新版本并重跑原生门禁，以及必要独立语义评审和决策者批准；其间仅进行不改变既有架构/业务决定的首链数据与实施准备。当前无 WCP 业务实现、真实数据库闭环或客户试算验收。D-040 的功能优先与复杂权限专项后置不变。
+
 ## 产品文档
 
 - [产品简报（V1.1 产品级基线及功能优先次序）](docs/product/wcp/product-brief.md)
 - [产品发现记录](docs/product/wcp/discovery-record.md)
 - [未决问题](docs/product/wcp/open-questions.md)
 - [原型基线（设计承接已批准）](docs/prototypes/wcp/prototype-baseline.json) · [视觉交互契约](docs/prototypes/wcp/visual-contract.md)
-- [产品需求文档（PRD V1.3 产品级基线）](docs/product/wcp/prd.md)
-- [功能地图（V0.5；首条沿海预算业务链）](docs/product/wcp/feature-map.md)
-- [总体架构（V0.21 讨论稿）](docs/architecture/wcp/architecture.md)
+- [产品需求文档（PRD V1.4 产品级基线（追溯整理））](docs/product/wcp/prd.md)
+- [功能地图（V0.6；首条沿海预算业务链）](docs/product/wcp/feature-map.md)
+- [总体架构（V0.22 讨论稿）](docs/architecture/wcp/architecture.md)
 - [数据架构与领域逻辑模型（V0.5 讨论稿）](docs/architecture/wcp/data-model.md)
 - [核心逻辑关系模型与约束（V0.3 讨论稿）](docs/architecture/wcp/logical-schema.md)
 
@@ -44,12 +50,12 @@
 
 这只验证合成夹具的认证、WCP 显式授权适配、金额写读与八个入口禁用路径，不证明原生角色全量租户隔离、权限缓存/撤权、生产数据、迁移、依赖许可或完整安全。AD-002 仍为 PROPOSED，OQ-14 保持 open，详细执行证据及剩余范围以 [PoC 报告 §6—7](docs/architecture/wcp/evidence/jeecg-backend-poc.md) 为准；其中旧的“下一有效动作”按本文顶部的用户新确认次序调整。旧文档中的“宿主 CI 已触发”是历史观察，不是当前运行中状态。实验夹具未合并进 main。
 
-当前仍在 dev-blueprint 的收敛工作中。完整 `blueprint-set.json`、原生蓝图校验及独立评审尚未完成，dev-debug/v2 完整机械回执也未完成，不宣称全流程 PASS。保留这些准确状态，但区分蓝图交接完整性、业务开发前提和生产验收：不要求先穷尽所有权限及平台专项，才推进首条业务链。
+当前仍在 dev-blueprint 的收敛工作中。清单已经提交，原生校验已经执行，现存阻塞与通过项目以 2026-12-05 蓝图校验收尾记录为准，独立评审尚未完成，dev-debug/v2 完整机械回执也未完成，不宣称全流程 PASS。保留这些准确状态，但区分蓝图交接完整性、业务开发前提和生产验收：不要求先穷尽所有权限及平台专项，才推进首条业务链。
 
 ## 来源与方法
 
 - 领域资料：[wcp-docs@d2907c85](https://github.com/ripotala2024/wcp-docs/tree/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc)
 - 灵妙 Harness：[lingmiao-marketplace@bd00c65f](https://github.com/ripotala2024/lingmiao-marketplace/tree/bd00c65fb1502378430804a895d3fe15a4a74034)
-- 方法：dev-discover / dev-prototype / dev-blueprint；试验失败按 dev-debug 诊断与回放。正式文档按 Harness 目录约定存放；研究运行器、完整蓝图校验与生产宿主验收尚未执行。限定范围的实验宿主 CI 结果单独记录，不与这些门禁混同。
+- 方法：dev-discover / dev-prototype / dev-blueprint；试验失败按 dev-debug 诊断与回放。正式文档按 Harness 目录约定存放；研究运行器及生产宿主验收尚未执行；蓝图校验的实际状态见 2026-12-05 审计记录。限定范围的实验宿主 CI 结果单独记录，不与这些门禁混同。
 
 main 当前承载产品、架构文档及脱敏验证证据，不复制原软件、逆向数据库、真实工程原始数据或定额包，技术决策与验证状态以总体架构及对应证据报告为准。正式使用和分发数据须遵守客户确认的授权范围。

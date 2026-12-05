@@ -32,6 +32,6 @@
   "status": "DRAFT",
   "handoff": {
     "next": "dev-mvp",
-    "status": "下一目标为 dev-mvp；在进入实施前完成整套蓝图机械校验、既有稳定 AD 编号兼容处理及必要评审批准。mvp-base.md 为首链实施草稿；功能优先与权限专项后置不变。当前 DRAFT，不代表准入已通过。"
+    "status": "下一目标 dev-mvp；原生清单/整套/稳定 ID/MVP 契约检查已 PASS，固定 Harness 原生架构编号门禁仍 FAIL；兼容性候选见 lingmiao-marketplace PR #86，待采纳、固定版本并复测，完成必要独立语义评审及批准。保持 DRAFT，现阶段仅实施准备；功能优先与权限专项后置不变。"
   }
 }
