@@ -146,12 +146,14 @@ try {
   second=await browser.newContext();const peer=await second.newPage();peer.setDefaultTimeout(20000);
   // Existing draft on the first client outlives its lease. The peer can
   // acquire only after expiry, publish, then explicitly hand off.
-  await set(page,'600');await expireOpenedLease(page);
+  await context.setOffline(true);await set(page,'600');
+  await page.getByRole('button',{name:'保存输入'}).click();await status(page,'未完成');
+  assert.ok((await journal(page)).commandId);await expireOpenedLease(page);
   await signIn(peer,'wcp_mvp_a','91001');await open(peer);await set(peer,'700');
   await peer.getByRole('button',{name:'保存输入'}).click();await saved(peer);
   await closeWorkbench(peer);
-  await page.getByRole('button',{name:'保存输入'}).click();
-  await status(page,'编辑资格已失效');
+  await context.setOffline(false);
+  await page.getByRole('alert').filter({hasText:'服务端编辑资格未确认'}).waitFor();
   assert.ok((await journal(page)).commandId);
   await page.getByRole('button',{name:'从数据库重新读取'}).click();
   await page.getByRole('heading',{name:'草稿修订冲突'}).waitFor();
