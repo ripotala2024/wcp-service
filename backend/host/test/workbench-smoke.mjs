@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import {closeWorkbench} from './browser-lease-fixture.mjs';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -158,6 +159,7 @@ try {
   await page.getByRole('button',{name:'计算历史',exact:true}).click();
   await page.getByRole('button',{name:'查看修订 2 过程'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="trace-total"]')?.textContent==='385.00');pass('FROZEN_TRACE');
+  await closeWorkbench(page);
   await signIn(page,'wcp_mvp_a','91001');
   console.log('WCP-WORKBENCH STEP REOPEN_PROJECT');
   await openProject();
@@ -280,6 +282,7 @@ try {
   assert.equal(await page.getByTestId('trace-total').count(),0);await total('396.00');
   await page.getByRole('button',{name:'查看修订 2 过程'}).click();await page.waitForFunction(()=>document.querySelector('[data-testid="trace-total"]')?.textContent==='385.00');pass('TRACE_CLOSE_REOPEN_FROZEN');
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);pass('NO_PERSISTED_SESSION');
+  await closeWorkbench(page);
   console.log('WCP-WORKBENCH TOTAL',count,'assertions');
 } catch(e) {
   console.error('WCP-WORKBENCH FAIL after',count,'assertions:',e.name);
