@@ -35,8 +35,15 @@ public final class SyntheticReportXlsx {
         row(sheet,n++,"舍入策略",t.roundingPolicy());
         row(sheet,n++,"子目ID","定额编号","来源","单位","基数","工程量","倍率","直接费");
         for(var i:t.items()) row(sheet,n++,i.itemId(),i.quotaId(),i.sourceRef(),i.unit(),i.basis(),i.quantity(),i.factor(),i.direct());
-        row(sheet,n++,"资源实例ID","子目ID","资源来源ID","来源行ID","来源","单位","标准消耗","标准基价","采用价格","实际消耗","金额");
+        row(sheet,n++,"资源实例ID","子目ID","资源来源ID","来源行ID","来源","单位",t.adjustments().isEmpty()?"标准消耗":"有效耗量","标准基价","采用价格","实际消耗","金额");
         for(var v:t.resources()) row(sheet,n++,v.instanceId(),v.itemId(),v.sourceId(),v.lineId(),v.sourceRef(),v.unit(),v.consumptionPerBasis(),v.basePrice(),v.adoptedPrice(),v.amountQuantity(),v.amount());
+        if(!t.adjustments().isEmpty()){
+            row(sheet,n++,"冻结换算子目ID","采用修订","换算规则","定额系数","人工系数","材料系数","船机系数");
+            for(var a:t.adjustments())row(sheet,n++,a.itemId(),a.adoptedRevision(),a.ruleVersion(),
+                a.factors().quotaFactor(),a.factors().laborFactor(),a.factors().materialFactor(),a.factors().machineFactor());
+            row(sheet,n++,"换算子目ID","资源实例ID","原耗量","合并倍率","有效耗量");
+            for(var a:t.adjustments())for(var v:a.resources())row(sheet,n++,a.itemId(),v.instanceId(),v.originalConsumption(),v.multiplier(),v.effectiveConsumption());
+        }
         return workbook(sheet,"计算明细");
     }
 

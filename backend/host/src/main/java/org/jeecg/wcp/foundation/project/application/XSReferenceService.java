@@ -21,7 +21,7 @@ public class XSReferenceService {
     private final ItemStore items;
     private final InputStore inputs;
     private static final String CONFIG="SYNTH-COASTAL-BUDGET-01", QUOTA="SYNTH-ARITH-001";
-    private static final String RULE="SYNTH-XS-REFERENCE-1";
+    private static final String RULE=InputChange.XS_RULE;
     private static final Map<String,String> RESOURCE=Map.of("LABOR","DEMO-LABOR","MATERIAL","DEMO-MATERIAL","MACHINE","DEMO-MACHINE");
     public XSReferenceService(ProjectAccess access,ItemStore items,InputStore inputs){
         this.access=access;this.items=items;this.inputs=inputs;
@@ -49,6 +49,14 @@ public class XSReferenceService {
         var source=snapshot.resources().stream().filter(r->target.equals(r.itemId())).toList();
         if(source.size()!=3||!Set.copyOf(source.stream().map(InputStore.ResourceInput::kind).toList()).equals(RESOURCE.keySet())||
             source.stream().anyMatch(r->!RESOURCE.getOrDefault(r.kind(),"").equals(r.resourceId())))throw unavailable();
+        var rows=replayRows(source,InputChange.factors(factors.quotaFactor(),factors.laborFactor(),factors.materialFactor(),factors.machineFactor()));
+        return new Preview("SYNTHETIC_XS_PREVIEW_ONLY",false,section,item,expected,CONFIG,snapshot.pricePlanVersionId(),
+            snapshot.ratePlanVersionId(),RULE,factors,List.copyOf(rows));
+    }
+    /** Pure bridge over the same frozen baseline for preview and adopted calculation. */
+    public static List<Row> replayRows(List<InputStore.ResourceInput> source,InputChange.XsFactors factors){
+        if(source.size()!=3||!Set.copyOf(source.stream().map(InputStore.ResourceInput::kind).toList()).equals(RESOURCE.keySet())||
+            source.stream().anyMatch(r->!RESOURCE.getOrDefault(r.kind(),"").equals(r.resourceId())))throw unavailable();
         var baseline=source.stream().map(r->new AdjustmentReplay.Resource(r.id(),AdjustmentReplay.Role.valueOf(r.kind()),
             r.consumptionPerBasis(),r.adoptedPrice())).toList();
         AdjustmentReplay.Result replay;
@@ -63,8 +71,7 @@ public class XSReferenceService {
             rows.add(new Row(original.id(),original.kind(),original.name(),original.unit(),original.consumptionPerBasis(),
                 step.operand(),state.effectiveConsumption(),original.adoptedPrice()));
         }
-        return new Preview("SYNTHETIC_XS_PREVIEW_ONLY",false,section,item,expected,CONFIG,snapshot.pricePlanVersionId(),
-            snapshot.ratePlanVersionId(),RULE,factors,List.copyOf(rows));
+        return List.copyOf(rows);
     }
     private static String factor(String s){
         if(s==null||!s.matches("(0|[1-9][0-9]{0,15})(\\.[0-9]{1,8})?"))throw invalid();

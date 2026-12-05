@@ -154,7 +154,7 @@ public class ProjectSummaryService {
             !r.configurationId().equals(r.runConfigurationId())||r.priceVersionId()==null||r.rateVersionId()==null||
             !Objects.equals(r.priceVersionId(),r.runPriceVersionId())||!Objects.equals(r.rateVersionId(),r.runRateVersionId())||
             !"SYNTH-QUOTA-1".equals(r.quotaVersion())||!"SYNTH-RESOURCE-1".equals(r.resourceVersion())||
-            !"SYNTH-RULE-1".equals(r.ruleVersion())||!"SYNTH-BIGDECIMAL-1".equals(r.engineVersion())||
+            !org.jeecg.wcp.foundation.calculation.application.CalculationStore.supportedPair(r.ruleVersion(),r.engineVersion())||
             r.buildId()==null||!r.buildId().matches("[0-9a-f]{40}")||
             r.total()==null||!r.total().matches("(0|[1-9][0-9]{0,124})\\.[0-9]{2}"))
             reason="INCONSISTENT";
