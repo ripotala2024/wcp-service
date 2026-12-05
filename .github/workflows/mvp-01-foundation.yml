@@ -1,7 +1,7 @@
 name: WCP MVP-01 foundation
 on:
   push:
-    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host]
+    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host, prep/mvp-01-reference-run-ui]
     paths: ['backend/**','frontend/**','docs/architecture/wcp/evidence/**','.github/workflows/mvp-01-foundation.yml']
   pull_request:
     branches: [main]

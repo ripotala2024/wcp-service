@@ -14,6 +14,37 @@ type Step={feeCode:string;operation:string;dependencies:string[];base:string|nul
 type Fee=Flags&{rule:string;effectiveBase:string;effectiveMarket:string;otherDirect:string;management:string;profit:string;socialInsurance:string;regulatory:string;preTax:string;vat:string;total:string;steps:Step[]};
 type Preview=Flags&{source:View;direct:Direct;fee:Fee|null};
 const endpoint='/api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference/';
+const archiveEndpoint='/api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs';
+type RunSummary={id:string;evidenceKind:Kind;executorRevision:string;createdAt:string;planSha256:string;scenarioSha256:string;receiptSha256:string};
+type TraceFee={id:string;feeCode:string;amount:string;unrounded:string;basis:string|null;ratio:string|null;rateDisposition:string|null;
+  scale:number|null;rounding:string;dependencies:{id:string;role:string;decimal:string;evidenceRef:string;evidenceSha256:string}[];
+  expressionSteps:{operation:string;executor:string;operands:string[];result:string}[]};
+type RunTrace={planSha256:string;inputSha256:string;adoptionAllowed:boolean;calculationAllowed:boolean;issueAllowed:boolean;fees:TraceFee[]};
+type ArchiveDetail=Flags&{run:RunSummary;inputSha256:string;planArtifactSha256:string;inputArtifactSha256:string;
+  rateOrigin:string;preview:Preview;trace:RunTrace;replayed:boolean};
+type ArchiveHistory=Flags&{runs:RunSummary[]};
+type ArchiveCommand={kind:Kind;commandId:string;scenario:object;preview:Preview};
+const digest=(s:string)=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
+const runId=(s:string)=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s);
+function validSummary(s:RunSummary){
+  return !!s&&runId(s.id)&&(s.evidenceKind==='REFERENCE_ONLY'||s.evidenceKind==='SYNTHETIC_TEST')&&
+    /^[0-9a-f]{40}$/.test(s.executorRevision)&&digest(s.planSha256)&&digest(s.scenarioSha256)&&digest(s.receiptSha256)&&
+    typeof s.createdAt==='string'&&Number.isFinite(Date.parse(s.createdAt));
+}
+function validArchive(v:ArchiveDetail,id?:string,replayed=false){
+  if(!v||!flags(v,'ORDINARY_REFERENCE_ARCHIVE_ONLY')||!validSummary(v.run)||(id!==undefined&&v.run.id!==id)||
+    v.replayed!==replayed||v.rateOrigin!=='EXPLICIT_SCENARIO_PERCENTAGE_ONLY'||!digest(v.inputSha256)||
+    !digest(v.planArtifactSha256)||!digest(v.inputArtifactSha256)||!v.preview||!v.trace)return false;
+  const p=v.preview,t=v.trace;
+  return flags(p,'ORDINARY_QUOTA_FEE_REFERENCE_ONLY')&&validView(p.source,v.run.evidenceKind)&&
+    flags(p.direct,'DUAL_PRICE_REFERENCE_ONLY')&&!!p.fee&&flags(p.fee,'ORDINARY_FEE_REFERENCE_ONLY')&&
+    p.fee.effectiveBase===p.direct.effectiveBaseExact&&p.fee.effectiveMarket===p.direct.effectiveMarketExact&&
+    t.adoptionAllowed===false&&t.calculationAllowed===false&&t.issueAllowed===false&&
+    t.planSha256===v.run.planSha256&&t.inputSha256===v.inputSha256&&Array.isArray(t.fees)&&t.fees.length===16&&
+    p.fee.steps.length===16&&new Set(t.fees.map(f=>f.feeCode)).size===16&&
+    p.fee.steps.every(s=>t.fees.some(f=>f.feeCode===s.feeCode&&f.amount===s.amount&&f.rateDisposition===s.rateState))&&
+    t.fees.some(f=>f.feeCode==='REFERENCE_BUILD_FEE'&&f.amount===p.fee!.total);
+}
 const labels={Aqwm:'安全文明施工费',Lssg:'临时设施费',Dyjye:'冬雨夜间施工费',Cldy:'材料倒运费',Sgfz:'施工辅助费',Sgjtc:'施工进退场费',Whgctc:'外海工程拖船费',
   Qygl:'企业管理费',Lr:'利润',ShbxZfgjj:'社会保险及住房公积金',Sj:'增值税'} as const;
 type Code=keyof typeof labels;
@@ -50,17 +81,21 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
   const [result,setResult]=useState<Preview|null>(null);
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
+  const [archiveCommand,setArchiveCommand]=useState<ArchiveCommand|null>(null);
+  const [archiveNotice,setArchiveNotice]=useState('');
+  const [history,setHistory]=useState<RunSummary[]|null>(null);
+  const [historical,setHistorical]=useState<ArchiveDetail|null>(null);
   const running=useRef<AbortController|null>(null);
   useEffect(()=>()=>{running.current?.abort();running.current=null;},[]);
-  function invalidate(){setResult(null);setMessage('');}
+  function invalidate(){setResult(null);setArchiveCommand(null);setArchiveNotice('');setMessage('');}
   function reset(){
     setQuantity('');setPrices({});setRates(emptyRates());setAmountScale('');setCoefficient('');setOtherReg('');setSpecial('');setEquipment('');invalidate();
   }
-  async function request<T>(path:string,accept:(v:T)=>void,body?:object){
+  async function request<T>(path:string,accept:(v:T)=>void,body?:object,root=endpoint,method?:'GET'|'POST'){
     if(running.current)return;
     const controller=new AbortController();running.current=controller;setBusy(true);setMessage('');
     try{
-      const response=await fetch(endpoint+path,{headers,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,cache:'no-store',signal:controller.signal});
+      const response=await fetch(root+path,{headers,method:method??(body?'POST':'GET'),body:body?JSON.stringify(body):undefined,cache:'no-store',signal:controller.signal});
       const envelope=await response.json() as {data?:T;error?:{code?:string}};
       if(!response.ok||!envelope.data)throw new Error(envelope.error?.code??'HTTP_'+response.status);
       if(!controller.signal.aborted)accept(envelope.data);
@@ -94,7 +129,34 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
         feeRates.some(rate=>!v.fee!.steps.some(step=>step.feeCode===rate.feeCode&&step.rateState===rate.state&&step.percentage===rate.percentage))))
         throw new Error('REFERENCE_FEE_SCOPE_MISMATCH');
       setResult(v);
+      if(withFee)setArchiveCommand({kind,commandId:crypto.randomUUID(),scenario:body,preview:v});
     },body);
+  }
+  function archive(){
+    const command=archiveCommand;
+    if(!command||busy||!result?.fee||running.current)return;
+    setArchiveNotice('');
+    void request<ArchiveDetail>('/create/'+command.kind,v=>{
+      if(!validArchive(v)||v.run.evidenceKind!==command.kind||JSON.stringify(v.preview)!==JSON.stringify(command.preview))
+        throw new Error('REFERENCE_ARCHIVE_SCOPE_MISMATCH');
+      setHistorical(v);setHistory(null);setArchiveNotice('已留存本次个人参考记录；不会写入工程。');
+    },{commandId:command.commandId,scenario:command.scenario},archiveEndpoint);
+  }
+  function readHistory(){
+    setHistory(null);setArchiveNotice('');
+    void request<ArchiveHistory>('',v=>{
+      if(!flags(v,'ORDINARY_REFERENCE_ARCHIVE_ONLY')||!Array.isArray(v.runs)||v.runs.length>50||
+        !v.runs.every(validSummary)||new Set(v.runs.map(r=>r.id)).size!==v.runs.length)throw new Error('REFERENCE_HISTORY_SCOPE_MISMATCH');
+      setHistory(v.runs);
+    },undefined,archiveEndpoint);
+  }
+  function readRun(id:string,replay=false){
+    if(!runId(id)||busy||running.current)return;
+    setHistorical(null);setArchiveNotice('');
+    void request<ArchiveDetail>('/'+id+(replay?'/replay':''),v=>{
+      if(!validArchive(v,id,replay))throw new Error('REFERENCE_HISTORY_SCOPE_MISMATCH');
+      setHistorical(v);
+    },undefined,archiveEndpoint,replay?'POST':'GET');
   }
   const d=result?.direct,fee=result?.fee;
   return <section className="workbench project-summary" aria-label="普通定额双价格与取费参考">
@@ -148,8 +210,40 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
         <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>费用代号</th><th>操作与依赖</th><th>基数</th><th>状态</th><th>原百分数</th><th>未舍入</th><th>参考金额</th></tr></thead><tbody>
           {fee.steps.map(step=><tr key={step.feeCode}><td>{step.feeCode}</td><td>{step.operation} · {step.dependencies.join(' + ')||'明确手填'}</td><td>{step.base??'—'}</td>
             <td>{step.rateState??'—'}</td><td>{step.percentage??'—'}</td><td>{step.unrounded}</td><td>{step.amount}</td></tr>)}</tbody></table></div>
-        <p>仅参考结果，不保存、采用、核价或导出。</p>
+        <p>仅参考结果。个人留存不会改变工程、采用费率、正式核价或出具。</p>
+        <button type="button" disabled={busy||!archiveCommand} onClick={archive}>留存本次参考记录</button>
+        {archiveNotice&&<p role="status">{archiveNotice}</p>}
       </section>}
     </section>}
+    <section className="summary-preview" aria-label="个人参考运行历史">
+      <h3>个人参考运行历史</h3>
+      <p>仅本人及当前企业；最近50条。历史回读与实际重算分开，历史结果不会填入当前输入。</p>
+      <button type="button" disabled={busy} onClick={readHistory}>读取我的参考记录</button>
+      {history&&<div data-testid="ordinary-history-list">{history.length===0?<p>暂无参考记录</p>:
+        <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>记录ID</th><th>来源类型</th><th>创建时间</th><th>操作</th></tr></thead><tbody>
+          {history.map(run=><tr key={run.id}><td>{run.id}</td><td>{run.evidenceKind}</td><td>{run.createdAt}</td>
+            <td><button type="button" disabled={busy} aria-label={'查看参考记录 '+run.id} onClick={()=>readRun(run.id)}>查看历史</button></td></tr>)}
+        </tbody></table></div>}</div>}
+      {historical&&<section aria-label="冻结参考运行" data-testid="ordinary-history-detail">
+        <h4>冻结参考运行</h4>
+        <p>记录 <output data-testid="ordinary-history-id">{historical.run.id}</output> · {historical.run.evidenceKind} · {historical.run.createdAt}</p>
+        <p>{historical.replayed?'已按冻结原输入实际重算并核对全回执':'历史回读（未执行重算）'}</p>
+        <p>来源定额 {historical.preview.source.quota.id} · {historical.preview.source.quota.sourceRepository}@{historical.preview.source.quota.sourceRevision} · 手填参考费率，非标准采用值</p>
+        <p>基价 B {historical.preview.direct.effectiveBaseExact} · 市场价 M {historical.preview.direct.effectiveMarketExact} · 冻结合计 <output data-testid="ordinary-history-total">{historical.preview.fee!.total}</output></p>
+        <details><summary>固定版本和指纹</summary>
+          <p>执行器 {historical.run.executorRevision}</p><p>场景 {historical.run.scenarioSha256}</p><p>规则计划 {historical.run.planSha256}</p>
+          <p>实际输入 {historical.inputSha256}</p><p>规则归档 {historical.planArtifactSha256}</p><p>输入归档 {historical.inputArtifactSha256}</p><p>回执 {historical.run.receiptSha256}</p>
+        </details>
+        <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>费用代号</th><th>实际依赖及值</th><th>基数</th><th>比例</th><th>未舍入</th><th>参考金额</th></tr></thead><tbody>
+          {historical.trace.fees.map(f=><tr key={f.id}><td>{f.feeCode}</td>
+            <td><details><summary>{f.dependencies.map(d=>d.id+'='+d.decimal).join(' · ')||'明确输入'}</summary>
+              {f.dependencies.map(d=><p key={d.id}>{d.id} · {d.role} · {d.evidenceRef} · {d.evidenceSha256}</p>)}
+              {f.expressionSteps.map((s,i)=><p key={i}>{s.executor} · {s.operation} ({s.operands.join(', ')}) = {s.result}</p>)}
+            </details></td><td>{f.basis??'—'}</td><td>{f.ratio??'—'}</td><td>{f.unrounded}</td><td>{f.amount}</td></tr>)}
+        </tbody></table></div>
+        <button type="button" disabled={busy} onClick={()=>readRun(historical.run.id,true)}>重放冻结参考运行</button>
+        <button type="button" disabled={busy} onClick={()=>setHistorical(null)}>关闭历史详情</button>
+      </section>}
+    </section>
   </section>;
 }
