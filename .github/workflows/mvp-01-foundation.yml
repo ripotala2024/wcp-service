@@ -33,6 +33,8 @@ jobs:
           node-version: '22.16.0'
       - name: Native pinned Harness MVP contract mechanics
         run: bash backend/host/verify-mvp-contract.sh --pinned-validator
+      - name: Native evidence record validity and fail-closed handoff regression
+        run: node backend/host/tools/check-pinned-evidence.mjs
       - name: Check bounded reference import mapping (synthetic fixtures only)
         run: |
           node --check backend/host/test/workbench-smoke.mjs

@@ -1,0 +1,422 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "aib/review-record/v1",
+  "title": "AIB Review Record",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "contract",
+    "reviewId",
+    "scope",
+    "provider",
+    "rulesetVersion",
+    "sourceRevision",
+    "reviewableFiles",
+    "reviewedFiles",
+    "skippedFiles",
+    "findings",
+    "disposition",
+    "reviewRelation",
+    "result",
+    "next"
+  ],
+  "properties": {
+    "contract": {
+      "const": "dev-review/v1"
+    },
+    "reviewId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "workspace",
+            "commit",
+            "range"
+          ]
+        },
+        "base": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "changedSince": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "provider": {
+      "type": "object",
+      "required": [
+        "kind",
+        "mode"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "ocr",
+            "manual",
+            "host"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "delegation",
+            "native",
+            "interactive"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "rulesetVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceRevision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewableFiles": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reviewedFiles": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "skippedFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "severity",
+          "classification",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "classification": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "recommendation": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "disposition": {
+      "enum": [
+        "accepted",
+        "fix-required",
+        "waived",
+        "blocked",
+        "not-run"
+      ]
+    },
+    "reviewRelation": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "initial",
+            "incremental"
+          ]
+        },
+        "previousReviewId": {
+          "type": "string"
+        },
+        "baseReviewId": {
+          "type": "string"
+        },
+        "changedSince": {
+          "type": "string"
+        },
+        "carriedForwardFindings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "resolvedFindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "reason",
+              "evidence",
+              "verifiedAtRevision"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "verifiedAtRevision": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "result": {
+      "enum": [
+        "PASS",
+        "WAIVED",
+        "FAIL",
+        "BLOCKED",
+        "NOT_RUN"
+      ]
+    },
+    "waiver": {
+      "type": "object",
+      "required": [
+        "reason",
+        "scope",
+        "approvedBy",
+        "approvedAt"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approvedBy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approvedAt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expiresAt": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "durationMs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "next": {
+      "enum": [
+        "dev-build",
+        "dev-verify",
+        "dev-debug",
+        "dev-doc",
+        "dev-ship"
+      ]
+    },
+    "fileCoverage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "status"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "reviewed",
+              "skipped"
+            ]
+          }
+        }
+      }
+    },
+    "excludedFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "featureSpecDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "reviewTuple": {
+      "type": "object",
+      "required": [
+        "contract",
+        "repositoryId",
+        "baseSha",
+        "candidateSha",
+        "mergeBaseSha",
+        "diffDigest",
+        "verificationProfile",
+        "verifyHandoffDigest",
+        "contractsDigest",
+        "profile",
+        "riskReason",
+        "rulesetDigest",
+        "policyDigest",
+        "requiredAxes",
+        "omittedAxes"
+      ],
+      "additionalProperties": true
+    },
+    "reviewers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "claimDecisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "WAIVED"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "waiver"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reviewRelation": {
+            "properties": {
+              "kind": {
+                "const": "incremental"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reviewRelation": {
+            "required": [
+              "previousReviewId",
+              "baseReviewId",
+              "changedSince"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

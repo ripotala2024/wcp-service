@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "bugRef",
+    "category",
+    "severity",
+    "symptom",
+    "environment",
+    "reproductionEvidence",
+    "minimalRepro",
+    "hypotheses",
+    "probes",
+    "rootCause",
+    "fixCommit",
+    "regressionEvidence",
+    "remainingRisk",
+    "contractVersion",
+    "statusAuthority",
+    "sourceCommit",
+    "createdAt",
+    "status"
+  ],
+  "properties": {
+    "bugRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "enum": [
+        "defect",
+        "regression",
+        "ci",
+        "browser",
+        "production",
+        "performance",
+        "integration",
+        "migration",
+        "concurrency",
+        "intermittent",
+        "security",
+        "data",
+        "timeout",
+        "partial-failure"
+      ]
+    },
+    "severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "symptom": {
+      "type": "string",
+      "minLength": 1
+    },
+    "environment": {
+      "type": "object"
+    },
+    "reproductionEvidence": {
+      "type": "array",
+      "items": {
+        "$ref": "evidence.schema.json"
+      }
+    },
+    "minimalRepro": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hypotheses": {
+      "type": "array"
+    },
+    "probes": {
+      "type": "array"
+    },
+    "rootCause": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fixCommit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "regressionEvidence": {
+      "type": "array",
+      "items": {
+        "$ref": "evidence.schema.json"
+      }
+    },
+    "remainingRisk": {
+      "type": "array"
+    },
+    "contractVersion": {
+      "enum": [
+        "dev-debug/v1",
+        "dev-debug/v2"
+      ]
+    },
+    "statusAuthority": {
+      "const": "Plane / Agent-OS"
+    },
+    "sourceCommit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "SKIPPED",
+        "NOT_RUN",
+        "BLOCKED"
+      ]
+    },
+    "diagnosisProfile": {
+      "enum": [
+        "quick",
+        "standard",
+        "strict"
+      ]
+    },
+    "profileReason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "repositoryId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "formalRef": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "candidateSha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "originObservationRef": {
+      "type": "object"
+    },
+    "confirmedHypothesisId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "regressionPairs": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "repairAttempts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "attemptEvidence": {
+      "type": "array",
+      "items": {
+        "$ref": "evidence.schema.json"
+      }
+    },
+    "architectureReviews": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "candidateEvidenceRefs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "resumeAction": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "failureOwnership": {
+      "enum": [
+        "introduced",
+        "pre-existing",
+        "external",
+        "unknown"
+      ]
+    },
+    "retrospective": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "contractVersion": {
+            "const": "dev-debug/v2"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "diagnosisProfile",
+          "profileReason",
+          "repositoryId",
+          "formalRef",
+          "candidateSha",
+          "originObservationRef",
+          "confirmedHypothesisId",
+          "regressionPairs",
+          "repairAttempts",
+          "attemptEvidence",
+          "architectureReviews",
+          "candidateEvidenceRefs",
+          "resumeAction",
+          "failureOwnership"
+        ]
+      }
+    }
+  ]
+}

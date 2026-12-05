@@ -1,0 +1,32 @@
+// Test the actual upstream evidence gate without changing retained evidence.
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
+
+const repo=fileURLToPath(new URL('../../../',import.meta.url));
+const candidate='9225db65b72a4dd242ccc9129c9bff45525402d9';
+const plugin=resolve(repo,'backend/host/tools/harness-pinned');
+const index=resolve(repo,'docs/architecture/wcp/evidence/verification-9225db6.json');
+const cli=resolve(plugin,'contracts/evidence/validate-evidence.mjs');
+const pinned=spawnSync(process.execPath,[resolve(repo,'backend/host/tools/verify-pinned-harness.mjs')],{encoding:'utf8',timeout:30000});
+assert.equal(pinned.status,0);
+process.stdout.write(pinned.stdout);
+const value=JSON.parse(readFileSync(index,'utf8'));
+const native=await import(new URL('./harness-pinned/contracts/evidence/validate-evidence.mjs',import.meta.url));
+assert.deepEqual(native.validateEvidenceIndex(value,{candidate}),[]);
+console.log('WCP-HARNESS RETAINED_EVIDENCE_RECORD_VALIDITY PASS (not handoff readiness)');
+const result=spawnSync(process.execPath,[cli,'--file',index,'--candidate',candidate],{encoding:'utf8',timeout:30000,maxBuffer:1024*1024});
+assert.equal(result.signal,null);assert.equal(result.status,1);
+const blocked=JSON.parse(result.stdout);
+assert.equal(blocked.status,'BLOCKED');
+assert.deepEqual(blocked.errors,['required verification evidence is not PASS']);
+console.log('WCP-HARNESS NATIVE_EVIDENCE_HANDOFF BLOCKED (expected required non-PASS; no delivery waiver)');
+const wrongCandidate='07ace623e0ee88dc558c0761e61e2a1fece556fc';
+const stale=spawnSync(process.execPath,[cli,'--file',index,'--candidate',wrongCandidate],{encoding:'utf8',timeout:30000,maxBuffer:1024*1024});
+assert.equal(stale.status,1);
+const staleResult=JSON.parse(stale.stdout);
+assert.equal(staleResult.status,'BLOCKED');
+assert.ok(staleResult.errors.some(v=>v.includes('evidence is stale for the candidate')));
+console.log('WCP-HARNESS STALE_EVIDENCE_REJECTED PASS');
