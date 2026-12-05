@@ -5,7 +5,7 @@ import type { BookGridRow } from './ProfessionalBookGrid';
 type TreeRow={id:string;name:string;code:string;unit:string;basis:string;quantity:string;kind:'section'|'part'|'item';children?:TreeRow[]};
 /** Presentation-only hierarchy. The server has not yet implemented editable
  * work breakdown groups. Only existing item UUIDs are selectable as items. */
-export function ProfessionalBookTree({sectionId,sectionName,rows,onSelect}:{sectionId:string;sectionName:string;rows:BookGridRow[];onSelect:(id:string)=>void}){
+export function ProfessionalBookTree({sectionId,sectionName,rows,selectedId,onSelect}:{sectionId:string;sectionName:string;rows:BookGridRow[];selectedId:string|null;onSelect:(id:string|null)=>void}){
   const host=useRef<HTMLDivElement>(null);
   const instance=useRef<ListTable|null>(null);
   const latest=useRef({rows,onSelect});latest.current={rows,onSelect};
@@ -34,7 +34,10 @@ export function ProfessionalBookTree({sectionId,sectionName,rows,onSelect}:{sect
   },[records,expanded]);
   return <section aria-label="工程树表">
     <div className="tree-toolbar"><button onClick={()=>setExpanded(true)}>展开工程树</button><button onClick={()=>setExpanded(false)}>折叠工程树</button><small>当前为只读展示层；分部维护及移动子目尚未开放。</small></div>
-    <div ref={host} className="professional-grid-host" data-testid="professional-book-tree"/>
+    <label className="tree-selector">当前子目 <select aria-label="工程树表子目" value={rows.some(r=>r.id===selectedId)?selectedId??'':''} onChange={e=>onSelect(e.target.value||null)}>
+      <option value="">请选择</option>{rows.map(row=><option key={row.id} value={row.id}>{row.index} · {row.code} · {row.name}</option>)}
+    </select></label>
+    <div ref={host} className="professional-grid-host" role="region" aria-label="VTable 工程树" data-testid="professional-book-tree"/>
     <output data-testid="book-tree-visible-rows" aria-label="可见工程树行数">{visibleRows}</output>
     <div className="tree-scope" data-testid="book-tree-scope">{sectionName} · 第一部分工程费用 · {rows.length} 条真实子目</div>
   </section>;
