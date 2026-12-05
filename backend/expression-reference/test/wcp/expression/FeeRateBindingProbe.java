@@ -11,6 +11,7 @@ import java.util.Map;
 import wcp.calculation.RateCandidateReference.Cell;
 import wcp.calculation.RateCandidateReference.Key;
 import wcp.calculation.RateCandidateReference.Status;
+import wcp.expression.FeeRateBinding.Binding;
 import static wcp.expression.FeeRateBinding.*;
 import static wcp.expression.FeeExecutionPlan.*;
 import static wcp.expression.FeePlanSnapshot.*;
@@ -105,7 +106,15 @@ public final class FeeRateBindingProbe {
         var policy2=new ContextPins(p.sha256(),cat.sha256(),CAT,"policy:other",pins.scopeRef());
         reject(()->bind(p,cat,policy2,List.of(sa,st),amounts),"RATE_CANDIDATES_STALE");
         reject(()->restore(p,cat,pins,w.proof(),b.proof().sha256(),input,input.sha256(),inputSha),"SNAPSHOT_DIGEST_MISMATCH");
-        reject(()->restore(p,cat,pins,w.proof(),w.proof().sha256(),input,input.sha256(),inputSha),"RATE_BINDING_REPLAY_MISMATCH");
+        reject(()->restore(p,cat,pins,w.proof(),w.proof().sha256(),input,input.sha256(),inputSha),"RATE_BINDING_IDENTITY_MISMATCH");
+        byte[] altered=verifiedBytes(b.proof(),b.proof().sha256());
+        boolean replaced=false;
+        for(int i=0;i+5<altered.length;i++)if(altered[i]==0&&altered[i+1]==0&&altered[i+2]==0&&altered[i+3]==2&&altered[i+4]=='a'&&altered[i+5]=='1'){
+            altered[i+5]='2';replaced=true;break;
+        }
+        ok(replaced);
+        Artifact tampered=FeePlanSnapshot.pack(altered);
+        reject(()->restore(p,cat,pins,tampered,tampered.sha256(),input,input.sha256(),inputSha),"RATE_BINDING_REPLAY_MISMATCH");
         var zeroCells=List.of(new Cell("a1",a,"0.00"),new Cell("t1",tax,"9"));
         Artifact zero=freezeCatalog(CAT,zeroCells);ContextPins zp=pins(p,zero);
         Binding z=bind(p,zero,zp,List.of(select(zero,zp,"rA",a,"a1",Choice.UNIQUE_EXACT),

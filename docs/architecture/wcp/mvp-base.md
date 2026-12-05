@@ -975,3 +975,7 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 ### 80. 费率候选、规则计划与输入来源冻结绑定（预备，未验证）
 
 承接 D-034/035、V011 只读 RateCandidateReference 与 §77–79。独立 FeeRateBinding 复用现有 JDK-only matcher，不新增优先级。完整cell投影及声明原payload/组件/库/标准/修订冻结为有界规范 RATE_CATALOG；期望身份及字节指纹由外部可信记录固定，原payload声明与本地投影指纹不混淆。候选指纹含完整计划/目录/请求键/策略版本/范围与全部候选；比例槽须明确选择真实候选源行，唯一精确与显式审阅歧义分开，无命中不补0、不推断通配/区间优先级，计0与不计分别保留。v1仅单费码比例槽（跨费码共享及特殊倍率未实现）；强制费码匹配、禁止外部直接传比例、全槽完整、旧指纹/范围/版本/策略拒绝。RATE_BINDINGS 决策记录原请求/选中值/原百分数与比例/审阅引用/实际候选摘要，生成执行器ExternalValue来源摘要，输入指纹共享实际引擎校验。恢复使用固定plan、catalog、proof与完整INPUT，重新匹配/验证全部决策及规范字节。仅构造参考探针，真实审阅引用不等于实际授权，真实源绑定/行业有效费率适用性仍NOT_RUN，不修改正式宿主/DB/API/采用。
+
+### 80.1. 首次编译反例保留
+
+固定 0f8d0d573efd078b3de3133e1640e9fd0acba07e [CI 47554951559](https://github.com/ripotala2024/wcp-service/actions/runs/47554951559) attempt1/job145782937923：Maven BUILD SUCCESS 后新增测试类 Binding 两个静态通配类型引用歧义，javac失败，尚未执行断言。修复为显式导入 FeeRateBinding.Binding，并区分陈旧proof输入身份拒绝与伪造选中源行的重新绑定对照拒绝；后续固定候选重新验证，不掩盖失败。
