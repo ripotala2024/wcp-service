@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import {closeWorkbench,openedSection,expireFixtureLease,expireOpenedLease} from './browser-lease-fixture.mjs';
 
 // Test-only pinned Playwright installed outside the application lockfile.
 const require = createRequire(import.meta.url);
@@ -38,12 +39,15 @@ async function fresh() {
   const context=await browser.newContext({viewport:{width:1440,height:960}});
   const page=await context.newPage();page.setDefaultTimeout(20000);
   await signIn(page,'wcp_mvp_a','91001');
+  await openExisting(page);
+  return {context,page};
+}
+async function openExisting(page){
   await page.getByRole('row').filter({has:page.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
   await page.getByLabel('自动保存',{exact:true}).uncheck();
   await page.getByRole('option',{name:sectionName,exact:true}).waitFor({state:'attached'});
   await page.getByRole('combobox',{name:'单位工程',exact:true}).selectOption({label:sectionName});
   await page.getByLabel('工程量 1',{exact:true}).waitFor();
-  return {context,page};
 }
 async function state(p,expected){await p.waitForFunction(v=>document.querySelector('[data-testid="calc-state"]')?.textContent===v,expected);}
 async function total(p,expected){await p.waitForFunction(v=>document.querySelector('[data-testid="current-total"]')?.textContent===v,expected);}
@@ -122,7 +126,8 @@ try{
   assert.equal(failure.status,'FAILED');assert.equal(failure.total??null,null);
   await state(p,'FAILED');await total(p,'—');pass('FAILURE_SAVED_NO_CURRENT_TOTAL');
   // Destroy the first browser context, not merely refresh an existing component.
-  await first.context.close();first=await fresh();p=first.page;
+  const closedSection=await openedSection(p);
+  await first.context.close();expireFixtureLease(closedSection);first=await fresh();p=first.page;
   await state(p,'FAILED');await total(p,'—');
   assert.equal(await p.getByLabel('工程量 1',{exact:true}).inputValue(),'600');
   await p.getByRole('button',{name:'工料机单价',exact:true}).click();
@@ -134,11 +139,12 @@ try{
   await price(p,'32');await save(p);pass('FAILED_REOPEN_CORRECTION_SAVED');
   const oldSuccess=await withDelayedResponse(p,200,'9',async old=>{
     assert.equal(old.total,'950.40');
-    second=await fresh();
+    await expireOpenedLease(p);second=await fresh();
     await total(second.page,'950.40');
     await quantity(second.page,'700');await save(second.page);
     const newer=await calculate(second.page,200,'10');assert.equal(newer.total,'1108.80');
     await total(second.page,'1108.80');pass('PEER_PUBLISHED_WHILE_OLD_SUCCESS_HELD');
+    await closeWorkbench(second.page);
   });
   assert.equal(oldSuccess.status,'SUCCESS');
   await state(p,'VALID');await total(p,'1108.80');
@@ -149,10 +155,11 @@ try{
   await price(p,'');await save(p);
   const oldFailure=await withDelayedResponse(p,422,'11',async old=>{
     assert.equal(old.status,'FAILED');
-    second=await fresh();await state(second.page,'FAILED');await total(second.page,'—');
+    await expireOpenedLease(p);second=await fresh();await state(second.page,'FAILED');await total(second.page,'—');
     await price(second.page,'32');await save(second.page);
     const newer=await calculate(second.page,200,'12');assert.equal(newer.total,'1108.80');
     await total(second.page,'1108.80');pass('PEER_RECOVERED_WHILE_OLD_FAILURE_HELD');
+    await closeWorkbench(second.page);
   });
   assert.equal(oldFailure.status,'FAILED');
   await state(p,'VALID');await total(p,'1108.80');
@@ -184,9 +191,11 @@ try{
   try{
     await p.getByRole('button',{name:'从数据库重新读取'}).click();
     const previous=await Promise.race([captured,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('HISTORY_NOT_CAPTURED')),20000);})]);
+    await expireOpenedLease(p);await openExisting(second.page);
     const replacement=await calculate(second.page,200,'12');
     assert.notEqual(replacement.runId,previous);
     assert.equal(replacement.total,'1108.80');
+    await closeWorkbench(second.page);
     releaseHistory();
     await status(p,'读取期间工程或计算结果发生变化');
     await state(p,'未同步 · 结果不可作为当前');await total(p,'—');
@@ -200,6 +209,7 @@ try{
   assert.equal(await currentRow.count(),1);
   assert.equal(await currentRow.getByRole('cell').nth(0).innerText(),'12');
   pass('SAME_REVISION_HISTORY_REFRESH_RECOVERS');
+  await closeWorkbench(p);
   console.log('WCP-FAILED-REOPEN-LATE TOTAL',count,'assertions');
 }catch(e){
   console.error('WCP-FAILED-REOPEN-LATE FAIL after',count,'assertions:',e.name);
