@@ -352,4 +352,3 @@ API 候选细化（本阶段不变更上级批准契约）：
 [PR CI 47474569643](https://github.com/ripotala2024/wcp-service/actions/runs/47474569643) / job 145530893101，固定 SHA `3d472c388574e65196cff4cc5f672bc1926710c3`：core、frontend success，候选宿主 BUILD SUCCESS，Chromium 141.0.7390.37 / Playwright build v1194 安装成功；runtime failure。03:43:10Z 日志明确出现 MySQL ERROR 2002 socket 不可用、WCP-RUNTIME MYSQL 为空，随后 SQL 初始化失败；未进入新增 HTTP、撤权、浏览器断言。先前 38 项通过证据仍有效，不外推本轮。
 
 根因判断：旧 wait_mysql 使用容器内部默认 Unix socket 的 root SELECT 1，可能在官方 MySQL 镜像的临时初始化服务阶段提前成功，随后该服务停止并切换正式 TCP 实例。日志与该启动竞态一致；不是已证明的数据库业务逻辑故障。最小修复 `37839b77e086d7e8d0046e661c9d690be43ec711`：以真实应用账号、目标数据库、TCP 127.0.0.1 及显式连接超时进行等待，只有成功且值为 1 才返回；实际版本查询失败直接终止，固定断言 8.4.13。未改产品或业务断言，不放宽 CI。下一步重跑同一 HTTP/浏览器脚本，按真实结果记录。尚未形成完整 dev-debug/v2 原生机械回执；不宣称所有 Harness 诊断门禁已通过。
-
