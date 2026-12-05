@@ -1,14 +1,30 @@
 package org.jeecg.wcp.foundation;
 
 import java.util.Map;
+import java.util.Objects;
+import org.springframework.context.annotation.Profile;
+import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Version-neutral operational endpoints; intentionally outside /api/v1. */
 @RestController
+@Profile("wcp-foundation")
 public final class HealthController {
+    private final JdbcTemplate healthDb;
+    private final RedisConnectionFactory redis;
+
+    public HealthController(JdbcTemplate db, RedisConnectionFactory redis) {
+        // A private template avoids changing timeout settings for business queries.
+        this.healthDb = new JdbcTemplate(Objects.requireNonNull(db.getDataSource()));
+        this.healthDb.setQueryTimeout(2);
+        this.redis = redis;
+    }
+
     @GetMapping("/health/live")
     public Map<String, String> live() {
         return Map.of("status", "UP");
@@ -16,9 +32,30 @@ public final class HealthController {
 
     @GetMapping("/health/ready")
     public ResponseEntity<Map<String, String>> ready() {
-        // Fail closed until module-owned migration and first-loop dependencies
-        // have been implemented and verified. Never imply readiness from boot alone.
+        try {
+            healthDb.queryForObject("SELECT 1", Integer.class);
+        } catch (RuntimeException unavailable) {
+            return down("MYSQL_UNAVAILABLE");
+        }
+        try {
+            Integer applied = healthDb.queryForObject(
+                "SELECT COUNT(*) FROM wcp_schema_migration WHERE version='V001'", Integer.class);
+            if (!Integer.valueOf(1).equals(applied)) return down("MIGRATION_REQUIRED");
+            healthDb.queryForList("SELECT id, tenant_id FROM wcp_project LIMIT 0");
+        } catch (RuntimeException unavailable) {
+            return down("MIGRATION_REQUIRED");
+        }
+        try (RedisConnection connection = redis.getConnection()) {
+            if (!"PONG".equals(connection.ping())) return down("REDIS_UNAVAILABLE");
+        } catch (RuntimeException unavailable) {
+            return down("REDIS_UNAVAILABLE");
+        }
+        // Dependency recovery is not the same as a completed authenticated first loop.
+        return down("FOUNDATION_INCOMPLETE");
+    }
+
+    private ResponseEntity<Map<String, String>> down(String code) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(Map.of("status", "DOWN", "code", "FOUNDATION_INCOMPLETE"));
+            .body(Map.of("status", "DOWN", "code", code));
     }
 }
