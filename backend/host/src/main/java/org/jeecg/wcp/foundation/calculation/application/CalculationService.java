@@ -83,6 +83,16 @@ public class CalculationService {
     public CalculationStore.Trace trace(String tenant,String run) {
         var scope=access.require(tenant,false); return runs.trace(scope.tenant(),scope.user(),id(run));
     }
+    /** A bounded report of the current persisted synthetic run as of this DB snapshot. */
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public CalculationStore.Trace report(String tenant,String run) {
+        var scope=access.require(tenant,false);
+        var key=id(run);
+        var view=runs.read(scope.tenant(),scope.user(),key);
+        if(!view.current()||!"SUCCESS".equals(view.run().status())||
+            !"SYNTH-COASTAL-BUDGET-01".equals(view.run().configurationId())) throw unavailable();
+        return runs.trace(scope.tenant(),scope.user(),key);
+    }
     private static String id(String s) {
         try { return InputChange.uuid(s); } catch(IllegalArgumentException e) { throw invalid(); }
     }

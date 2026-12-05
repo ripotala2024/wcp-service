@@ -14,7 +14,7 @@ type Fee = { feeCode: string; state: string; value: string | null };
 type Inputs = { inputRevision: string; resources: Resource[]; fee: Fee; pricePlanVersionId: string; ratePlanVersionId: string };
 type Run = { runId: string; inputRevision: string; status: string; total: string | null; direct: string | null; fee: string | null; ruleVersion: string; engineVersion: string };
 type View = { run: Run; current: boolean; calculationState: string };
-type Trace = { run: Run; items: { itemId: string; quantity: string; basis: string; factor: string; direct: string; sourceRef: string }[]; resources: { instanceId: string; sourceId: string; consumptionPerBasis: string; amountQuantity: string; adoptedPrice: string; amount: string; sourceRef: string }[]; issues: { code: string; targetId: string }[]; roundingPolicy: string; feeFormula: string };
+type Trace = { run: Run; items: { itemId: string; quotaId:string; unit:string; quantity: string; basis: string; factor: string; direct: string; sourceRef: string }[]; resources: { itemId:string; instanceId: string; sourceId: string; consumptionPerBasis: string; amountQuantity: string; adoptedPrice: string; amount: string; sourceRef: string }[]; issues: { code: string; targetId: string }[]; roundingPolicy: string; feeFormula: string };
 type Draft = { quantities: Record<string,string>; prices: Record<string,string>; feeState: string; rate: string };
 type Pending = { kind: string; path: string; method: string; body: string };
 type Envelope<T> = { data?: T; error?: { code?: string; runId?: string } };
@@ -41,6 +41,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
   const [selectedResourceId,setSelectedResourceId]=useState<string|null>(null);
   const [runs,setRuns]=useState<View[]>([]);
   const [trace,setTrace]=useState<Trace|null>(null);
+  const [report,setReport]=useState<Trace|null>(null);
   const [tab,setTab]=useState('book');
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
@@ -110,7 +111,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
     const initial=baseDraft(i,v);
     const restored=entry?applyChanges(initial,entry.changes):null;
     const mismatch=entry&&(entry.revision!==s.inputRevision||!restored)?entry:null;
-    setSection(s);setItems(i);setInputs(v);setRuns(h);setQuotas(q);setLibraryMatches(q);setSearch('');setSelectedItemId(old=>i.some(row=>row.id===old)?old:i[0]?.id??null);setTrace(null);setNeedsRefresh(false);
+    setSection(s);setItems(i);setInputs(v);setRuns(h);setQuotas(q);setLibraryMatches(q);setSearch('');setSelectedItemId(old=>i.some(row=>row.id===old)?old:i[0]?.id??null);setTrace(null);setReport(null);setNeedsRefresh(false);
     setConflict(mismatch);setPending(entry?.commandId?savePending(id,entry):null);
     setDraft(entry&&!mismatch&&restored?restored:initial);
     if(entry)setMessage(mismatch?'本地草稿修订与服务器不一致，请核对后处理':'已恢复本地未同步草稿');
@@ -218,6 +219,14 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
   const editBlocked=blocked||!draft;
   const current=runs.find(v=>v.current);
   const validCurrent=current&&!dirty&&!pending&&!conflict&&!needsRefresh?current.run:null;
+  const visibleReport=report&&validCurrent?.runId===report.run.runId?report:null;
+  async function downloadReport(runId:string){
+    const response=await fetch('/api/v1/calculations/'+runId+'/report.xlsx',{headers,cache:'no-store'});
+    if(!response.ok)throw new Error('报表不可导出，请重新读取工程');
+    if(!response.headers.get('content-type')?.includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))throw new Error('INVALID_REPORT_FORMAT');
+    const url=URL.createObjectURL(await response.blob());
+    try{const a=document.createElement('a');a.href=url;a.download='wcp-synthetic-'+runId+'.xlsx';a.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  }
   const selectedItem=items.find(i=>i.id===selectedItemId);
   const selectedQuota=quotas.find(q=>q.id===selectedItem?.quotaId);
   const selectedResources=inputs?.resources.filter(r=>r.itemId===selectedItemId)??[];
@@ -261,7 +270,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
         <button disabled={blocked||dirty} onClick={()=>command('calculate',sp+'/calculations','POST',{expectedRevision:section.inputRevision})}>执行计算</button>
         <button disabled={busy||!!pending||storageWarning&&dirty} onClick={()=>void guarded(async()=>{await load(section.id);})}>从数据库重新读取</button>
       </div>
-      <nav className="tabs">{[['book','造价书'],['glj','工料机单价'],['fee','施工取费'],['history','计算历史']].map(([id,label])=><button key={id} aria-pressed={tab===id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
+      <nav className="tabs">{[['book','造价书'],['glj','工料机单价'],['fee','施工取费'],['report','单位工程报表'],['history','计算历史']].map(([id,label])=><button key={id} aria-pressed={tab===id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
       <div className="workspace-grid">
         <div className="sheet">
           {tab==='book'&&<><div className="sheet-heading"><h3>造价书</h3><span>第一部分 · 工程费用 · {items.length} 条定额</span><div className="grid-mode"><button aria-pressed={bookMode==='accessible'} onClick={()=>setBookMode('accessible')}>可访问表格</button><button aria-pressed={bookMode==='professional'} onClick={()=>setBookMode('professional')}>专业表格</button><button aria-pressed={bookMode==='tree'} onClick={()=>setBookMode('tree')}>工程树表</button></div></div>
@@ -286,6 +295,15 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
             <div className="professional-edit"><label>计取状态 <select value={draft.feeState} disabled={editBlocked} onChange={ev=>edit({...draft,feeState:ev.target.value})}><option value="MISSING">缺失</option><option value="ENABLED">计取</option><option value="DISABLED">不计取</option></select></label> <label>费率 <input inputMode="decimal" value={draft.rate} disabled={editBlocked||draft.feeState!=='ENABLED'} onChange={ev=>edit({...draft,rate:ev.target.value})}/></label></div>
             {feeMode==='professional'&&<small>双击费率列或聚焦表格后按 F2 编辑，计取状态由原生下拉框控制。金额仅显示服务端当前有效结果；未计算、修改中或失效时显示 —。</small>}
           </>}
+          {tab==='report'&&<section aria-label="单位工程报表"><h3>单位工程计算明细</h3><p className="warning">合成研发验证 · 不可正式出具。仅预览或导出当前已保存的有效计算结果，金额与数量以精确十进制文本保存。</p>
+            <div className="toolbar"><button disabled={blocked||!validCurrent} onClick={()=>void guarded(async()=>{setReport(null);setReport(await api<Trace>('/api/v1/calculations/'+validCurrent!.runId+'/report'));})}>预览计算明细</button>
+            <button disabled={blocked||!visibleReport} onClick={()=>void guarded(async()=>{try{await downloadReport(visibleReport!.run.runId);}catch(e){setReport(null);throw e;}})}>导出 Excel</button></div>
+            {!validCurrent&&<p role="status">请先保存并取得当前有效计算结果。</p>}
+            {visibleReport&&<div data-testid="section-report-preview"><p>修订 {visibleReport.run.inputRevision} · 运行 {visibleReport.run.runId} · {visibleReport.run.ruleVersion}</p>
+            <table className="cost-grid"><thead><tr><th>直接费</th><th>取费</th><th>合计</th></tr></thead><tbody><tr><td>{visibleReport.run.direct}</td><td>{visibleReport.run.fee}</td><td data-testid="report-total">{visibleReport.run.total}</td></tr></tbody></table>
+            <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>定额编号</th><th>来源</th><th>工程量</th><th>直接费</th></tr></thead><tbody>{visibleReport.items.map(i=><tr key={i.itemId}><td>{i.quotaId}</td><td>{i.sourceRef}</td><td>{i.quantity}</td><td>{i.direct}</td></tr>)}</tbody></table></div>
+            <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>资源来源</th><th>采用价格</th><th>实际消耗</th><th>金额</th></tr></thead><tbody>{visibleReport.resources.map(v=><tr key={v.instanceId}><td>{v.sourceId}</td><td>{v.adoptedPrice}</td><td>{v.amountQuantity}</td><td>{v.amount}</td></tr>)}</tbody></table></div></div>}
+          </section>}
           {tab==='history'&&<><h3>计算历史</h3><table><thead><tr><th>修订</th><th>运行状态</th><th>有效性</th><th>金额</th><th>操作</th></tr></thead><tbody>{runs.map(v=><tr key={v.run.runId}><td>{v.run.inputRevision}</td><td>{v.run.status}</td><td>{v.current&&!dirty&&!pending&&!conflict&&!needsRefresh?'当前':'历史'}</td><td>{v.run.total??'—'}</td><td><button disabled={busy} onClick={()=>void guarded(async()=>setTrace(await api<Trace>('/api/v1/calculations/'+v.run.runId+'/trace')))}>查看修订 {v.run.inputRevision} 过程</button></td></tr>)}</tbody></table></>}
         </div>
         <aside className="quota-library"><h3>标准定额库</h3><form onSubmit={ev=>{ev.preventDefault();void guarded(async()=>setLibraryMatches(await api<Quota[]>('/api/v1/standards/'+section.configurationId+'/quotas?q='+encodeURIComponent(search))));}}><label>查额 <input value={search} onChange={ev=>setSearch(ev.target.value)}/></label><button disabled={blocked}>搜索</button></form>{libraryMatches.length===0&&<p className="empty-grid">没有匹配的定额</p>}{libraryMatches.map(q=><article key={q.id}><strong>{q.id}</strong><p>{q.name} · {q.basis} {q.unit}</p><small>{q.sourceRef}</small><p><button disabled={blocked||dirty} onClick={()=>command('adopt',sp+'/items','POST',{quotaId:q.id,expectedRevision:section.inputRevision})}>套用定额 {q.id}</button></p></article>)}</aside>

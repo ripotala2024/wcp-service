@@ -125,6 +125,22 @@ public class SectionController {
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("runId") String run) {
         validate(token,query); return response(calculations.trace(tenant,run));
     }
+    @GetMapping("/calculations/{runId}/report")
+    public Map<String,Object> report(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("runId") String run) {
+        validate(token,query); return response(calculations.report(tenant,run));
+    }
+    @GetMapping("/calculations/{runId}/report.xlsx")
+    public ResponseEntity<byte[]> reportExcel(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("runId") String run) {
+        validate(token,query);
+        var trace=calculations.report(tenant,run);
+        return ResponseEntity.ok()
+            .header("Content-Disposition","attachment; filename=\"wcp-synthetic-"+trace.run().runId()+".xlsx\"")
+            .header("Cache-Control","no-store")
+            .contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .body(org.jeecg.wcp.foundation.calculation.application.SyntheticReportXlsx.write(trace));
+    }
     private static Map<String,Object> response(Object data) { return Map.of("data",data,"requestId",UUID.randomUUID().toString()); }
     private static void validate(String token,Map<String,String> query) {
         if(token==null||token.isBlank()) throw new ProjectFailure(ProjectFailure.Kind.UNAUTHENTICATED);

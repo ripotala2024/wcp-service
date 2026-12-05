@@ -217,6 +217,7 @@ test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run r JOIN wcp_sectio
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_current_result c JOIN wcp_calc_run r ON r.id=c.run_id AND r.section_id=c.section_id JOIN wcp_section s ON s.id=c.section_id WHERE s.name='Synthetic browser coastal section' AND r.input_revision=s.input_revision AND r.input_revision=14 AND r.status='SUCCESS' AND r.total_amount='1425.60'")" = 1
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run WHERE command_id='lock-stale-calc'")" = 0
 echo 'WCP-LOCK-RACE DATABASE_AND_CURRENT_POINTER PASS'
+python3 backend/host/test/report-smoke.py
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15

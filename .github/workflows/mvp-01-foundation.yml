@@ -27,7 +27,7 @@ jobs:
         run: |
           bash -n backend/host/verify-dev-runtime.sh
           bash -n backend/host/verify-mvp-contract.sh
-          python3 -m py_compile backend/host/test/calculation-lock-race.py
+          python3 -m py_compile backend/host/test/calculation-lock-race.py backend/host/test/report-smoke.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
