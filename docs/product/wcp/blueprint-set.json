@@ -1,7 +1,7 @@
 {
   "contractVersion": "blueprint-set/v1",
   "blueprintRef": "BLUEPRINT-WCP",
-  "sourceCommit": "0416bed99a453ec0aed1ecf5436ddd63941e2af2",
+  "sourceCommit": "cd102496dbba19fd5d92542251e2f3914d3d91bc",
   "artifacts": {
     "brief": "docs/product/wcp/product-brief.md",
     "prd": "docs/product/wcp/prd.md",
@@ -31,7 +31,7 @@
   },
   "status": "DRAFT",
   "handoff": {
-    "next": "dev-doc",
-    "status": "落实已确认的功能优先次序，完成既有文档同步及整套蓝图校验/必要评审；mvp-base.md 为并行编制的实施草稿，不代表已获整套蓝图批准或运行验收。权限专项后置。"
+    "next": "dev-mvp",
+    "status": "下一目标 dev-mvp；原生清单/整套/稳定 ID/MVP 契约检查已 PASS，固定 Harness 原生架构编号门禁仍 FAIL；兼容性候选见 lingmiao-marketplace PR #86，待采纳、固定版本并复测，完成必要独立语义评审及批准。保持 DRAFT，现阶段仅实施准备；功能优先与权限专项后置不变。"
   }
 }
