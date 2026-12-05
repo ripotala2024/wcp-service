@@ -38,3 +38,6 @@ apply V005 migrations/V005__section_inputs.sql
 sql -e "SELECT tenant_id,section_id,price_revision,rate_revision FROM wcp_section_adoption LIMIT 0; SELECT tenant_id,section_id,item_id,id FROM wcp_resource_instance LIMIT 0; SELECT tenant_id,section_id,plan_revision,price FROM wcp_price_input LIMIT 0; SELECT tenant_id,section_id,plan_revision,rate FROM wcp_rate_input LIMIT 0; SELECT tenant_id,section_id,command_id FROM wcp_input_save_receipt LIMIT 0"
 apply V006 migrations/V006__calculation_runs.sql
 sql -e "SELECT id,tenant_id,section_id,input_revision FROM wcp_calc_run LIMIT 0; SELECT run_id,item_id FROM wcp_calc_item LIMIT 0; SELECT run_id,instance_id FROM wcp_calc_resource LIMIT 0; SELECT run_id,code FROM wcp_calc_issue LIMIT 0; SELECT tenant_id,section_id,run_id FROM wcp_section_current_result LIMIT 0"
+
+apply V007 migrations/V007__reference_snapshot.sql
+sql -e "SELECT tenant_id,configuration_id,quota_code,evidence_kind,payload_sha256,payload FROM wcp_reference_snapshot LIMIT 0"

@@ -470,3 +470,12 @@ wcp-foundation 仅隔离研发：/health/ready 在 MySQL 连通、V001—V006 �
 基于 `065668b2df050459961290e25a4ef350b28b1b9d` 的真实来源映射增量。保留所有原 HTTP、Chromium、数据库计数及健康断言，不改变既有引擎、事务或修订契约。新增 `backend/host/test/failed-reopen-late-smoke.mjs`，在既有 draft 测试完成后的真实 disposable 工程上继续：修订 7 成功→修订 8 缺采用价失败→销毁浏览器 context→独立登录与重开→保留已保存输入/失败诊断及先前成功历史→修订 9 恢复价格。随后两次实际拦截浏览器 POST 计算响应：服务端真正完成并返回 200/422 后才延迟响应投递；独立浏览器登录、编辑并发布修订 10/12 的新成功结果；最后释放旧成功/失败响应，断言旧 trace 仍可读、当前造价与状态取自新修订。最终真实 MySQL 验证失败记录、缺价诊断及当前指针。前端对历史迟到回复明确提示当前状态已重新读取，不以旧响应状态描述新修订。
 
 本场景是同步事务模型下真实双浏览器晚到 HTTP 响应，不模拟服务端异步独立计算；服务端锁竞争专项仍需实际验证。上述新浏览器与 DB 断言、前端构建及回归均 NOT_RUN，待新候选 CI；不提前标记 AC-07/11 PASS。无新依赖、数据库迁移、真实行业数据写入或权限开放。CI core 增加新浏览器脚本 Node 语法检查。AC-03/06 正式标准持久化、AC-14、原生 Harness 与独立评审仍待完成。D-041、AD-002 PROPOSED 和 Draft PR 保持不变。
+
+
+## 29. 真实标准参考版本的受控持久化候选（2026-12-05）
+
+父候选 `15709e1574e8f72bac6962a8d55500d6bf3383dc` 两轮完整 CI 47493889283 / 47493892650 三 job success；原始 host 日志确认各 240 HTTP、49 Chromium（新增 14 项失败重开与晚到响应）、最终 MySQL 当前指针、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS。AC-07 合成范围 PASS，AC-11 客户端真实晚到成功/失败 PASS，服务端锁竞争仍待验证。
+
+V007 新增独立 `wcp_reference_snapshot`，以企业、参考配置、定额编号为键，保存不可变参考 JSON 及摘要；不向 wcp_quota/resource/consumption 或工程表写入真实参考数据。无真实 seed，无网络写入口。离线 `node backend/host/tools/reference-store.mjs <disposable-container> <authorized-tenant-id> <authorized-source-directory>` 仅在操作者持有研发迁移凭据、合法原文件和企业数据授权时运行；验证五个固定 blob 后事务写入，同摘要重放无变更、异摘要拒绝。开发 root 工具不代表生产导入许可/审计/最小权限。参考数据按企业限定读取，其他企业即便有读权限也不可见；现有标准 list/detail GET 按参考配置分流，通过已有 ProjectAccess 身份、企业成员及读取角色校验。仅允许固定参考定额 10248 和独立 SYNTHETIC_TEST 夹具；保留源 ID、源版本、摘要、普通资源及独立排除的基价伪行。参考配置不可创建工程或套额/核价，保持旧合成路径及 readiness 语义（V007 表结构必需、真实参考数据非研发 readiness 条件）。
+
+本轮新增 CI disposable 合成存储/重放/冲突与无效企业反例，以及真实 HTTP 读取、搜索、来源、租户隔离、拒绝写入及套额、DB 数量验证。合成测试使用独立 TEST-REF-001，不含实际行业值，不伪称真实原文件导入；新候选原生运行 NOT_RUN。完整授权真实源文件的 native CLI 与实际真实数据持久化仍需执行；AC-03/06 保持 PARTIAL、AC-14 BLOCKED、原生 Harness 与独立评审未闭合。D-041、AD-002 PROPOSED、Draft PR 不变。

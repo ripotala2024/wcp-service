@@ -33,6 +33,8 @@ jobs:
       - name: Check bounded reference import mapping (synthetic fixtures only)
         run: |
           node --check backend/host/test/failed-reopen-late-smoke.mjs
+          node --check backend/host/tools/reference-store.mjs
+          node --check backend/host/test/reference-storage-smoke.mjs
           node --test backend/host/tools/reference-import.test.mjs
       - name: Compile and test independent core
         run: |

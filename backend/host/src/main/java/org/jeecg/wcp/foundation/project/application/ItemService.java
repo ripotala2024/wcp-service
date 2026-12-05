@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.jeecg.wcp.foundation.project.domain.SectionItem;
 import org.jeecg.wcp.foundation.standards.application.QuotaCatalog;
 import org.jeecg.wcp.foundation.standards.application.ConfigurationCatalog;
+import org.jeecg.wcp.foundation.standards.application.ReferenceCatalog;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,18 +18,25 @@ public class ItemService {
     private final ItemStore store;
     private final QuotaCatalog quotas;
     private final ConfigurationCatalog configurations;
-    public ItemService(ProjectAccess access,SectionStore sections,ItemStore store,QuotaCatalog quotas,ConfigurationCatalog configurations) {
-        this.access=access; this.sections=sections; this.store=store; this.quotas=quotas; this.configurations=configurations;
+    private final ReferenceCatalog references;
+    public ItemService(ProjectAccess access,SectionStore sections,ItemStore store,QuotaCatalog quotas,ConfigurationCatalog configurations,ReferenceCatalog references) {
+        this.access=access; this.sections=sections; this.store=store; this.quotas=quotas; this.configurations=configurations; this.references=references;
     }
     @Transactional(readOnly=true)
-    public List<QuotaCatalog.Quota> quotas(String tenant,String config,String query) {
-        access.require(tenant,false); checkConfig(config);
+    public List<?> quotas(String tenant,String config,String query) {
+        var scope=access.require(tenant,false); key(config);
         if(query==null||query.length()>100||query.codePoints().anyMatch(Character::isISOControl)) throw invalid();
-        return quotas.list(config,query);
+        if("REF-COASTAL-BUDGET-01".equals(config)) {
+            if(!references.available(scope.tenant())) throw unavailable();
+            return references.list(scope.tenant(),query);
+        }
+        checkConfig(config); return quotas.list(config,query);
     }
     @Transactional(readOnly=true)
-    public QuotaCatalog.Quota quota(String tenant,String config,String quota) {
-        access.require(tenant,false); checkConfig(config); key(quota);
+    public Object quota(String tenant,String config,String quota) {
+        var scope=access.require(tenant,false); key(config); key(quota);
+        if("REF-COASTAL-BUDGET-01".equals(config)) return references.find(scope.tenant(),quota).orElseThrow(ItemService::unavailable);
+        checkConfig(config);
         return quotas.find(config,quota).orElseThrow(ItemService::unavailable);
     }
     @Transactional(readOnly=true)

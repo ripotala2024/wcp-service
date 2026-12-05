@@ -104,7 +104,7 @@ check ready 503 MIGRATION_REQUIRED 15
 stop
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
-test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006')")" = 6
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007')")" = 7
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project")" = 0
 echo 'WCP-RUNTIME MIGRATION_REPEAT_AND_EMPTY_PROJECT PASS'
 mkdir -p "$work/jar" "$work/seed"
@@ -201,6 +201,16 @@ test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run r JOIN wcp_sectio
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_current_result c JOIN wcp_calc_run r ON r.id=c.run_id AND r.section_id=c.section_id JOIN wcp_section s ON s.id=c.section_id WHERE s.name='Synthetic browser coastal section' AND r.input_revision=s.input_revision AND r.input_revision=12 AND r.status='SUCCESS' AND r.total_amount='1108.80'")" = 1
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_issue i JOIN wcp_calc_run r ON r.id=i.run_id JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic browser coastal section' AND r.input_revision IN (8,11) AND i.code='MISSING_PRICE'")" = 2
 echo 'WCP-FAILED-REOPEN-LATE DATABASE_AND_CURRENT_POINTER PASS'
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_reference_snapshot')" = 0
+node backend/host/test/reference-storage-smoke.mjs
+python3 backend/host/test/reference-read-smoke.py
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_reference_snapshot WHERE tenant_id=91001 AND evidence_kind='SYNTHETIC_TEST' AND quota_code='TEST-REF-001'")" = 1
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_reference_snapshot')" = 1
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_quota')" = 1
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_resource')" = 3
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE profile_version_id='REF-COASTAL-BUDGET-01'")" = 0
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item WHERE quota_id='TEST-REF-001'")" = 0
+echo 'WCP-REFERENCE DATABASE_ISOLATION_AND_NO_ADOPTION PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15
