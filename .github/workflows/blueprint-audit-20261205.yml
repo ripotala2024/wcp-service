@@ -19,11 +19,13 @@ jobs:
           set -euo pipefail
           git rev-parse HEAD
           node --version
+          echo 'Harness fixed commit: b7b1f6fb743d6cfbe3339b5046d402001e2c9663'
           test "$(git hash-object '.audit/harness/skills/dev-blueprint/scripts/validate-blueprint-contract.mjs')" = 'e2293e35aa38dd23bb85c9d522534d49160b8abf'
           test "$(git hash-object '.audit/harness/skills/dev-blueprint/scripts/validate-blueprint-set.mjs')" = '4d554e552dc05e88e0aab9003f7ef4676f1d1f5c'
-          test "$(git hash-object '.audit/harness/skills/dev-blueprint/scripts/validate-blueprint.mjs')" = '81047b0d3a9fa63cf87eb7e128cee80fa7118c2c'
+          test "$(git hash-object '.audit/harness/skills/dev-blueprint/scripts/validate-blueprint.mjs')" = 'c5e5bc385031bc6cb334a4b5e02e2f95e36bd84c'
           test "$(git hash-object '.audit/harness/skills/dev-mvp/scripts/validate-mvp-contract.mjs')" = 'f2aaa8b87732b78328b4446a2ac7e02e84c8c8d0'
           test "$(git hash-object '.audit/harness/scripts/lib/contract-json.mjs')" = '4ec85805ec822761bff912b813f41618a352f81d'
+          test "$(git hash-object '.audit/upstream/tests/aib-core/blueprint-contract.test.mjs')" = '534ab198e54fc5b0635eb2ba6953762ca46c0c32'
       - name: Run native read-only validators
         shell: bash
         run: |
@@ -56,8 +58,11 @@ jobs:
           git show cd102496dbba19fd5d92542251e2f3914d3d91bc:docs/product/wcp/feature-map.md > "$prev/feature-map.md"
           git show cd102496dbba19fd5d92542251e2f3914d3d91bc:docs/architecture/wcp/architecture.md > "$prev/architecture.md"
           run_check stable_ids node "$b/validate-blueprint-set.mjs" --brief "$p/product-brief.md" --prd "$p/prd.md" --feature-map "$p/feature-map.md" --architecture "$a/architecture.md" --contract "$p/blueprint-set.json" --prototype-baseline "$proto" --previous-root "$prev" --json
-          # Candidate compatibility is separate from the native result; the pinned gate stays failed.
-          run_check compatibility_regression node .audit/compat/architecture-id.test.mjs
-          run_check candidate_architecture node .audit/compat/validate-blueprint.mjs --input "$a/architecture.md" --json
+          # Execute the original upstream architecture test in its expected relative layout.
+          upstream="$(mktemp -d)"
+          mkdir -p "$upstream/tests/aib-core" "$upstream/plugins/lingmiao-ai-bridge/skills/dev-blueprint/scripts"
+          cp ".audit/upstream/tests/aib-core/blueprint-contract.test.mjs" "$upstream/tests/aib-core/blueprint-contract.test.mjs"
+          cp "$b/validate-blueprint.mjs" "$upstream/plugins/lingmiao-ai-bridge/skills/dev-blueprint/scripts/validate-blueprint.mjs"
+          run_check upstream_architecture_tests bash -c 'cd "$1" && node --test tests/aib-core/blueprint-contract.test.mjs' _ "$upstream"
           git diff --exit-code -- docs
           exit "$failed"

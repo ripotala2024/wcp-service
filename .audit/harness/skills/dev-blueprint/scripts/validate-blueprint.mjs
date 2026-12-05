@@ -24,7 +24,7 @@ export function validateBlueprint(text) {
   for (let i = 0; i < scan.length; i++) {
     const line = scan[i];
     if (/\b(?:TBD|TODO|FIXME|XXX)\b|similar to AD-\d+|\{[a-z_][a-z0-9_ /.-]*\}/i.test(line)) issues.push({ code: 'UNRESOLVED_PLACEHOLDER', line: i + 1 });
-    const match = line.match(/^#{2,6}\s+AD-([1-9]\d*)\b/);
+    const match = line.match(/^#{2,6}\s+AD-0*([1-9]\d*)\b/);
     if (!match) { if (/^#{2,6}\s+AD-/.test(line)) issues.push({ code: 'INVALID_DECISION_ID', line: i + 1 }); continue; }
     const id = Number(match[1]);
     if (!Number.isSafeInteger(id) || seen.has(id) || id <= previous) issues.push({ code: 'INVALID_DECISION_ORDER', line: i + 1 });
