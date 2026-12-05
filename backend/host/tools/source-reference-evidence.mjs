@@ -2,7 +2,7 @@
 // signature. Exact DB artifacts and separate actual HTTP response bodies.
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {openSync,closeSync,readFileSync,writeFileSync,fsyncSync,fstatSync,lstatSync,
+import {openSync,closeSync,readSync,writeFileSync,fsyncSync,fstatSync,lstatSync,
   realpathSync,linkSync,unlinkSync,chmodSync,constants} from 'node:fs';
 import {resolve,relative,isAbsolute,sep,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -138,6 +138,29 @@ export function validateEvidence(bundle,expectedCandidate){
     &&scenario?.expectedRatePayloadSha256===hashes.ratePayload&&scenario?.expectedPayloadSha256===q.payloadSha256
     &&scenario?.expectedViewSha256===d.preview.source.viewSha256&&p.evidenceKind===bundle.evidenceKind
     &&p.sourceRepository===q.sourceRepository&&Array.isArray(p.cells),'EVIDENCE_SOURCE_BINDING');
+  const feeCodes=new Set(['Aqwm','Lssg','Dyjye','Cldy','Sgfz','Sgjtc','Whgctc','Qygl','Lr','ShbxZfgjj','Sj']);
+  const rateRows=scenario.rates,selections=s.request.selections;
+  need(Array.isArray(rateRows)&&rateRows.length===11&&new Set(rateRows.map(x=>x.feeCode)).size===11
+    &&rateRows.every(x=>feeCodes.has(x.feeCode)&&['APPLIED','NOT_COUNTED'].includes(x.state))
+    &&Array.isArray(selections),'EVIDENCE_RATE_SCOPE');
+  const applied=rateRows.filter(x=>x.state==='APPLIED');
+  need(applied.length===selections.length&&applied.length===d.sourceEvidence.rates.length
+    &&new Set(selections.map(x=>x.feeCode)).size===applied.length
+    &&new Set(d.sourceEvidence.rates.map(x=>x.slotId)).size===applied.length,'EVIDENCE_RATE_CLOSURE');
+  for(const row of rateRows){
+    const step=d.preview.fee.steps.find(x=>x.feeCode===row.feeCode),trace=d.trace.fees.find(x=>x.feeCode===row.feeCode);
+    need(step&&trace&&step.rateState===row.state&&trace.rateDisposition===row.state&&step.amount===trace.amount,'EVIDENCE_RATE_STEP');
+    if(row.state==='NOT_COUNTED')need(step.percentage===null&&step.ratio===null&&
+      !d.sourceEvidence.rates.some(x=>x.slotId==='rate_'+row.feeCode)&&
+      !trace.dependencies.some(x=>x.role==='RATE_RATIO'),'EVIDENCE_NOT_COUNTED_RATE');
+    else{
+      const e=d.sourceEvidence.rates.find(x=>x.slotId==='rate_'+row.feeCode);
+      need(e&&e.requested.feeCode===row.feeCode&&step.percentage===e.selected.percentage&&step.ratio===e.selected.ratio
+        &&trace.dependencies.some(x=>x.role==='RATE_RATIO'&&x.id===e.slotId&&x.decimal===e.selected.ratio
+          &&x.evidenceSha256===e.evidenceSha256),'EVIDENCE_RATE_TRACE');
+      eq(row.key,Object.fromEntries(Object.keys(row.key).map(k=>[k,e.requested[k]])),'EVIDENCE_REQUESTED_RATE_KEY');
+    }
+  }
   for(const e of d.sourceEvidence.rates){
     const cell=p.cells.find(x=>x.sourceId===e.selected.sourceId);
     need(cell&&cell.percentage===e.selected.percentage,'EVIDENCE_SELECTED_CELL');eq(cell.key,e.selected.key,'EVIDENCE_SELECTED_KEY');
@@ -179,7 +202,13 @@ function stableFile(path,limit){
   const fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW);
   try{
     const opened=fstatSync(fd);need(opened.dev===st.dev&&opened.ino===st.ino&&opened.size===st.size,'EVIDENCE_FILE_CHANGED');
-    const raw=readFileSync(fd);
+    const buffer=Buffer.alloc(st.size+1);
+    let n=0;
+    while(n<buffer.length){
+      const count=readSync(fd,buffer,n,buffer.length-n,null);
+      if(count===0)break;n+=count;
+    }
+    const raw=buffer.subarray(0,n);
     const after=fstatSync(fd),now=lstatSync(path);
     need(raw.length===st.size&&after.dev===st.dev&&after.ino===st.ino&&after.size===st.size
       &&after.mtimeMs===st.mtimeMs&&after.ctimeMs===st.ctimeMs&&now.dev===st.dev&&now.ino===st.ino&&now.size===st.size,'EVIDENCE_FILE_CHANGED');
@@ -190,7 +219,9 @@ export function verifyEvidenceFile(path,expectedDigest,expectedCandidate){
   need(typeof path==='string'&&isAbsolute(path)&&resolve(path)===path&&realpathSync(path)===path&&SHA.test(expectedDigest),'EVIDENCE_CANONICAL_FILE');
   dirInfo(resolve(path,'..'));
   const bytes=stableFile(path,MAX_PACKAGE);need(sha(bytes)===expectedDigest,'EVIDENCE_PACKAGE_DIGEST');
-  return validateEvidence(json(bytes),expectedCandidate);
+  const bundle=json(bytes);
+  need(Buffer.from(JSON.stringify(bundle)+'\n','utf8').equals(bytes),'EVIDENCE_PACKAGE_NON_CANONICAL');
+  return validateEvidence(bundle,expectedCandidate);
 }
 export function publishEvidence(dir,bundle,expectedCandidate){
   validateEvidence(bundle,expectedCandidate);

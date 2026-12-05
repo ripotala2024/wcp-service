@@ -229,6 +229,9 @@ try{
       assert.equal(publishEvidence(dir,bundle,candidateSha).disposition,'ALREADY_PRESENT');
       assert.equal(statSync(path).ino,inode);
       assert.equal(verifyEvidenceFile(path,retained.sha256,candidateSha).status,'REFERENCE_EVIDENCE_VALID_ONLY');
+      const offline=JSON.parse(execFileSync('node',['backend/host/tools/source-reference-evidence.mjs','verify',path,retained.sha256,candidateSha],
+        {encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000,env:{PATH:process.env.PATH}}));
+      assert.equal(offline.status,'REFERENCE_EVIDENCE_VALID_ONLY');assert.equal(offline.evidenceKind,'SYNTHETIC_TEST');
       assert.throws(()=>verifyEvidenceFile(path,'f'.repeat(64),candidateSha),/EVIDENCE_PACKAGE_DIGEST/);
       assert.throws(()=>verifyEvidenceFile(path,retained.sha256,'f'.repeat(40)),/EVIDENCE_FORMAT/);
       assert.throws(()=>captureEvidence({kind:'SYNTHETIC_TEST',candidateSha,authorizedScenario:null,created,reopened:created,replayed,
