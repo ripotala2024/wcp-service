@@ -13,13 +13,36 @@ mysql_id=
 redis_id=
 edge_started=
 web_pid=
+# Dispose only containers created by this process, including anonymous volumes.
+# A successful cleanup is not a claim of forensic/physical data erasure.
+dispose_storage() {
+  local id=$1 label volumes remaining volume
+  label=$(docker inspect --format '{{index .Config.Labels "wcp.disposable"}}' "$id" 2>/dev/null) || return 1
+  [[ "$label" = true ]] || return 1
+  volumes=$(docker inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{println .Name}}{{end}}{{end}}' "$id" 2>/dev/null) || return 1
+  docker rm -fv "$id" >/dev/null 2>&1 || return 1
+  remaining=$(docker volume ls --format '{{.Name}}' 2>/dev/null) || return 1
+  while IFS= read -r volume; do
+    [[ -z "$volume" ]] && continue
+    if grep -Fxq -- "$volume" <<< "$remaining"; then return 1; fi
+  done <<< "$volumes"
+  return 0
+}
 cleanup() {
+  local original_status=$? cleanup_failed=0
+  trap - EXIT
   if [[ -n "$web_pid" ]]; then kill "$web_pid" 2>/dev/null || true; wait "$web_pid" 2>/dev/null || true; fi
   if [[ -n "$edge_started" ]]; then nginx -s quit -c "$root/backend/host/test/nginx.conf" -p "$work/" >/dev/null 2>&1 || true; fi
   if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
-  if [[ -n "$mysql_id" ]]; then docker rm -f "$mysql_id" >/dev/null 2>&1 || true; fi
-  if [[ -n "$redis_id" ]]; then docker rm -f "$redis_id" >/dev/null 2>&1 || true; fi
-  rm -rf "$work"
+  if [[ -n "$mysql_id" ]]; then dispose_storage "$mysql_id" || cleanup_failed=1; fi
+  if [[ -n "$redis_id" ]]; then dispose_storage "$redis_id" || cleanup_failed=1; fi
+  rm -rf "$work" || cleanup_failed=1
+  if [[ "$cleanup_failed" = 1 ]]; then
+    echo 'WCP-RUNTIME DISPOSABLE_STORAGE_CLEANUP FAIL (inspect isolated runner; no broad prune)' >&2
+    exit 1
+  fi
+  if [[ -n "$mysql_id" && -n "$redis_id" ]]; then echo 'WCP-RUNTIME DISPOSABLE_STORAGE_REMOVED PASS'; fi
+  exit "$original_status"
 }
 trap cleanup EXIT
 # Fixed manifests observed in historical successful PoC CI 47206944146.
@@ -29,7 +52,9 @@ MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
 WCP_APP_PASSWORD=$(openssl rand -hex 24)
 WCP_SIGNATURE_SECRET=$(openssl rand -hex 24)
 WCP_PROBE_PASSWORD=$(openssl rand -hex 24)
-for v in "$MYSQL_ROOT_PASSWORD" "$WCP_APP_PASSWORD" "$WCP_SIGNATURE_SECRET" "$WCP_PROBE_PASSWORD"; do echo "::add-mask::$v"; done
+if [[ "${GITHUB_ACTIONS:-}" = true ]]; then
+  for v in "$MYSQL_ROOT_PASSWORD" "$WCP_APP_PASSWORD" "$WCP_SIGNATURE_SECRET" "$WCP_PROBE_PASSWORD"; do echo "::add-mask::$v"; done
+fi
 export MYSQL_ROOT_PASSWORD WCP_APP_PASSWORD WCP_SIGNATURE_SECRET WCP_PROBE_PASSWORD
 export MYSQL_PASSWORD="$WCP_APP_PASSWORD"
 export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
@@ -94,7 +119,11 @@ PY
   done
   echo "WCP-RUNTIME $path expected $expected_status/$expected_code actual HTTP $actual FAIL"
   # Never dump arbitrary response bodies, environment, or full upstream logs.
+  if [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 0 ]]; then
   grep -E 'APPLICATION FAILED|Caused by:|Exception' "$work/host.log" | sed -E 's/(password|secret|token|credential)[=:][^ ,;]+/\1=[redacted]/Ig' | tail -n 12 | cut -c1-250 || true
+  else
+    echo 'WCP-RUNTIME HOST_DETAIL_WITHHELD (authorized reference mode)' >&2
+  fi
   return 1
 }
 # Negative startup without WCP migration, then normal migration-before-start path.
