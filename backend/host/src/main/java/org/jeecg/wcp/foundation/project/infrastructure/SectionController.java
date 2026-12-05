@@ -8,6 +8,7 @@ import org.jeecg.wcp.foundation.project.application.ProjectFailure;
 import org.jeecg.wcp.foundation.project.application.SectionService;
 import org.jeecg.wcp.foundation.project.application.ItemService;
 import org.jeecg.wcp.foundation.project.application.InputService;
+import org.jeecg.wcp.foundation.project.application.XSReferenceService;
 import org.jeecg.wcp.foundation.project.application.SectionEditLeaseService;
 import org.jeecg.wcp.foundation.project.application.SectionEditLeaseStore;
 import org.jeecg.wcp.foundation.calculation.application.CalculationService;
@@ -26,8 +27,9 @@ public class SectionController {
     private final InputService inputs;
     private final CalculationService calculations;
     private final SectionEditLeaseService leases;
-    public SectionController(SectionService service,ItemService items,InputService inputs,CalculationService calculations,SectionEditLeaseService leases) {
-        this.service=service; this.items=items; this.inputs=inputs; this.calculations=calculations; this.leases=leases;
+    private final XSReferenceService xs;
+    public SectionController(SectionService service,ItemService items,InputService inputs,CalculationService calculations,SectionEditLeaseService leases,XSReferenceService xs) {
+        this.service=service; this.items=items; this.inputs=inputs; this.calculations=calculations; this.leases=leases;this.xs=xs;
     }
     @PostMapping("/sections/{sectionId}/edit-lease/acquire")
     public ResponseEntity<Map<String,Object>> acquireLease(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
@@ -121,6 +123,18 @@ public class SectionController {
             !(body.get("commandId") instanceof String command)||!(body.get("expectedRevision") instanceof String revision)||
             !(body.get("quotaId") instanceof String quota)) throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
         return response(items.adopt(tenant,section,command,revision,quota,proof(leaseId,fence)));
+    }
+    @PostMapping("/sections/{sectionId}/items/{itemId}/xs-preview")
+    public ResponseEntity<Map<String,Object>> xsPreview(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("sectionId") String section,@PathVariable("itemId") String item,@RequestBody Map<String,Object> body) {
+        validate(token,query);
+        if(!body.keySet().equals(Set.of("expectedRevision","quotaFactor","laborFactor","materialFactor","machineFactor"))||
+            !(body.get("expectedRevision") instanceof String revision)||!(body.get("quotaFactor") instanceof String quota)||
+            !(body.get("laborFactor") instanceof String labor)||!(body.get("materialFactor") instanceof String material)||
+            !(body.get("machineFactor") instanceof String machine))throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        return ResponseEntity.ok().header("Cache-Control","no-store").body(response(xs.preview(tenant,section,item,revision,
+            new XSReferenceService.Factors(quota,labor,material,machine))));
     }
     @GetMapping("/sections/{sectionId}/inputs")
     public Map<String,Object> inputs(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,

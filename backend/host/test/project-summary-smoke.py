@@ -122,6 +122,31 @@ foreign_section=next(iter(payload["data"]))["id"]
 reject("SUMMARY_OTHER_PROJECT_MEMBER_REJECTED",preview([{"sectionId":foreign_section,"runId":r1["runId"]}]),403,"FORBIDDEN")
 sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+pid+"','wcp_mvp_view');")
 mark("SUMMARY_AUTHORIZED_VIEWER_READ_ONLY",ok("SUMMARY_VIEWER_PREVIEW",preview([m1,m2],viewer))["selectedSectionTotal"]=="1155.00")
+xs_path="/api/v1/sections/"+s1+"/items/"+item1+"/xs-preview"
+xs_body={"expectedRevision":r1["inputRevision"],"quotaFactor":"1.5","laborFactor":"2","materialFactor":"0.5","machineFactor":"1"}
+def xs(body=xs_body,token=a,tenant=91001,path=xs_path):
+    return call(path,"POST",body,token,tenant)
+xs_before=ok("XS_PERSISTED_BASELINE",call("/api/v1/sections/"+s1+"/inputs",token=a,tenant=91001))
+x=ok("XS_READ_ONLY_PREVIEW",xs())
+xr={v["kind"]:v for v in x["resources"]}
+mark("XS_SCOPE_AND_VERSION",x["mode"]=="SYNTHETIC_XS_PREVIEW_ONLY" and x["issueAllowed"] is False and x["sectionId"]==s1 and x["itemId"]==item1 and x["inputRevision"]==r1["inputRevision"] and x["pricePlanVersionId"]==r1["pricePlanVersionId"] and x["ratePlanVersionId"]==r1["ratePlanVersionId"] and x["ruleVersion"]=="SYNTH-XS-REFERENCE-1" and "total" not in x)
+mark("XS_EXACT_ROLE_MULTIPLIERS",[(xr[k]["originalConsumption"],xr[k]["multiplier"],xr[k]["previewConsumption"]) for k in ("LABOR","MATERIAL","MACHINE")]==[("0.4","3","1.2"),("2","0.75","1.5"),("0.2","1.5","0.3")])
+mark("XS_PRICES_UNCHANGED",{r["instanceId"]:r["adoptedPrice"] for r in x["resources"]}=={r["id"]:r["adoptedPrice"] for r in xs_before["resources"]})
+x2=ok("XS_CHANGED_FACTOR",xs({**xs_body,"laborFactor":"1"}))
+mark("XS_REPLAY_FROM_ORIGINAL",next(r for r in x2["resources"] if r["kind"]=="LABOR")["previewConsumption"]=="0.6")
+x0=ok("XS_ZERO_FACTOR",xs({**xs_body,"quotaFactor":"0"}))
+mark("XS_ZERO_DISTINCT",all(r["previewConsumption"]=="0" for r in x0["resources"]))
+mark("XS_VIEWER_READ_ONLY",ok("XS_VIEWER",xs(token=viewer))==x)
+reject("XS_WRONG_ITEM",xs(path="/api/v1/sections/"+s1+"/items/"+item2+"/xs-preview"),403,"FORBIDDEN")
+reject("XS_UNGRANTED",xs(token=other),403,"FORBIDDEN")
+reject("XS_FOREIGN",xs(token=foreign,tenant=91002),403,"FORBIDDEN")
+reject("XS_STALE_REVISION",xs({**xs_body,"expectedRevision":"0"}),409,"REVISION_CONFLICT")
+for bad in ("-1","1e2","1.000000001",None,1):
+    reject("XS_INVALID_FACTOR",xs({**xs_body,"laborFactor":bad}),400,"INVALID_INPUT")
+reject("XS_EXTRA_CLIENT_RESOURCE",xs({**xs_body,"resources":[]}),400,"INVALID_INPUT")
+reject("XS_QUERY_TAMPER",xs(path=xs_path+"?tenantId=91002"),400,"INVALID_INPUT")
+reject("XS_EDGE_GET_REJECTED",call(xs_path,token=a,tenant=91001),403)
+mark("XS_INPUT_AND_CURRENT_RUN_UNCHANGED",ok("XS_READBACK",call("/api/v1/sections/"+s1+"/inputs",token=a,tenant=91001))==xs_before and db_counts()==before and ok("XS_SUMMARY_READBACK",preview([m1]))["selectedSectionTotal"]=="385.00")
 mark("SUMMARY_PREVIEW_HAS_NO_DB_SIDE_EFFECT",db_counts()==before)
 batch_endpoint=pp+"/summary-batches"
 def freeze(command,members,token=a,tenant=91001,path=batch_endpoint):

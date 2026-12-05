@@ -1,3 +1,4 @@
+import { XSReferencePreview } from './XSReferencePreview';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { useConfirmation } from './ConfirmationDialog';
@@ -529,7 +530,8 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
         <div className="drawer-heading"><strong>子目明细</strong><span data-testid="selected-item">{selectedItem?selectedItem.quotaId+' · '+(selectedQuota?.name??'—'):'请选择定额子目'}</span>{selectedQuota&&<small>{selectedQuota.sourceRef}</small>}</div>
         <div className="drawer-grid">
           <section className="drawer-pane"><h3>工料机</h3>{selectedItem?<div className="grid-scroll"><table className="cost-grid"><thead><tr><th>资源</th><th>单位</th><th className="numeric">标准耗量</th><th className="numeric">标准基价</th><th className="numeric">采用价格</th></tr></thead><tbody data-testid="selected-resources">{selectedResources.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.unit}</td><td className="numeric">{r.consumptionPerBasis}</td><td className="numeric">{r.basePrice}</td><td className={'numeric '+((draft.prices[r.id]??'')!==(r.adoptedPrice??'')?'changed-value':'')}>{draft.prices[r.id]||'—'}</td></tr>)}</tbody></table></div>:<p className="empty-grid">选中子目后显示工料机明细。</p>}</section>
-          <section className="drawer-pane deferred-pane"><h3>标准换算</h3><p>本轮仅普通子目，换算尚未接入。</p></section>
+          <section className="drawer-pane"><h3>标准换算</h3>{selectedItem&&section.configurationId==='SYNTH-COASTAL-BUDGET-01'&&!dirty&&!pending&&!conflict&&!needsRefresh&&inputs?<XSReferencePreview key={section.id+':'+selectedItem.id+':'+section.inputRevision+':'+inputs.pricePlanVersionId+':'+inputs.ratePlanVersionId}
+            sectionId={section.id} itemId={selectedItem.id} revision={section.inputRevision} priceVersion={inputs.pricePlanVersionId} rateVersion={inputs.ratePlanVersionId} resourceIds={selectedResources.map(r=>r.id)} headers={headers} disabled={busy||!online}/>:<p>请选择已同步的合成普通子目；实际行业换算尚未启用。</p>}</section>
           <section className="drawer-pane deferred-pane"><h3>调整列表</h3><p>尚未接入调整流水；保存与计算历史仍可独立查询。</p></section>
         </div>
       </section>}
