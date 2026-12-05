@@ -1017,3 +1017,7 @@ Git compare f920f42b4298357b46a84c7f175f39e047f512e9 以前实施 1ad1dbcb2683ea
 ### 86. 同租户 V007/V011 到普通参考计算的明确来源费率桥接（预备，未验证）
 
 首个实际宿主连接此前 FeeRateBinding：新增只读普通来源候选/预览接口，要求同租户同证据kind、V007双摘要与V011 payload、11明确费态、每计取项目完整原键（叶项目/费码/类别核对）、独立显式候选ID/选择类型/审阅引用/候选指纹。候选绑定实际plan/catalog/本人scope/策略；结构零占位只构建计划不计算；执行时只用源行原百分数及精确比例，无外部百分数覆盖。原JDK-only与QLExpress逐项对拍，返回来源决策、完整trace、proof指纹；当前只读preview，不存成V012手填归档、不改变正式核价/费率采用。作者临时扩展V011 synthetic fixture（原字节恢复）验证真实宿主源到费用、零/不计、歧义/错源/陈旧/越权/版本变化/无业务写入，待完整CI。实际授权真实源、适用策略及独立G05仍未验证。
+
+### 86.1. 宿主实测首轮阻断与精确边缘路由修复
+
+固定 55ad4ccd1c17453cf5ece52891eb827df81a9c13 [47556507692](https://github.com/ripotala2024/wcp-service/actions/runs/47556507692) attempt1/job145787862877 依赖 jeecg-boot-common:3.9.6 的 Maven JEECG 仓库连接超时，未到新Java编译，已请求同SHA重试。后继 cccc3be190d996b38b45c2cb3aafba906ad8d613 [47556674073](https://github.com/ripotala2024/wcp-service/actions/runs/47556674073) job145788401335 真实宿主编译、V012迁移与既有普通12项HTTP通过，但新Chromium ARCHIVE等待超时（line86）；复核发现候选nginx default-deny未登记新增明确路由，不能放宽全量标准API。此修复仅增个人归档list/detail GET、create/replay POST、来源候选/预览POST的精确白名单与32k/1k/64k请求限额，新增直接HTTP在浏览器前执行、浏览器明确检查归档HTTP状态，保留原失败。待新组合CI，不将已编译视作持久化/UI通过。

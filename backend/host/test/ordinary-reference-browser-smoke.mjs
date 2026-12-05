@@ -82,7 +82,11 @@ try{
   assert.equal(await panel.getByRole('button',{name:/采用|保存|核价|导出/}).count(),0);
   pass('ORDINARY_REFERENCE_BROWSER_TYPED_FEES_AND_TRACE');
   stage='ARCHIVE';
+  const archiveResponse=page.waitForResponse(r=>r.url().includes('/ordinary-reference-runs/create/')&&r.request().method()==='POST');
   await button('留存本次参考记录').click();
+  const archivedResponse=await archiveResponse;
+  console.log('WCP-ORDINARY-REFERENCE-BROWSER ARCHIVE_HTTP_STATUS',archivedResponse.status());
+  assert.equal(archivedResponse.status(),200);
   await page.getByTestId('ordinary-history-detail').waitFor();
   const archivedId=await page.getByTestId('ordinary-history-id').innerText();
   assert.match(archivedId,/^[0-9a-f-]{36}$/);
