@@ -870,3 +870,7 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 ### 72. OQ-16 QLExpress 类型化执行参考（独立预备，待实测）
 
 承接 D-029 与 [表达式双路线 PoC](evidence/expression-engine-poc.md)。独立 backend/expression-reference 隔离 Maven/Java 探针，固定已试4.1.4、不加宿主依赖、不改 JDK-only core；封闭 AST、明确角色和 BigDecimal绑定、全树和节点/深度/金额预算，只让三种内置模板执行加减乘，初始化 check 白名单/无函数/外部变量/无赋值，实际返回 BigDecimal 并与独立精确运算核对。除法和舍入显式领域操作，精确非终止拒绝，不使用引擎缺省精度或全局配置。输出分步追踪及全false旗标；禁止源/客户端任意公式进入引擎。独立构造数据探针及预备分支专用CI，NOT_RUN；角色仍非完整量纲校验，未编译真实规则、未实现专业条件或接宿主，未批准正式精度、安全或AC-14。
+
+### 72.1. 独立 QLExpress 类型化探针实际结果（2026-12-05）
+
+固定代码 12e6eacfcb0c2c133f8e3452929a020f8d04195b，专用预备分支 [47548539935](https://github.com/ripotala2024/wcp-service/actions/runs/47548539935) attempt1 / typed-reference [145762634347](https://github.com/ripotala2024/wcp-service/actions/runs/47548539935/job/145762634347) completed/success，原始日志 Maven BUILD SUCCESS 及 WCP-QLEXPRESS-TYPED-REFERENCE PASS 36 assertions，JDK21构建、4.1.4依赖实际执行。三固定加减乘模板、BigDecimal实际返回/独立精确值对照、精确/指定精度除法、正负中值与逐项舍入、角色/非法输入/溢出/节点深度与数量限制通过。仅作者构造算术；不是任意公式沙箱、安全测试、实际17条规则绑定、真实金标、行业精度或宿主集成验收。未改变 D-029 首选及备选、不宣称 OQ-16 关闭。暂保留独立分支，待实施分支同SHA双轮验证及进一步规则/专业绑定核对后决定如何接入。
