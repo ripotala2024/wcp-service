@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 const repo=fileURLToPath(new URL('../../../',import.meta.url));
 const candidates=[
   '9225db65b72a4dd242ccc9129c9bff45525402d9',
-  'ff4ebc3040003786be4b861d1b1de76f029ce721'
+  'ff4ebc3040003786be4b861d1b1de76f029ce721',
+  'ec84427359398e71b4a9a422c708e0fcdaed9a84'
 ];
 const plugin=resolve(repo,'backend/host/tools/harness-pinned');
 const cli=resolve(plugin,'contracts/evidence/validate-evidence.mjs');
