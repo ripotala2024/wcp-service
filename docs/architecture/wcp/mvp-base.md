@@ -1107,3 +1107,7 @@ Git compare 54f7a37e72fbf5fc0699f7de7ab258dab79443f8 相对 07285c8915ffca5c0f90
 ### 98. 历史参考明细下载与实际报表证据（预备，未验证）
 
 本人历史区明确「下载冻结参考明细（XLSX）」，客户端按当前选定历史ID/回执/固定格式/Content-Disposition/no-store及有界实际字节SHA256验证成功才触发下载，失败不输出文件，不采用当前输入/费率；手填及来源浏览器分别下载探针。授权真实来源脚本在明确归档/历史重放后调用同一参考报表端点，独立Python逐表/逐行回读，重复字节及跨租户拒绝；真实授权证据若启用，升级WCP-SOURCE-REFERENCE-EVIDENCE-2增加实际referenceReport，明确运行/回执/格式/文件SHA与完整字节，离线校验重新执行同独立Python行核对。旧版1格式保持可读取且referenceReportCaptured=false，新的合成1428单元验证保留原7 DB/3 HTTP闭包并额外报告实际下载、旧版兼容、错报表回执拒绝。仍无正式行业模板/单价或G05 report观察；不把参考工作簿当正式出具。原真实授权及独立行业期望缺失，待专项原生CI。
+
+### 99. G05 实际正式报表独立单元格回读门禁（预备，未验证）
+
+固定 wcp-docs@d2907c8 文档blob1b27fa60a176c1cacb9620a707344d4b64bbcb54（角色141/yhA54，实测基准内河估算）与83dafd53155800f5d0bd796e7317fa31910dea25（报表验收闭环）表明同版本取数/逐项回读，不将内河样本直接认定沿海。补 g05-report-readback.py：独立核对实际候选XLSX/observed/映射摘要、源与观察文件不同inode、完整scope/version/run/报告、明确每个report指标A1/单位/精度元数据及独立文本锚；实际ZIP/XML bounded、literal text/shared string/exact数值；拒绝公式缓存、推测格式、宏/外链/参考工作簿标记、缺格与复用。DISPLAY_TEXT必须实际文本。再调用原完整compare，区分实际单元格差异、状态MECHANICAL_MATCH_WITH_XLSX_READBACK_ONLY（G05 BLOCKED）而非行业通过。7组作者机制测试待原生CI。真实正式模板/映射/输出/期望未提供，NOT_RUN，不增加正式出具权限。另参考工作簿补实际bookViews及CR XML转义，不改数值或冻结数据。

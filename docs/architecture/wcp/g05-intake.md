@@ -70,3 +70,18 @@ python3 backend/host/tools/g05-reference-diagnostics.py /authorized/g05-bundle \
 ## 5. 参考明细工作簿证据（非正式报表）
 
 V013 已冻结参考运行可导出 WCP-ORDINARY-REFERENCE-XLSX-1，七表包含实际冻结值及逐项来源。真实授权运行脚本下载实际文件并独立解析其OOXML与历史响应逐行比较；私有证据升级为 WCP-SOURCE-REFERENCE-EVIDENCE-2，新增 referenceReport（格式、运行、回执绑定及实际字节/摘要），旧版1仍可校验且明确无工作簿。离线验证再次读取报表全行，不仅校验文件哈希。该参考工作簿不是批准的 G05 行业模板、没有正式单价/行业输出，不能将其中参考合计复制为 G05 正式报表观察；现有 G05 部分诊断继续将所有正式报表指标标为 UNSUPPORTED。原独立 G05 compare 契约不变。
+
+## 6. 独立正式报表单元格回读门禁（待真实报表）
+
+固定 wcp-docs《报表取数映射说明-施工取费明细表》与《报表与验收闭环规则》要求同结果版本逐项取数而非在导出端重算；已有角色141/yhA54的真实映射基准是内河估算，不得直接视为沿海预算已核定。正式沿海G05仍需真实核定的模板、范围、取数及舍入。
+
+原 compare 仅核对实际报告文件SHA与声明指标，新增 `g05-report-readback.py` 独立读取获授权实际生成的 XLSX 原字节及明确审阅的单元格映射。严格 WCP-G05-XLSX-READBACK-MAP-1 顶层：schemaVersion、scope、versions、inputSha256、candidateSha、runId、reportSha256、mappingReviewRef、metrics。每个 metrics 行覆盖实际 observed 全部 report 指标：objectId、field、sheet、cell（A1）、cellType（TEXT/NUMERIC）、unit、comparison、precision、rounding、anchors（同页至少一个独立已核对的文字锚点 cell/text，不使用目标数值自身作为锚）。不同指标不得复用同一个格；单位/比较/精度/舍入声明须与 observation 一致，映射及批准仍由独立操作者提供。
+
+```sh
+python3 backend/host/tools/g05-report-readback.py /authorized/g05-bundle \
+  /authorized/observed.json /authorized/generated.xlsx /authorized/reopened.json /authorized/report-map.json \
+  --candidate <实际构建SHA> --mapping-sha256 <独立映射摘要> \
+  --observed-sha256 <独立观察摘要> --report-sha256 <实际报告摘要>
+```
+
+有界ZIP/XML、实际工作簿关系与sheet、精确A1、literal inline/shared text 或无公式的十进制数值；DISPLAY_TEXT 必须已渲染的实际文字，不猜Excel数值样式、公式缓存或科学计数、不重算；宏/外链/引用参考工作簿标记、缺格/歧义/锚点不匹配均拒绝。再调用原完整G05 compare，对实际文件及观察前后摘要核对。即使全部机械匹配也仅 MECHANICAL_MATCH_WITH_XLSX_READBACK_ONLY，G05 BLOCKED，不能证明审批、专业模板映射、Office显示、真实运行来源真实性。普通CI只作者文件机制测试；正式报表生成、真实映射与真实独立期望仍NOT_RUN。
