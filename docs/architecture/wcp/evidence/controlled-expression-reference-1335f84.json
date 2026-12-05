@@ -1,0 +1,22 @@
+{
+  "kind": "independent-candidate",
+  "sourceRevision": "1335f84edb56f656963f686cbe8205a91aafcd2f",
+  "branch": "prep/mvp-01-qlexpress-reference",
+  "runId": "47546761324",
+  "jobId": "145757000569",
+  "attempt": 1,
+  "status": "PASS",
+  "observedAt": "2026-12-05T17:15:45Z",
+  "assertions": 71,
+  "artifact": "https://github.com/ripotala2024/wcp-service/actions/runs/47546761324/job/145757000569",
+  "engine": "QLExpress 4.1.4 controlled reference adapter",
+  "scope": "Independent authored arithmetic and rejection tests; no host/core dependency or business integration.",
+  "limitations": [
+    "Not a complete production sandbox",
+    "Actual source binding and approved production engine version not established",
+    "No golden project or industry delivery acceptance"
+  ],
+  "calculationAllowed": false,
+  "adoptionAllowed": false,
+  "issueAllowed": false
+}

@@ -1,0 +1,498 @@
+{
+  "sourceRepository": "ripotala2024/wcp-docs",
+  "sourceRevision": "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc",
+  "auditRevision": "e553a2fbd78c12fccaa422604eeaad0b37509416",
+  "sourceBlobs": {
+    "计价依据.csv": {
+      "bytes": 255,
+      "sha": "87a345c9f5ce0efa876dff5fbc7397b583dd7eb9"
+    },
+    "依据关联.csv": {
+      "bytes": 3179,
+      "sha": "60282d25edec21222a4e281f744d346c4bb3be23"
+    },
+    "费用项.csv": {
+      "bytes": 9426,
+      "sha": "9bafefab7df33259a04827e19f9a5588c8c9e065"
+    },
+    "费率标准.csv": {
+      "bytes": 314,
+      "sha": "249103100db017229f42a4f629eeef483c39dee9"
+    },
+    "费率项目.csv": {
+      "bytes": 3664,
+      "sha": "01bcbf2bb804858d1453d476de651756e3852665"
+    },
+    "费率条件组.csv": {
+      "bytes": 1576,
+      "sha": "e7753493ee28258cfa446ef9c25ee6df27935477"
+    },
+    "费率单元.csv": {
+      "bytes": 226197,
+      "sha": "54b94c5eee21548764d7f855d48d583d56a5116e"
+    },
+    "工程类别.csv": {
+      "bytes": 8034,
+      "sha": "220cea516d3573e428bda22e2a413788009c9a1b"
+    },
+    "计算精度默认.csv": {
+      "bytes": 266,
+      "sha": "49afd13e4f3561bc47de08b816eedcfe6137bdf2"
+    },
+    "工料机精度.csv": {
+      "bytes": 822,
+      "sha": "7e1d7c5375705a8f02e54d8450f0a0abb5d52501"
+    },
+    "精度方案.csv": {
+      "bytes": 88,
+      "sha": "b7239e9a6861011d6eade4fec7c9eb275ef506a7"
+    }
+  },
+  "method": "All 11 connector blob IDs matched the previously independently verified manifest. Exact committed pure parseCsv/inspectCoastalFeeSources/reviewBindings extracted into isolated V8 module scopes. No original formula or rate values retained. Native Node authorized directory execution NOT_RUN.",
+  "mode": "BINDING_REVIEW_ONLY",
+  "calculationAllowed": false,
+  "adoptionAllowed": false,
+  "issueAllowed": false,
+  "profile": "CN.19Water.Coastal.JJB",
+  "counts": {
+    "feeRows": 26,
+    "expressions": 17,
+    "lexicalOutliers": 0,
+    "selfTokenRows": 10,
+    "unclassifiedRows": 0,
+    "ordinaryReferenceArithmeticAvailable": 25,
+    "recalculateRows": 4
+  },
+  "treatments": {
+    "CATEGORY_SUM": 2,
+    "CHILD_SUM_VS_SELF_RATE_EXPRESSION": 1,
+    "EQUIPMENT_OUTSIDE_ORDINARY_SCOPE": 1,
+    "EXPLICIT_BASE_RATE_REFERENCE": 8,
+    "EXPLICIT_MANUAL_OR_APPLICABLE_RULE": 2,
+    "FINAL_AGGREGATE_REVIEW": 1,
+    "MANAGEMENT_RATE_MULTIPLICATION_REVIEW": 1,
+    "MARKET_PLUS_FEES": 1,
+    "PROFIT_BASIS_ONLY": 1,
+    "REGULATORY_CHILD_SUM": 1,
+    "RESOURCE_CATEGORY_VALUE": 6,
+    "TAX_BASIS_ONLY": 1
+  },
+  "entries": [
+    {
+      "sourceFeeId": "1",
+      "feeCode": "JjDezj",
+      "baseType": "0",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "CATEGORY_SUM",
+      "reviewFlags": [
+        "VERIFY_AGGREGATE_AND_CALC_FLAG"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "1.1",
+      "feeCode": "DeRg",
+      "baseType": "-1",
+      "hasExpression": false,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "RESOURCE_CATEGORY_VALUE",
+      "reviewFlags": [
+        "VERIFY_DUAL_PRICE_RESOURCE_AND_ROUNDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "1.2",
+      "feeCode": "DeCl",
+      "baseType": "-1",
+      "hasExpression": false,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "RESOURCE_CATEGORY_VALUE",
+      "reviewFlags": [
+        "VERIFY_DUAL_PRICE_RESOURCE_AND_ROUNDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "1.3",
+      "feeCode": "DeJx",
+      "baseType": "-1",
+      "hasExpression": false,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "RESOURCE_CATEGORY_VALUE",
+      "reviewFlags": [
+        "VERIFY_DUAL_PRICE_RESOURCE_AND_ROUNDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "2",
+      "feeCode": "Dezj",
+      "baseType": "0",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "CATEGORY_SUM",
+      "reviewFlags": [
+        "VERIFY_AGGREGATE_AND_CALC_FLAG"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "2.1",
+      "feeCode": "Rg",
+      "baseType": "-1",
+      "hasExpression": false,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "RESOURCE_CATEGORY_VALUE",
+      "reviewFlags": [
+        "VERIFY_DUAL_PRICE_RESOURCE_AND_ROUNDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "2.2",
+      "feeCode": "Cl",
+      "baseType": "-1",
+      "hasExpression": false,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "RESOURCE_CATEGORY_VALUE",
+      "reviewFlags": [
+        "VERIFY_DUAL_PRICE_RESOURCE_AND_ROUNDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "2.3",
+      "feeCode": "Jx",
+      "baseType": "-1",
+      "hasExpression": false,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "RESOURCE_CATEGORY_VALUE",
+      "reviewFlags": [
+        "VERIFY_DUAL_PRICE_RESOURCE_AND_ROUNDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "3",
+      "feeCode": "Qtzj",
+      "baseType": "0",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": true,
+      "recalculateOrder": "",
+      "treatment": "CHILD_SUM_VS_SELF_RATE_EXPRESSION",
+      "reviewFlags": [
+        "SELF_TOKEN_NOT_RECURSIVE_AMOUNT",
+        "PARENT_CHILD_AGGREGATE_POLICY"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "3.1",
+      "feeCode": "Aqwm",
+      "baseType": "1",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": true,
+      "recalculateOrder": "",
+      "treatment": "EXPLICIT_BASE_RATE_REFERENCE",
+      "reviewFlags": [
+        "SELF_TOKEN_IS_RATE_CANDIDATE",
+        "BASE_TYPE_DISPATCH",
+        "SPECIAL_BASE_AND_RATE_BINDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "3.2",
+      "feeCode": "Lssg",
+      "baseType": "1",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": true,
+      "recalculateOrder": "",
+      "treatment": "EXPLICIT_BASE_RATE_REFERENCE",
+      "reviewFlags": [
+        "SELF_TOKEN_IS_RATE_CANDIDATE",
+        "BASE_TYPE_DISPATCH",
+        "SPECIAL_BASE_AND_RATE_BINDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "3.3",
+      "feeCode": "Dyjye",
+      "baseType": "1",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": true,
+      "recalculateOrder": "",
+      "treatment": "EXPLICIT_BASE_RATE_REFERENCE",
+      "reviewFlags": [
+        "SELF_TOKEN_IS_RATE_CANDIDATE",
+        "BASE_TYPE_DISPATCH",
+        "SPECIAL_BASE_AND_RATE_BINDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "3.4",
+      "feeCode": "Cldy",
+      "baseType": "1",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": true,
+      "recalculateOrder": "",
+      "treatment": "EXPLICIT_BASE_RATE_REFERENCE",
+      "reviewFlags": [
+        "SELF_TOKEN_IS_RATE_CANDIDATE",
+        "BASE_TYPE_DISPATCH",
+        "SPECIAL_BASE_AND_RATE_BINDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "3.5",
+      "feeCode": "Sgfz",
+      "baseType": "1",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": true,
+      "recalculateOrder": "",
+      "treatment": "EXPLICIT_BASE_RATE_REFERENCE",
+      "reviewFlags": [
+        "SELF_TOKEN_IS_RATE_CANDIDATE",
+        "BASE_TYPE_DISPATCH",
+        "SPECIAL_BASE_AND_RATE_BINDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "3.6",
+      "feeCode": "Sgjtc",
+      "baseType": "1",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": true,
+      "recalculateOrder": "",
+      "treatment": "EXPLICIT_BASE_RATE_REFERENCE",
+      "reviewFlags": [
+        "SELF_TOKEN_IS_RATE_CANDIDATE",
+        "BASE_TYPE_DISPATCH",
+        "SPECIAL_BASE_AND_RATE_BINDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "3.7",
+      "feeCode": "Whgctc",
+      "baseType": "1",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": true,
+      "recalculateOrder": "",
+      "treatment": "EXPLICIT_BASE_RATE_REFERENCE",
+      "reviewFlags": [
+        "SELF_TOKEN_IS_RATE_CANDIDATE",
+        "BASE_TYPE_DISPATCH",
+        "SPECIAL_BASE_AND_RATE_BINDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "4",
+      "feeCode": "Qygl",
+      "baseType": "6",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": true,
+      "recalculateOrder": "",
+      "treatment": "MANAGEMENT_RATE_MULTIPLICATION_REVIEW",
+      "reviewFlags": [
+        "SELF_TOKEN_IS_RATE_CANDIDATE",
+        "EXPRESSION_ALREADY_CONTAINS_RATE",
+        "PREVENT_DOUBLE_RATE_MULTIPLICATION",
+        "VERIFY_OLD_PATH"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "5",
+      "feeCode": "Lr",
+      "baseType": "7",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "PROFIT_BASIS_ONLY",
+      "reviewFlags": [
+        "RAW_EXPRESSION_IS_BASIS",
+        "EXPLICIT_RATE_REQUIRED",
+        "RECALCULATE_SCOPE"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "6.1",
+      "feeCode": "ShbxZfgjj",
+      "baseType": "1",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": true,
+      "recalculateOrder": "",
+      "treatment": "EXPLICIT_BASE_RATE_REFERENCE",
+      "reviewFlags": [
+        "SELF_TOKEN_IS_RATE_CANDIDATE",
+        "BASE_TYPE_DISPATCH",
+        "SPECIAL_BASE_AND_RATE_BINDING"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "6.2",
+      "feeCode": "Qtgf",
+      "baseType": "",
+      "hasExpression": false,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "EXPLICIT_MANUAL_OR_APPLICABLE_RULE",
+      "reviewFlags": [
+        "MISSING_IS_NOT_ZERO",
+        "VERIFY_SCOPE"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "9",
+      "feeCode": "Zxsf",
+      "baseType": "",
+      "hasExpression": false,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "EXPLICIT_MANUAL_OR_APPLICABLE_RULE",
+      "reviewFlags": [
+        "MISSING_IS_NOT_ZERO",
+        "VERIFY_SCOPE"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "10",
+      "feeCode": "SheBeif",
+      "baseType": "",
+      "hasExpression": false,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "",
+      "treatment": "EQUIPMENT_OUTSIDE_ORDINARY_SCOPE",
+      "reviewFlags": [
+        "NO_IMPLICIT_ZERO_OR_ACTIVATION"
+      ],
+      "ordinaryReferenceArithmeticAvailable": false,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "6",
+      "feeCode": "Gf",
+      "baseType": "0",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "1",
+      "treatment": "REGULATORY_CHILD_SUM",
+      "reviewFlags": [
+        "VERIFY_MANUAL_OVERRIDE_AND_RECALC"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "7",
+      "feeCode": "SqJaf",
+      "baseType": "9",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "2",
+      "treatment": "MARKET_PLUS_FEES",
+      "reviewFlags": [
+        "VERIFY_PRETAX_SCOPE_AND_RECALC"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "8",
+      "feeCode": "Sj",
+      "baseType": "8",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "3",
+      "treatment": "TAX_BASIS_ONLY",
+      "reviewFlags": [
+        "RAW_EXPRESSION_IS_BASIS",
+        "EXPLICIT_RATE_REQUIRED",
+        "RECALCULATE_SCOPE"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    },
+    {
+      "sourceFeeId": "0",
+      "feeCode": "Jadj",
+      "baseType": "0",
+      "hasExpression": true,
+      "lexicalAllowed": true,
+      "selfToken": false,
+      "recalculateOrder": "4",
+      "treatment": "FINAL_AGGREGATE_REVIEW",
+      "reviewFlags": [
+        "VERIFY_EQUIPMENT_SPECIAL_AND_RECALC"
+      ],
+      "ordinaryReferenceArithmeticAvailable": true,
+      "approval": "REVIEW_REQUIRED"
+    }
+  ]
+}

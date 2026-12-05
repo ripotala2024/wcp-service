@@ -55,6 +55,7 @@ jobs:
           node --check backend/host/test/xs-adoption-smoke.mjs
           node --test backend/host/tools/reference-import.test.mjs
           node --test backend/host/tools/coastal-fee-source-audit.test.mjs
+          node --test backend/host/tools/coastal-fee-binding-review.test.mjs
       - name: Compile and test independent core
         run: |
           java -version

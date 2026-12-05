@@ -854,3 +854,13 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 ### 70.4. 普通参考链真实宿主及 Chromium 回归候选（未验证）
 
 新增原生HTTP/DB与Chromium专项，默认只用已存V007作者夹具，Q250、构造市场价4/6得B12.5、M25、参考费率10/10/10/2/9、其他规费0.005、逐项2位结果32.05；改市场价5/6得M27.5、参考合计34.77、B及依赖B的费用不变。明确0市场价/0工程量、应用0与不计、未舍入追踪、伪行不计、来源/双指纹、只读viewer、越权/非法字段/来源/费率/不支持专项及设备拒绝；disposable临时篡改投影值验证旧viewSha拒绝后还原，无工程或结果写入。浏览器显式选择、真实试算、逐项追踪、参数变化、非法非零专项阻断、重开不回退。真实固定原始目录opt-in时额外使用已存10248（构造市场价70/600）验证B149.658、M162、相同参考输入得233.85；不是实际工程市场价/费率或G05。新增native脚本已编写，待同候选双轮实测，不提前承认实际源回读。
+
+### 71. 真实取费定义绑定复核清单及固定源观察（独立预备，未验证 native Node）
+
+沿固定《07-施工取费规则明细》§7/12/16、发布数据/费用项.csv 与配套 P0 base_num_type.csv（blob e8e68465fb09ccfb3b275603e32d51169ca410dd），新增只读聚合/逐项分类工具 coastal-fee-binding-review.mjs；同11 blob 逐个匹配 manifest，原样 parseCsv/inspectCoastalFeeSources/reviewBindings 纯逻辑在隔离 V8 执行。26条费用定义、17条非空表达式、10条含自身代号、4条声明重算顺序，词法异常及未分类均0；25条存在普通参考算术路径，设备项不在范围。全部 REVIEW_REQUIRED；词法及参考分类不是表达式语义验证，不批准真实规则，不自动采用费率。重点保留 Qtzj 父子求和与自名率表达式、Qygl 可能双乘、Lr/Sj 基数与显式率、手填与重算顺序。见 [coastal-fee-binding-review.json](evidence/coastal-fee-binding-review.json)。原生授权目录 Node 复核仍 NOT_RUN，新增合成测试待本候选CI。本清单不修改当前 OrdinaryFeeReference/DualPriceReference 算术、API或界面，不并入另一个重复参考内核。
+
+### 72. 独立 QLExpress 受控参考适配（2026-12-05）
+
+独立分支 prep/mvp-01-qlexpress-reference，固定候选 1335f84edb56f656963f686cbe8205a91aafcd2f，专用 CI [47546761324](https://github.com/ripotala2024/wcp-service/actions/runs/47546761324) job 145757000569 attempt1 success，71项受控适配断言PASS。候选 QLExpress 4.1.4；严格算术语法、BigDecimal变量/常量重写、角色/来源精确绑定、长度/令牌/深度/超时、白名单、禁止原生除法/脚本/对象/函数/赋值，显式除法精度及拒绝回归。该模块尚未纳入实施分支或宿主/core依赖，非完整生产沙箱；真实费用语义、OQ-16 生产版本、规则绑定与金标未核定。独立证据 [controlled-expression-reference-1335f84.json](evidence/controlled-expression-reference-1335f84.json)。
+
+保留实施分支并行推进的 f54190b7ce4a5223fefdf70cf70ac541d2a50713 及其 CI；此非重叠候选仅补语义复核清单、证据及合成测试，待 §70.4 双轮成功、重新核对分支 HEAD 后再选择快进，绝不强制覆盖或重写历史。
