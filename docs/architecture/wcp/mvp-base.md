@@ -283,3 +283,25 @@ AC-01 同时验证工程列表和可用配置查询、定额详情来源可读�
 最小模块安排：`backend/calculation-core` 独立纯 Java，不引入 HTTP、ORM、JEECG 或第三方脚本执行依赖；后续 `backend/host` 按固定上游宿主适配接入；`frontend` 只在 lockfile 与精确类型检查依赖落地后标为可重复构建。工程编制与标准/计算应用模块随首条真实持久化操作建立，不先建空模块。公开接口和探针仍遵循本契约；不可用依赖必须返回 ready 503，live 不依赖 DB。不得以当前未实现的探针或空页面代替首链。
 
 门禁：历史原生机械校验 PASS；本次计划更新后的原生校验 NOT_RUN，独立冷评审 NOT_RUN。宿主构建、数据库迁移、真实登录、租户隔离、HTTP 读写、健康故障回放、浏览器和 AC-01—AC-15 本次均 NOT_RUN，不能继承历史 PoC 的 PASS。实际提交与 CI 结果在 PR 和本节后续追加，不另造生产放行状态。
+
+
+## 14. MVP-01 构建闭合及候选宿主运行回放（2026-12-05）
+
+### 已完成的基础构建
+
+固定实施 SHA `a2cb4828d2f0361dce596e390cc85f0a8929c001`，[CI 47472482600](https://github.com/ripotala2024/wcp-service/actions/runs/47472482600) 三个 job completed/success；本次重新读取 job 日志与状态，不将早期未完成记录当作当前结论。
+
+- core job 145524106828：Temurin 21.0.13.1，javac --release 17，10 项合成断言 PASS，jdeps main -> java.base。非完整计价内核或 AC-14。
+- host job 145524106389：Temurin 21.0.13.1，Maven 3.10.2，BUILD SUCCESS；固定上游构建并检查 WCP 控制器与配置已打包；上游单测跳过。仍非运行证据。
+- frontend job 145524106589：Node 22.16.0/npm 10.9.2，真实 npm ci、tsc --noEmit、vite build、已提交 lock 校验 PASS。lock SHA-256 1fe3e28a939b1f61c7122aa378b9fd1790a65e30e8c190cf476e99230deb5d7f。React 19.1.1 / TypeScript 5.9.2 / Vite 7.1.2；实际解析锁 71 个非根包记录。
+- 早期 CI 47472340635 的浅克隆 git diff 检查失败、47472365757/47472417128 的未提交 lock 门禁失败保留。修复提交 4ad5782 与 a2cb482；最终复测通过，不降低门禁。
+
+### 本轮增量
+
+新增 `backend/host/migrations/V001__project.sql`、`migrate-dev.sh`、`start-dev.sh`、`verify-dev-runtime.sh`。V001 仅建 MOD-02 最小项目关系及归属索引，不写真实数据，不代表完整逻辑模型。独立迁移记录 SHA-256，重复执行核对摘要和必要列；单操作者 disposable DB；MySQL DDL 部分提交事故需核查/恢复，不自动掩盖。候选开发镜像固定为历史 PoC 实际摘要：MySQL `mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5`、Redis `redis:7.4@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738`。JDK/Maven 实测版本不等同所有传递依赖已冻结；许可与安全门禁保留。
+
+探针启用 wcp-foundation profile。/jeecg-boot/health/live 不依赖 DB；ready 依次检查数据库、V001 迁移、Redis，并在尚无第一条认证业务闭环时拒绝 503 FOUNDATION_INCOMPLETE。缺迁移、数据库/Redis 不可用的诊断分别为 MIGRATION_REQUIRED、MYSQL_UNAVAILABLE、REDIS_UNAVAILABLE。外部 /health/live、/health/ready 的 context 路径映射与默认拒绝入口仍待实现。尚无真实认证/授权项目接口，不能先令 ready 返回 200。
+
+复现命令及限制见 [候选宿主 README](../../../backend/host/README.md)，实际运行由 `.github/workflows/mvp-01-foundation.yml` 触发，首轮运行候选 SHA `0c52a4b46641a6725baec9495ba29182c53a0ccf`，[CI 47473077152](https://github.com/ripotala2024/wcp-service/actions/runs/47473077152) 发起，记录时 core/frontend PASS、宿主 runtime 尚未完成，不能提前记为 PASS。后续原始日志与复测结果按实际 SHA 追加。
+
+未闭合：真实认证、集中租户/项目授权、幂等创建/读取、完整健康 readiness 200、默认拒绝入口、业务持久化、独立内核接线、浏览器及首链 AC-01—AC-15 整体验收；原生 MVP 契约复验和独立冷评审 NOT_RUN。AD-002 不变，不复制真实工程或受保护标准包。当前仍处于 dev-mvp，不进入 dev-verify 或 feature 放行。
