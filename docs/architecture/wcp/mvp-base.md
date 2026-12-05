@@ -596,3 +596,11 @@ RV-02 统一 ItemStore.MAX_ITEMS=100，在既有授权工程行锁及回执/修�
 固定父候选 `05c2e2fb9ac62cf69ef0553c61857d42896021e8` 的 [push 47521392326](https://github.com/ripotala2024/wcp-service/actions/runs/47521392326) / [PR 47521396403](https://github.com/ripotala2024/wcp-service/actions/runs/47521396403) 两轮 core/frontend success、candidate-host-runtime failure。原始 host 145678326564 / 145678338856 均先完成旧 339 HTTP/集成、71 Chromium、参考回读与报表；新增 readback-failure-smoke 在 LOGIN PASS 后约100ms 报 AssertionError、count=1，未取得任何新增回读断言、容量专项、最终停止证据。原日志无失败行或断言值；不能声称 RV-01/02 已通过或已精确复现该 CI 失败。
 
 依据固定源码 readback-failure-smoke.mjs L95–99 与 Workbench.tsx 受控 select/onChange 异步 load：测试原先 selectOption 后立即读取 select.inputValue，而 section 仅在多次 GET 成功后才 setSection；React 可在 busy 状态重渲染时暂时恢复空选项。最强假设为 L98 UUID 断言过早（时间与仅登录计数相符）；原日志不足以唯一确认，保留后续真实复测。最小改动先取 selectOption 实际返回的选项 UUID，再等待真实 VALID / 1425.60 / 工程量输入加载，复核 select 值及计算按钮已启用。保留所有 POST 真实成功、GET 中断、当前金额/报表/编辑禁用、重新读取、数据库无重复及容量断言。新增固定阶段和源码行日志（不打印响应/原始断言值/凭据/完整异常），便于下一轮定位。未修改业务代码、上限、数据库、依赖或扩大超时；RV-03 不在本次失败修复中叠加。新候选待真实 CI；RV-01/02 未关闭，AC-03/06、AC-14、完整视觉、正式独立 review 仍未闭合，D-041、AD-002 PROPOSED、Draft 不变。
+
+## 46. RV-03 应用内确认弹窗预备修复（2026-12-05）
+
+固定父候选 `ed099b6c2a30dbf0cc052745b084b8a35a7485a7` [push 47522784808](https://github.com/ripotala2024/wcp-service/actions/runs/47522784808) / [PR 47522789915](https://github.com/ripotala2024/wcp-service/actions/runs/47522789915) 在本轮预备时 core/frontend 均 success，push host 145682587951 正在执行，PR host 145682602876 依赖下载 HTTP 429、未进入运行。保持 §45 原失败与新复测边界，不提前关闭 RV-01/02。
+
+本候选仅修 RV-03：按固定 visual-contract.md 的应用内弹层约定，新增可访问 HTML dialog/React 确认组件（非 window.confirm/alert/prompt），明确标题及描述，默认取消焦点，Escape 取消，关闭时恢复原触发器焦点（仍存在且可用时），单一待确认动作，不点击确认则不执行。工作台离开、冲突重新应用/放弃及清除本地会话使用同一组件；主页面通过工作台句柄请求退出，工作台请求进行中不得直接退出；有仅内存草稿/非保存待确认命令则明确提示可能丢失，已持久化增量和保存回执仍按账号隔离保留。保留浏览器 beforeunload 的系统离页保护（仅存储失败等原条件），不把它当作应用内确认弹层。无新业务模块、无自动保存变更、无服务器/API/数据库改动。
+
+扩展原 draft-smoke 真实 Chromium：仅测试注入 localStorage 写失败，关闭/退出取消保留内存值并恢复焦点；待确认保存 journal 在取消退出及确认退出时保持；原冲突流程分别取消放弃、重新应用后核对原 journal 与服务器值，再通过应用弹窗明确确认重新应用；禁止出现原生 confirm/alert/prompt；保留原断网、丢响应、跨账号、冲突及数据库最终计数。新测试尚未运行，RV-03 未关闭；完整视觉/辅助技术、自动保存、真实原生来源/AC-14、独立 review 仍待闭合。D-041、AD-002 PROPOSED、Draft 不变。预备候选在父 CI 仍活动时不快进实施分支，以免取消父验收。

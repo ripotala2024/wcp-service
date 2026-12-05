@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import type { Ref } from 'react';
+import { useConfirmation } from './ConfirmationDialog';
 import { ProfessionalBookGrid, ProfessionalPriceGrid, ProfessionalFeeGrid } from './ProfessionalBookGrid';
 import { ProfessionalBookTree } from './ProfessionalBookTree';
 import {draftKey,readJournal,writeJournal} from './localDraft';
@@ -22,7 +24,8 @@ class ApiError extends Error {
   constructor(readonly status: number, code: string) { super(code); }
 }
 
-export function Workbench({ project, identity, headers, onClose }: { project: Project; identity:Identity; headers: Record<string,string>; onClose: () => void }) {
+export type WorkbenchHandle = {requestSessionExit:(action:()=>void)=>void};
+export function Workbench({ project, identity, headers, onClose, ref }: { project: Project; identity:Identity; headers: Record<string,string>; onClose: () => void; ref?:Ref<WorkbenchHandle> }) {
   const [sections,setSections]=useState<Section[]>([]);
   const [configs,setConfigs]=useState<Config[]>([]);
   const [sectionName,setSectionName]=useState('');
@@ -49,6 +52,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
   const [conflict,setConflict]=useState<Journal|null>(null);
   const [storageWarning,setStorageWarning]=useState(false);
   const [needsRefresh,setNeedsRefresh]=useState(false);
+  const confirmation=useConfirmation();
   const pp='/api/v1/projects/'+project.id+'/sections';
   const sp=section?'/api/v1/sections/'+section.id:'';
   async function api<T>(path:string,method='GET',body?:string):Promise<T> {
@@ -145,20 +149,41 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
     window.addEventListener('beforeunload',warn);
     return()=>window.removeEventListener('beforeunload',warn);
   },[storageWarning,dirty,pending]);
+const volatileWork=Boolean((storageWarning&&(dirty||pending))||(pending&&pending.kind!=='save'));
   function leave(action:()=>void) {
-    if((storageWarning&&(dirty||pending)||pending&&pending.kind!=='save')&&!window.confirm('仍有仅在内存中的未确认数据，确定离开？'))return;
+    if(busy||confirmation.isOpen)return;
+    if(volatileWork){
+      confirmation.ask({title:'确认离开工作台',message:'仍有仅在内存中的未确认数据，离开可能丢失这些数据。确定离开？',confirmLabel:'确认离开',danger:true,onConfirm:action});
+      return;
+    }
     action();
   }
+  useImperativeHandle(ref,()=>({
+    requestSessionExit(action){
+      if(busy){setMessage('操作进行中，请完成后再清除本地会话。');return;}
+      if(confirmation.isOpen)return;
+      confirmation.ask({
+        title:'确认清除本地会话',
+        message:volatileWork?'仍有仅在内存中的未确认数据，退出可能丢失这些数据。本地已持久化草稿仍按账号隔离保留。确定退出？':'退出将清除本地登录会话。本地已持久化的工程草稿仍按账号隔离保留，确定退出？',
+        confirmLabel:'确认退出',danger:true,onConfirm:action
+      });
+    }
+  }));
   function reviewConflict(reapply:boolean) {
     if(!section||!inputs||!conflict||pending)return;
     const initial=baseDraft(items,inputs);
     const next=reapply?applyChanges(initial,conflict.changes):initial;
     if(!next){setMessage('部分目标已不存在，不能重新应用，请记录本地值后放弃草稿。');return;}
-    if(reapply&&!window.confirm('已核对服务器值与本地值？重新应用只生成未保存修改，仍须手动保存。'))return;
-    if(!reapply&&!window.confirm('确定放弃此工程的本地草稿？'))return;
-    const delta=changes(next);
-    if(!localWrite(section.id,delta.length?{revision:section.inputRevision,changes:delta,commandId:null}:null)){setMessage('本地草稿存储失败。');return;}
-    setDraft(next);setConflict(null);setMessage(reapply?'已重新应用草稿，尚未保存':'已放弃草稿');
+confirmation.ask({
+      title:reapply?'确认重新应用草稿':'确认放弃本地草稿',
+      message:reapply?'已核对服务器值与本地值？重新应用只生成未保存修改，仍须手动保存。':'确定放弃此工程的本地草稿？此操作不会修改服务器上的数据。',
+      confirmLabel:reapply?'确认重新应用':'确认放弃',danger:!reapply,
+      onConfirm:()=>{
+        const delta=changes(next);
+        if(!localWrite(section.id,delta.length?{revision:section.inputRevision,changes:delta,commandId:null}:null)){setMessage('本地草稿存储失败。');return;}
+        setDraft(next);setConflict(null);setMessage(reapply?'已重新应用草稿，尚未保存':'已放弃草稿');
+      }
+    });
   }
   function serverValue(c:Change) {
     if(c.type==='SET_QUANTITY')return items.find(i=>i.id===c.itemId)?.quantity??'—';
@@ -257,6 +282,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
     setDraft(next);return true;
   }
   return <section className="workbench" aria-label="项目工作台">
+    {confirmation.element}
     <header className="wb-header"><div><h2>{project.name}</h2><small>单位工程 / 沿海预算 · 合成数据</small></div><button disabled={busy} onClick={()=>leave(onClose)}>关闭工作台</button></header>
     {message&&<p role="status" className="message">{message}</p>}
     {storageWarning&&<p role="alert" className="warning">本地存储不可用，未确认修改可能仅在内存中。</p>}

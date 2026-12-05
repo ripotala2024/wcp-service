@@ -47,16 +47,50 @@ async function value(p){return p.getByLabel('工程量 1',{exact:true}).inputVal
 async function set(p,v){await p.getByLabel('工程量 1',{exact:true}).fill(v);}
 async function journal(p){return p.evaluate(()=>{const keys=Object.keys(localStorage);return keys.length===1&&keys[0].startsWith('wcp:draft:v1:')?JSON.parse(localStorage.getItem(keys[0])):null;});}
 function sql(statement){execFileSync('docker',['exec','-i','-e','MYSQL_PWD','wcp-mvp-mysql','mysql','-uroot','jeecg-boot'],{input:statement,stdio:['pipe','ignore','pipe']});}
-let second,grant=false;
+let second,grant=false,nativeConfirmCount=0;
+page.on('dialog',d=>{if(d.type()==='confirm'||d.type()==='alert'||d.type()==='prompt')nativeConfirmCount++;void d.dismiss();});
+async function cancelDialog(trigger,title){
+  await trigger.click();
+  const dialog=page.getByRole('dialog',{name:title,exact:true});await dialog.waitFor({state:'visible'});
+  assert.equal(await dialog.getByRole('button',{name:'取消',exact:true}).evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+  assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
+}
 const revoke="DELETE FROM wcp_project_grant WHERE tenant_id=91001 AND user_id='wcp_mvp_other' AND project_id IN (SELECT id FROM wcp_project WHERE tenant_id=91001 AND name='Synthetic browser project')";
 try {
   await signIn(page,'wcp_mvp_a','91001');await open(page);
   assert.equal(await value(page),'250');
+  // Simulate storage failure only for this synthetic draft. Cancel preserves
+  // the volatile edit; restore storage before exercising the old offline flow.
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(String(key).startsWith('wcp:draft:v1:'))throw new Error('SYNTHETIC_STORAGE_FAILURE');
+      return original.call(this,key,value);
+    };
+    window.wcpRestoreTestStorage=()=>{Storage.prototype.setItem=original;delete window.wcpRestoreTestStorage;};
+  });
+  try{
+    await set(page,'251');await status(page,'本地草稿存储失败');
+    await cancelDialog(page.getByRole('button',{name:'关闭工作台',exact:true}),'确认离开工作台');
+    assert.equal(await value(page),'251');
+    await cancelDialog(page.getByRole('button',{name:'清除本地会话',exact:true}),'确认清除本地会话');
+    assert.equal(await value(page),'251');assert.equal(await journal(page),null);
+    pass('VOLATILE_DRAFT_CANCEL_AND_FOCUS');
+  }finally{await page.evaluate(()=>window.wcpRestoreTestStorage?.());}
+  await set(page,'250');assert.equal(await journal(page),null);
   await context.setOffline(true);await set(page,'300');
   await page.getByRole('button',{name:'保存输入'}).click();await status(page,'未完成');
   const pending=await journal(page);assert.equal(pending.revision,'3');assert.ok(pending.commandId);
   assert.deepEqual(Object.keys(pending).sort(),['changes','commandId','revision']);pass('OFFLINE_SAVE_JOURNAL');
   await context.setOffline(false);
+  const exit=page.getByRole('button',{name:'清除本地会话',exact:true});
+  await cancelDialog(exit,'确认清除本地会话');
+  assert.deepEqual(await journal(page),pending);assert.equal(await page.getByRole('button',{name:'重试原命令'}).count(),1);
+  await exit.click();const exitDialog=page.getByRole('dialog',{name:'确认清除本地会话',exact:true});
+  await exitDialog.getByRole('button',{name:'确认退出',exact:true}).click();
+  await page.getByRole('heading',{name:'登录',exact:true}).waitFor();
+  assert.deepEqual(await journal(page),pending);pass('SESSION_EXIT_PRESERVES_PENDING_JOURNAL');
   // Same browser origin, same granted project, different verified account: no draft restore.
   sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) SELECT tenant_id,id,'wcp_mvp_other' FROM wcp_project WHERE tenant_id=91001 AND name='Synthetic browser project'");grant=true;
   await signIn(page,'wcp_mvp_other','91001');await open(page);
@@ -89,9 +123,20 @@ try {
   await page.getByRole('heading',{name:'草稿修订冲突'}).waitFor();assert.equal(await value(page),'700');
   const conflict=await journal(page);assert.equal(conflict.changes[0].value,'600');assert.equal(conflict.commandId,null);
   assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);pass('REVISION_CONFLICT_NO_OVERWRITE');
-  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'核对后重新应用草稿'}).click();
+  const discard=page.getByRole('button',{name:'放弃本地草稿',exact:true});
+  await cancelDialog(discard,'确认放弃本地草稿');
+  assert.deepEqual(await journal(page),conflict);assert.equal(await value(page),'700');
+  const reapply=page.getByRole('button',{name:'核对后重新应用草稿',exact:true});
+  await cancelDialog(reapply,'确认重新应用草稿');
+  assert.deepEqual(await journal(page),conflict);assert.equal(await value(page),'700');
+  assert.equal(await page.getByRole('button',{name:'保存输入'}).isDisabled(),true);
+  pass('CONFLICT_CONFIRM_CANCEL_AND_FOCUS');
+  await reapply.click();const reapplyDialog=page.getByRole('dialog',{name:'确认重新应用草稿',exact:true});
+  await reapplyDialog.getByRole('button',{name:'确认重新应用',exact:true}).click();
+  await reapplyDialog.waitFor({state:'detached'});
   assert.equal(await value(page),'600');await page.getByRole('button',{name:'保存输入'}).click();await saved(page);
   assert.equal(await journal(page),null);pass('EXPLICIT_REAPPLY');
+  assert.equal(nativeConfirmCount,0);pass('NO_NATIVE_CONFIRM_ALERT_PROMPT');
   console.log('WCP-DRAFT TOTAL',count,'assertions');
 } catch(e){console.error('WCP-DRAFT FAIL after',count,'assertions:',e.name);process.exitCode=1;}
 finally{if(grant)sql(revoke);if(second)await second.close();await browser.close();}

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Workbench } from './Workbench';
+import type { WorkbenchHandle } from './Workbench';
 import './style.css';
 
 type Project = { id: string; tenantId: string; name: string; stage: string; revision: string; status: string };
@@ -33,6 +34,7 @@ function App() {
   const [command, setCommand] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const workbench=useRef<WorkbenchHandle>(null);
 
   async function refreshCaptcha() {
     const key = crypto.randomUUID().replaceAll('-', '');
@@ -103,8 +105,9 @@ function App() {
     </form> : <>
       <h2>项目列表</h2>
       <p>当前企业：{session.tenant} <button disabled={busy} onClick={() => {
-        if (selected && !window.confirm('退出将清除登录会话。本地已保存的工程草稿仍按账号隔离保留，确定退出？')) return;
-        setSelected(null); setSession(null); setProjects([]); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();
+        const clear=()=>{setSelected(null); setSession(null); setProjects([]); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
+        if(selected){workbench.current?.requestSessionExit(clear);return;}
+        clear();
       }}>清除本地会话</button></p>
       <form onSubmit={e => { e.preventDefault(); void create(); }}>
         <label>预算项目名称 <input required maxLength={200} value={name} onChange={e => {
@@ -118,7 +121,7 @@ function App() {
       <table><thead><tr><th>项目名称</th><th>阶段</th><th>修订</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>{projects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td><button disabled={busy || selected !== null} onClick={() => setSelected(p)}>打开项目</button></td></tr>)}</tbody>
       </table>
-      {selected && <Workbench key={selected.id} project={selected} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={() => setSelected(null)} />}
+      {selected && <Workbench ref={workbench} key={selected.id} project={selected} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={() => setSelected(null)} />}
     </>}
   </main>;
 }
