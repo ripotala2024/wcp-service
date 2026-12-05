@@ -158,6 +158,48 @@ try{
   await state(p,'VALID');await total(p,'1108.80');
   await history(p,'11','FAILED','—');
   await p.getByText('MISSING_PRICE',{exact:false}).waitFor();pass('LATE_FAILURE_RESPONSE_NOT_CURRENT');
+  // Hold a real history GET, publish another successful run at the exact
+  // same revision from the peer, then deliver the old history to the reader.
+  // Revision and calculationState remain unchanged; run identity must differ.
+  let releaseHistory,historyCaptured,historyRejected;
+  const historyGate=new Promise(resolve=>{releaseHistory=resolve;});
+  const captured=new Promise((resolve,reject)=>{historyCaptured=resolve;historyRejected=reject;});
+  captured.catch(()=>{});
+  let firstGet=true,timer;
+  const historyHandler=async route=>{
+    if(route.request().method()!=='GET'||!firstGet){await route.continue();return;}
+    firstGet=false;
+    try{
+      const response=await route.fetch({maxRetries:0});
+      assert.equal(response.status(),200);
+      const body=await response.json();
+      const current=body.data.find(row=>row.current);
+      assert.equal(current.run.inputRevision,'12');
+      historyCaptured(current.run.runId);
+      await historyGate;
+      await route.fulfill({response});
+    }catch(error){historyRejected(error);await route.abort('failed').catch(()=>{});}
+  };
+  await p.route(pattern,historyHandler);
+  try{
+    await p.getByRole('button',{name:'从数据库重新读取'}).click();
+    const previous=await Promise.race([captured,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('HISTORY_NOT_CAPTURED')),20000);})]);
+    const replacement=await calculate(second.page,200,'12');
+    assert.notEqual(replacement.runId,previous);
+    assert.equal(replacement.total,'1108.80');
+    releaseHistory();
+    await status(p,'读取期间工程或计算结果发生变化');
+    await state(p,'未同步 · 结果不可作为当前');await total(p,'—');
+    assert.equal(await p.getByRole('button',{name:'执行计算'}).isDisabled(),true);
+    pass('SAME_REVISION_MIXED_HISTORY_FAIL_CLOSED');
+  }finally{clearTimeout(timer);releaseHistory();await p.unroute(pattern,historyHandler);}
+  await p.getByRole('button',{name:'从数据库重新读取'}).click();
+  await state(p,'VALID');await total(p,'1108.80');
+  await p.getByRole('button',{name:'计算历史',exact:true}).click();
+  const currentRow=p.getByRole('row').filter({has:p.getByRole('cell',{name:'当前',exact:true})});
+  assert.equal(await currentRow.count(),1);
+  assert.equal(await currentRow.getByRole('cell').nth(0).innerText(),'12');
+  pass('SAME_REVISION_HISTORY_REFRESH_RECOVERS');
   console.log('WCP-FAILED-REOPEN-LATE TOTAL',count,'assertions');
 }catch(e){
   console.error('WCP-FAILED-REOPEN-LATE FAIL after',count,'assertions:',e.name);
