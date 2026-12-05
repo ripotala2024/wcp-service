@@ -7,11 +7,12 @@ Default stdout contains fixed stage/reason codes and aggregate counts only.
 import argparse
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import stat
 from decimal import Decimal
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime
 from time import monotonic
 from pathlib import Path
@@ -57,24 +58,51 @@ def decimal(value):
 def digest(value):
     return isinstance(value, str) and SHA.fullmatch(value) is not None
 
-def checked_path(path, limit=MAX_FILE):
+def checked_info(path, limit=MAX_FILE):
     require(not path.is_symlink(), "SYMLINK_NOT_ALLOWED")
     try:
         info = path.stat()
     except OSError:
         raise Blocked("ARTIFACT_MISSING")
     require(stat.S_ISREG(info.st_mode) and 0 < info.st_size <= limit, "ARTIFACT_SIZE_OR_TYPE")
-    return info.st_size
+    return info
+
+def checked_path(path, limit=MAX_FILE):
+    return checked_info(path, limit).st_size
+
+def file_identity(path):
+    info = checked_info(path)
+    return info.st_dev, info.st_ino
+
+def stat_identity(info):
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+@contextmanager
+def verified_reader(path, limit):
+    """Bind the bytes consumed to one stable regular file, not a path re-open."""
+    before = checked_info(path, limit)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(path, flags), "rb") as fd:
+        opened = os.fstat(fd.fileno())
+        require(stat.S_ISREG(opened.st_mode) and stat_identity(opened) == stat_identity(before),
+                "ARTIFACT_CHANGED_DURING_READ")
+        yield fd, before.st_size
+        require(stat_identity(os.fstat(fd.fileno())) == stat_identity(before)
+                and stat_identity(checked_info(path, limit)) == stat_identity(before),
+                "ARTIFACT_CHANGED_DURING_READ")
 
 def hash_file(path):
-    checked_path(path)
     h = hashlib.sha256()
-    with path.open("rb") as fd:
+    with verified_reader(path, MAX_FILE) as (fd, size):
+        consumed = 0
         while True:
             chunk = fd.read(1024 * 1024)
             if not chunk:
                 break
+            consumed += len(chunk)
+            require(consumed <= size, "ARTIFACT_CHANGED_DURING_READ")
             h.update(chunk)
+        require(consumed == size, "ARTIFACT_CHANGED_DURING_READ")
     return h.hexdigest()
 
 def duplicate_free(pairs):
@@ -84,12 +112,15 @@ def duplicate_free(pairs):
         out[k] = v
     return out
 
-def read_json(path):
-    checked_path(path, MAX_JSON)
+def read_json(path, expected_digest=None, mismatch_code="ARTIFACT_DIGEST_MISMATCH"):
+    with verified_reader(path, MAX_JSON) as (fd, size):
+        raw = fd.read(MAX_JSON + 1)
+        require(len(raw) == size, "ARTIFACT_CHANGED_DURING_READ")
+    if expected_digest is not None:
+        require(hashlib.sha256(raw).hexdigest() == expected_digest, mismatch_code)
     try:
-        with path.open("r", encoding="utf-8") as fd:
-            return json.load(fd, object_pairs_hook=duplicate_free,
-                             parse_constant=lambda _: (_ for _ in ()).throw(Blocked("INVALID_JSON_CONSTANT")))
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=duplicate_free,
+                          parse_constant=lambda _: (_ for _ in ()).throw(Blocked("INVALID_JSON_CONSTANT")))
     except (UnicodeError, json.JSONDecodeError, RecursionError):
         raise Blocked("INVALID_JSON")
 
@@ -278,6 +309,7 @@ def intake(directory):
         raise Blocked("CAPTURE_TIME_FORMAT")
     strict_fields(manifest["files"], ROLES, "ARTIFACT_ROLES")
     files, sizes, seen = {}, 0, set()
+    source_identities = {file_identity(directory / "manifest.json")}
     for role, ref in manifest["files"].items():
         strict_fields(ref, {"name", "sha256"}, "ARTIFACT_REF_FIELDS")
         name = ref["name"]
@@ -285,13 +317,16 @@ def intake(directory):
                 and name not in seen and name != "manifest.json" and digest(ref["sha256"]), "ARTIFACT_REF_INVALID")
         seen.add(name)
         path = directory / name
+        identity = file_identity(path)
+        require(identity not in source_identities, "SOURCE_ARTIFACTS_NOT_DISTINCT")
+        source_identities.add(identity)
         sizes += checked_path(path)
         require(sizes <= MAX_BUNDLE, "BUNDLE_SIZE_LIMIT")
         require(hash_file(path) == ref["sha256"], "ARTIFACT_DIGEST_MISMATCH")
         files[role] = path
-    inputs = read_json(files["input_snapshot"])
+    inputs = read_json(files["input_snapshot"], manifest["files"]["input_snapshot"]["sha256"])
     required = input_requirements(inputs, manifest)
-    expected = read_json(files["expected_metrics"])
+    expected = read_json(files["expected_metrics"], manifest["files"]["expected_metrics"]["sha256"])
     strict_fields(expected, {"scope", "versions", "inputSha256", "metrics"}, "EXPECTATION_FIELDS")
     require(expected["scope"] == manifest["scope"] and expected["versions"] == manifest["versions"]
             and expected["inputSha256"] == manifest["files"]["input_snapshot"]["sha256"], "EXPECTATION_SCOPE_VERSION_OR_INPUT_MISMATCH")
@@ -301,6 +336,16 @@ def intake(directory):
 def compare(directory, observed_path, candidate, report_path, reopened_path):
     require(isinstance(candidate, str) and COMMIT.fullmatch(candidate), "CANDIDATE_SHA_REQUIRED")
     manifest, expected, required = intake(directory)
+    source_paths = [directory / "manifest.json"] + [directory / ref["name"] for ref in manifest["files"].values()]
+    source_identities = {file_identity(path) for path in source_paths}
+    require(len(source_identities) == len(source_paths), "SOURCE_ARTIFACTS_NOT_DISTINCT")
+    # Distinct path strings are insufficient: hard links also share the same
+    # physical artifact. Never accept any frozen expectation/source file as a
+    # candidate observation, generated report or independent reopen.
+    output_paths = [observed_path, report_path, reopened_path]
+    output_identities = {file_identity(path) for path in output_paths}
+    require(len(output_identities) == len(output_paths), "OBSERVED_ARTIFACTS_NOT_DISTINCT")
+    require(not (source_identities & output_identities), "OBSERVATION_REUSES_SOURCE_ARTIFACT")
     observed = read_json(observed_path)
     strict_fields(observed, {"scope", "versions", "inputSha256", "candidateSha", "runId",
                              "reportSha256", "reopenedRunId", "reopenedSha256", "metrics"}, "OBSERVATION_FIELDS")
@@ -311,10 +356,7 @@ def compare(directory, observed_path, candidate, report_path, reopened_path):
             and digest(observed["reportSha256"]) and digest(observed["reopenedSha256"]), "OBSERVATION_RUN_OR_REPORT_IDENTITY_MISSING")
     # Hash actual local output bytes, not just the claimed digests in JSON.
     require(hash_file(report_path) == observed["reportSha256"], "OBSERVED_REPORT_DIGEST_MISMATCH")
-    require(hash_file(reopened_path) == observed["reopenedSha256"], "REOPENED_DIGEST_MISMATCH")
-    require(len({observed_path.resolve(), report_path.resolve(), reopened_path.resolve()}) == 3,
-            "OBSERVED_ARTIFACTS_NOT_DISTINCT")
-    reopened = read_json(reopened_path)
+    reopened = read_json(reopened_path, observed["reopenedSha256"], "REOPENED_DIGEST_MISMATCH")
     strict_fields(reopened, {"scope", "versions", "inputSha256", "candidateSha", "runId", "metrics"}, "REOPENED_FIELDS")
     require(all(reopened[k] == observed[k] for k in ("scope", "versions", "inputSha256", "candidateSha", "runId")),
             "REOPENED_BINDING_MISMATCH")
