@@ -5,6 +5,8 @@ import { ProfessionalBookGrid, ProfessionalPriceGrid, ProfessionalFeeGrid } from
 import { ProfessionalBookTree } from './ProfessionalBookTree';
 import {draftKey,readJournal,writeJournal} from './localDraft';
 import {createJournalLease} from './journalLease';
+import {createServerEditLease} from './serverEditLease';
+import type {ServerLeaseState,LeaseProof} from './serverEditLease';
 import type {Change,Journal,Identity} from './localDraft';
 
 type Project = { id: string; name: string };
@@ -65,10 +67,16 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   const [lease]=useState(createJournalLease);
   const [ownedJournalKey,setOwnedJournalKey]=useState<string|null>(null);
   useEffect(()=>()=>lease.release(),[lease]);
-  const readOnly=section!==null&&ownedJournalKey!==key(section.id);
+  const localReadOnly=section!==null&&ownedJournalKey!==key(section.id);
+  const [serverState,setServerState]=useState<ServerLeaseState>({sectionId:null,phase:'none',formerlyHeld:false});
+  const [serverLease]=useState(()=>createServerEditLease(headers,setServerState));
+  useEffect(()=>{const close=()=>serverLease.dispose();window.addEventListener('pagehide',close);return()=>{window.removeEventListener('pagehide',close);serverLease.dispose();};},[serverLease]);
   const [autoEnabled,setAutoEnabled]=useState(true);
   const [autoHeld,setAutoHeld]=useState(false);
   const [online,setOnline]=useState(navigator.onLine);
+  const serverHeld=section!==null&&serverState.sectionId===section.id&&serverState.phase==='held';
+  const offlineDraft=section!==null&&!online&&serverState.sectionId===section.id&&serverState.formerlyHeld;
+  const readOnly=localReadOnly||(section!==null&&!serverHeld&&!offlineDraft);
   const [connectionEpoch,setConnectionEpoch]=useState(0);
   const [composing,setComposing]=useState(false);
   const running=useRef(false);
@@ -76,14 +84,16 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   const workbenchRoot=useRef<HTMLElement>(null);
   useEffect(()=>{
     const down=()=>setOnline(false);
-    const up=()=>{setOnline(true);setConnectionEpoch(v=>v+1);};
+    const up=()=>{setOnline(true);void serverLease.renew().then(ok=>{if(ok)setConnectionEpoch(v=>v+1);});};
     window.addEventListener('offline',down);window.addEventListener('online',up);
-    return()=>{window.removeEventListener('offline',down);window.removeEventListener('online',up);};
-  },[]);
+    const timer=window.setInterval(()=>{if(navigator.onLine&&!running.current)void serverLease.renew();},30000);
+    return()=>{window.removeEventListener('offline',down);window.removeEventListener('online',up);window.clearInterval(timer);};
+  },[serverLease]);
   const pp='/api/v1/projects/'+project.id+'/sections';
   const sp=section?'/api/v1/sections/'+section.id:'';
-  async function api<T>(path:string,method='GET',body?:string):Promise<T> {
-    const res=await fetch(path,{method,headers,body});
+  async function api<T>(path:string,method='GET',body?:string,proof?:LeaseProof|null):Promise<T> {
+    const requestHeaders=proof?{...headers,'X-WCP-Lease-Id':proof.leaseId,'X-WCP-Lease-Fence':proof.fence}:headers;
+    const res=await fetch(path,{method,headers:requestHeaders,body,cache:'no-store'});
     const json=await res.json() as Envelope<T>;
     // A persisted failed calculation is a confirmed result, not a transport failure.
     if(!res.ok && !(res.status===422 && json.error?.code==='CALCULATION_FAILED' && json.data)) throw new ApiError(res.status,json.error?.code??'HTTP_'+res.status);
@@ -133,6 +143,13 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     const changed=()=>new Error('读取期间工程或计算结果发生变化，请重试');
     // Read the revision before fetching any dependent input. The final section
     // check alone cannot detect an earlier item read or a same-revision rerun.
+    const authorized=await api<Section>(base);
+    if(authorized.id!==id||authorized.tenantId!==identity.tenantId||authorized.projectId!==project.id)throw new Error('INVALID_SECTION_SCOPE');
+    // Never acquire a server edit lease if another local tab owns the journal.
+    const owned=await lease.acquire(key(id));
+    setOwnedJournalKey(owned?key(id):null);
+    if(owned)await serverLease.open(id);else await serverLease.release();
+    // Read the snapshot after the lease attempt. A read-only client can still read.
     const s=await api<Section>(base);
     if(s.id!==id||s.tenantId!==identity.tenantId||s.projectId!==project.id)throw new Error('INVALID_SECTION_SCOPE');
     const [i,v,h,q]=await Promise.all([api<Item[]>(base+'/items'),api<Inputs>(base+'/inputs'),api<View[]>(base+'/calculations'),api<Quota[]>('/api/v1/standards/'+s.configurationId+'/quotas')]);
@@ -157,9 +174,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
         run.pricePlanVersionId!==s.pricePlanVersionId||run.ratePlanVersionId!==s.ratePlanVersionId))throw changed();
     // Acquire only after the real authorization and section read checks.
     // A sibling without the lease may read server state, not the shared draft.
-    const owned=await lease.acquire(key(id));
-    setOwnedJournalKey(owned?key(id):null);
-    if(confirmed&&!owned)throw new Error('保存已确认，但本地编辑权不可用，请重新读取');
+    if(confirmed&&!owned)throw new Error('保存已确认，但本地草稿锁不可用，请重新读取');
     let entry:Journal|null=null;
     if(confirmed) {
       // A sibling tab may have changed the journal while this request was in flight.
@@ -203,7 +218,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   }
   const dirty=changes().length>0;
   function edit(next:Draft) {
-    if(!section||!lease.owns(key(section.id))||running.current||pending||conflict||needsRefresh)return;
+    if(!section||readOnly||!lease.owns(key(section.id))||running.current||pending||conflict||needsRefresh)return;
     setAutoHeld(false);setDraft(next);
     const delta=changes(next);
     if(!localWrite(section.id,delta.length?{revision:section.inputRevision,changes:delta,commandId:null}:null))setMessage('本地草稿存储失败，请勿关闭页面。');
@@ -223,6 +238,8 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     }
     action();
   }
+  async function relinquish(){await serverLease.release();lease.release();setOwnedJournalKey(null);}
+  function closeWorkbench(action:()=>void){void guarded(async()=>{await relinquish();action();});}
   useImperativeHandle(ref,()=>({
     requestSessionExit(action){
       if(busy||running.current){setMessage('操作进行中，请完成后再清除本地会话。');return;}
@@ -230,12 +247,12 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
       confirmation.ask({
         title:'确认清除本地会话',
         message:volatileWork?'仍有仅在内存中的未确认数据，退出可能丢失这些数据。本地已持久化草稿仍按账号隔离保留。确定退出？':'退出将清除本地登录会话。本地已持久化的工程草稿仍按账号隔离保留，确定退出？',
-        confirmLabel:'确认退出',danger:true,onConfirm:action
+        confirmLabel:'确认退出',danger:true,onConfirm:()=>closeWorkbench(action)
       });
     }
   }));
   function reviewConflict(reapply:boolean) {
-    if(!section||!inputs||!conflict||pending)return;
+    if(!section||!inputs||!conflict||pending||readOnly)return;
     const initial=baseDraft(items,inputs);
     const next=reapply?applyChanges(initial,conflict.changes):initial;
     if(!next){setMessage('部分目标已不存在，不能重新应用，请记录本地值后放弃草稿。');return;}
@@ -267,11 +284,15 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     if(p.kind==='save')lastSaveAttempt.current=connectionEpoch;
     setPending(p);
     try {
+      if(p.kind!=='create'&&!navigator.onLine)throw new Error('离线，已保留原命令');
+      const proof=p.kind==='create'?null:serverLease.proof(resultSection(p.path));
+      // A prior command can retrieve its committed receipt without a lease;
+      // new mutations are always rejected by the server unless proof is current.
       if(p.kind==='create') {
         const created=await api<Section>(p.path,p.method,p.body);
         setPending(null);setSectionName('');await projectLoad();await load(created.id);
       } else if(p.kind==='calculate') {
-        const result=await api<Run>(p.path,p.method,p.body);
+        const result=await api<Run>(p.path,p.method,p.body,proof);
         const refreshed=await reloadAfterCommitted(p,'计算');
         // A real older HTTP response may arrive after another editor has published.
         // Keep the refreshed current state authoritative; the returned trace is historical.
@@ -281,7 +302,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
         setMessage(historical?'历史运行已返回，当前状态已重新读取':result.status==='SUCCESS'?'计算完成':'计算失败，已保存诊断');
         setTrace(await api<Trace>('/api/v1/calculations/'+result.runId+'/trace'));
       } else {
-        await api<unknown>(p.path,p.method,p.body);
+        await api<unknown>(p.path,p.method,p.body,proof);
         if(p.kind==='save') {
           // Keep the original command until the committed state has been read.
           await load(resultSection(p.path),p);setMessage('已保存；已重新读取本地草稿');
@@ -290,6 +311,12 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
         }
       }
     } catch(err) {
+      if(p.kind!=='create'&&err instanceof ApiError&&err.message==='EDIT_LEASE_LOST'){
+        serverLease.invalidate(resultSection(p.path));setAutoHeld(true);setNeedsRefresh(true);setReport(null);
+        // Keep a pending save's exact command. Other rejected new commands can be recreated after refresh.
+        if(p.kind!=='save')setPending(null);
+        throw new Error('编辑资格已失效，请重新读取；未确认草稿仍保留');
+      }
       // Rejected commands are safe to edit. Network/5xx ambiguity requires exact original retry.
       if(p.kind==='save'&&err instanceof ApiError&&['REVISION_CONFLICT','INVALID_INPUT'].includes(err.message)) {
         setAutoHeld(true);
@@ -310,7 +337,8 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   }
   function resultSection(path:string) { return path.split('/')[4]; }
   function command(kind:string,path:string,method:string,body:Record<string,unknown>) {
-    if(running.current||pending||conflict||needsRefresh||confirmation.isOpen||(section&&!lease.owns(key(section.id))))return;
+    if(running.current||pending||conflict||needsRefresh||confirmation.isOpen||(section&&(readOnly||!lease.owns(key(section.id)))))return;
+    if(kind!=='create'&&section&&!serverLease.proof(section.id)&&!(kind==='save'&&!navigator.onLine&&offlineDraft)){setMessage('编辑资格未确认，请重新读取');return;}
     const commandId=crypto.randomUUID();
     if(kind==='save'&&section) {
       const entry:Journal={revision:section.inputRevision,changes:changes(),commandId};
@@ -326,7 +354,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   const draftSignature=JSON.stringify(delta);
   const automaticAction=useRef<()=>void>(()=>{});
   automaticAction.current=()=>{
-    if(!autoEnabled||!online||!navigator.onLine||running.current||busy||confirmation.isOpen||composing||!section||!lease.owns(key(section.id))||storageWarning||needsRefresh)return;
+    if(!autoEnabled||!online||!navigator.onLine||running.current||busy||confirmation.isOpen||composing||!section||!lease.owns(key(section.id))||!serverLease.proof(section.id)||storageWarning||needsRefresh)return;
     if(pending?.kind==='save'){
       if(connectionEpoch<=lastSaveAttempt.current)return;
       // A reconnect can retry a single original request, even when a
@@ -348,7 +376,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     }catch{setStorageWarning(true);return;}
     command('save',sp+'/inputs','PATCH',{expectedRevision:section.inputRevision,changes:delta});
   };
-  const scheduleAuto=autoEnabled&&online&&!readOnly&&!busy&&!storageWarning&&!needsRefresh&&!confirmation.isOpen&&!composing&&!!section&&
+  const scheduleAuto=autoEnabled&&online&&serverHeld&&!readOnly&&!busy&&!storageWarning&&!needsRefresh&&!confirmation.isOpen&&!composing&&!!section&&
     (pending?.kind==='save'?connectionEpoch>lastSaveAttempt.current:!pending&&!conflict&&!autoHeld&&canAuto);
   useEffect(()=>{
     if(!scheduleAuto)return;
@@ -366,7 +394,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   },[scheduleAuto,draftSignature,section?.id,section?.inputRevision,connectionEpoch,pending?.body]);
   const editBlocked=blocked||!draft;
   const current=runs.find(v=>v.current);
-  const validCurrent=current&&!readOnly&&!dirty&&!pending&&!conflict&&!needsRefresh?current.run:null;
+  const validCurrent=current&&!dirty&&!pending&&!conflict&&!needsRefresh?current.run:null;
   const visibleReport=report&&validCurrent?.runId===report.run.runId?report:null;
   async function downloadReport(runId:string){
     const response=await fetch('/api/v1/calculations/'+runId+'/report.xlsx',{headers,cache:'no-store'});
@@ -397,17 +425,18 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   return <section ref={workbenchRoot} className="workbench" aria-label="项目工作台"
     onCompositionStartCapture={()=>setComposing(true)} onCompositionEndCapture={()=>setComposing(false)}>
     {confirmation.element}
-    <header className="wb-header"><div><h2>{project.name}</h2><small>单位工程 / 沿海预算 · 合成数据</small></div><button disabled={busy} onClick={()=>leave(onClose)}>关闭工作台</button></header>
+    <header className="wb-header"><div><h2>{project.name}</h2><small>单位工程 / 沿海预算 · 合成数据</small></div><button disabled={busy} onClick={()=>leave(()=>closeWorkbench(onClose))}>关闭工作台</button></header>
     {message&&<p role="status" className="message">{message}</p>}
-    {readOnly&&<p role="alert" className="warning">本地编辑权不可用：其他标签页正在编辑，或浏览器不支持本地互斥。当前仅可读取；请关闭占用标签页后从数据库重新读取。</p>}
+    {localReadOnly&&<p role="alert" className="warning">本地编辑权不可用：其他标签页正在编辑，或浏览器不支持本地互斥。当前仅可读取；请关闭占用标签页后从数据库重新读取。</p>}
+    {section&&!localReadOnly&&!serverHeld&&<p role="alert" className="warning">{!online?'离线：仅保留本地草稿，不允许提交。':serverState.phase==='occupied'?'服务端编辑权已被其他客户端占用；当前只读。':serverState.phase==='checking'?'正在核对服务端编辑权。':'服务端编辑资格未确认；当前只读，草稿仍保留。'}{online&&'请从数据库重新读取以恢复编辑。'}</p>}
     {storageWarning&&<p role="alert" className="warning">本地存储不可用，未确认修改可能仅在内存中。</p>}
     {conflict&&<section className="warning"><h3>草稿修订冲突</h3><p>本地修订 {conflict.revision}；服务器修订 {section?.inputRevision}。不会自动覆盖服务器。</p>
       <table><thead><tr><th>修改目标</th><th>服务器值</th><th>本地值</th></tr></thead><tbody>{conflict.changes.map((c,n)=><tr key={n}><td>{c.itemId??c.resourceInstanceId??c.feeCode}</td><td>{serverValue(c)}</td><td>{c.state?c.state+' ':''}{c.value??'—'}</td></tr>)}</tbody></table>
-      <button disabled={busy||!!pending} onClick={()=>reviewConflict(true)}>核对后重新应用草稿</button> <button disabled={busy||!!pending} onClick={()=>reviewConflict(false)}>放弃本地草稿</button></section>}
-    {pending&&<p className="warning">命令待确认。请重试原请求，避免重复提交。 <button disabled={busy||readOnly} onClick={()=>void guarded(()=>execute(pending))}>重试原命令</button></p>}
+      <button disabled={busy||!!pending||readOnly} onClick={()=>reviewConflict(true)}>核对后重新应用草稿</button> <button disabled={busy||!!pending||readOnly} onClick={()=>reviewConflict(false)}>放弃本地草稿</button></section>}
+    {pending&&<p className="warning">命令待确认。请重试原请求，避免重复提交。 <button disabled={busy||localReadOnly||!online} onClick={()=>void guarded(()=>execute(pending))}>重试原命令</button></p>}
     <div className="section-bar">
       <label><input type="checkbox" aria-label="自动保存" checked={autoEnabled} disabled={busy||readOnly} onChange={e=>{setAutoEnabled(e.target.checked);if(e.target.checked&&!pending&&!conflict)setAutoHeld(false);}}/>自动保存</label>
-      <label>单位工程 <select value={section?.id??''} disabled={navigationBlocked} onChange={ev=>{const id=ev.target.value;leave(()=>{if(id)void guarded(async()=>{await load(id);});else{lease.release();setOwnedJournalKey(null);setSection(null);setDraft(null);}});}}>
+      <label>单位工程 <select value={section?.id??''} disabled={navigationBlocked} onChange={ev=>{const id=ev.target.value;leave(()=>{if(id)void guarded(async()=>{await load(id);});else{void guarded(async()=>{await relinquish();setSection(null);setDraft(null);});}});}}>
         <option value="">请选择</option>{sections.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>
       <form onSubmit={ev=>{ev.preventDefault();if(!dirty)command('create',pp,'POST',{name:sectionName,configurationId:config});}}>
@@ -417,11 +446,11 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
       </form>
     </div>
     {section&&inputs&&draft&&<>
-      <div className="toolbar"><strong>{section.name}</strong><span>修订 {section.inputRevision}</span><span data-testid="calc-state">{readOnly?'只读 · 未取得本地编辑权':dirty||pending||conflict||needsRefresh?'未同步 · 结果不可作为当前':section.calculationState}</span>
-        <button disabled={blocked||!dirty} onClick={()=>command('save',sp+'/inputs','PATCH',{expectedRevision:section.inputRevision,changes:changes()})}>保存输入</button>
+      <div className="toolbar"><strong>{section.name}</strong><span>修订 {section.inputRevision}</span><span data-testid="calc-state">{dirty||pending||conflict||needsRefresh?'未同步 · 结果不可作为当前':section.calculationState}</span>
+        <button disabled={blocked||!dirty||(!serverHeld&&!offlineDraft)} onClick={()=>command('save',sp+'/inputs','PATCH',{expectedRevision:section.inputRevision,changes:changes()})}>保存输入</button>
         <span className="autosave-state" data-testid="autosave-state">{readOnly?'只读 · 自动保存暂停':!autoEnabled?'手动保存模式':!online?'离线 · 本地保留':pending?'待确认 · 保留原命令':conflict?'修订冲突 · 自动保存暂停':storageWarning?'本地存储失败 · 自动保存暂停':needsRefresh?'等待重新读取':autoHeld?'自动保存暂停 · 可手动保存':dirty&&!canAuto?'输入未通过校验或超过100条变更 · 自动保存暂停':dirty?'待自动保存':busy?'同步中':'自动保存已开启'}</span>
-        <button disabled={blocked||dirty} onClick={()=>command('calculate',sp+'/calculations','POST',{expectedRevision:section.inputRevision})}>执行计算</button>
-        <button disabled={busy||!!pending||storageWarning&&dirty} onClick={()=>void guarded(async()=>{await load(section.id);})}>从数据库重新读取</button>
+        <button disabled={blocked||dirty||!online||!serverHeld} onClick={()=>command('calculate',sp+'/calculations','POST',{expectedRevision:section.inputRevision})}>执行计算</button>
+        <button disabled={busy||(!!pending&&pending.kind!=='save')||storageWarning&&dirty} onClick={()=>void guarded(async()=>{await load(section.id);})}>从数据库重新读取</button>
       </div>
       <nav className="tabs">{[['book','造价书'],['glj','工料机单价'],['fee','施工取费'],['report','单位工程报表'],['history','计算历史']].map(([id,label])=><button key={id} aria-pressed={tab===id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
       <div className="workspace-grid">
@@ -449,17 +478,17 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
             {feeMode==='professional'&&<small>双击费率列或聚焦表格后按 F2 编辑，计取状态由原生下拉框控制。金额仅显示服务端当前有效结果；未计算、修改中或失效时显示 —。</small>}
           </>}
           {tab==='report'&&<section aria-label="单位工程报表"><h3>单位工程计算明细</h3><p className="warning">合成研发验证 · 不可正式出具。仅预览或导出当前已保存的有效计算结果，金额与数量以精确十进制文本保存。</p>
-            <div className="toolbar"><button disabled={blocked||!validCurrent} onClick={()=>void guarded(async()=>{setReport(null);setReport(await api<Trace>('/api/v1/calculations/'+validCurrent!.runId+'/report'));})}>预览计算明细</button>
-            <button disabled={blocked||!visibleReport} onClick={()=>void guarded(async()=>{try{await downloadReport(visibleReport!.run.runId);}catch(e){setReport(null);throw e;}})}>导出 Excel</button></div>
+            <div className="toolbar"><button disabled={navigationBlocked||!validCurrent||!online} onClick={()=>void guarded(async()=>{setReport(null);setReport(await api<Trace>('/api/v1/calculations/'+validCurrent!.runId+'/report'));})}>预览计算明细</button>
+            <button disabled={navigationBlocked||!visibleReport||!online} onClick={()=>void guarded(async()=>{try{await downloadReport(visibleReport!.run.runId);}catch(e){setReport(null);throw e;}})}>导出 Excel</button></div>
             {!validCurrent&&<p role="status">请先保存并取得当前有效计算结果。</p>}
             {visibleReport&&<div data-testid="section-report-preview"><p>修订 {visibleReport.run.inputRevision} · 运行 {visibleReport.run.runId} · {visibleReport.run.ruleVersion}</p>
             <table className="cost-grid"><thead><tr><th>直接费</th><th>取费</th><th>合计</th></tr></thead><tbody><tr><td>{visibleReport.run.direct}</td><td>{visibleReport.run.fee}</td><td data-testid="report-total">{visibleReport.run.total}</td></tr></tbody></table>
             <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>定额编号</th><th>来源</th><th>工程量</th><th>直接费</th></tr></thead><tbody>{visibleReport.items.map(i=><tr key={i.itemId}><td>{i.quotaId}</td><td>{i.sourceRef}</td><td>{i.quantity}</td><td>{i.direct}</td></tr>)}</tbody></table></div>
             <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>资源来源</th><th>采用价格</th><th>实际消耗</th><th>金额</th></tr></thead><tbody>{visibleReport.resources.map(v=><tr key={v.instanceId}><td>{v.sourceId}</td><td>{v.adoptedPrice}</td><td>{v.amountQuantity}</td><td>{v.amount}</td></tr>)}</tbody></table></div></div>}
           </section>}
-          {tab==='history'&&<><h3>计算历史</h3><table><thead><tr><th>修订</th><th>运行状态</th><th>有效性</th><th>金额</th><th>操作</th></tr></thead><tbody>{runs.map(v=><tr key={v.run.runId}><td>{v.run.inputRevision}</td><td>{v.run.status}</td><td>{v.current&&!readOnly&&!dirty&&!pending&&!conflict&&!needsRefresh?'当前':'历史'}</td><td>{v.run.total??'—'}</td><td><button disabled={busy} onClick={()=>void guarded(async()=>setTrace(await api<Trace>('/api/v1/calculations/'+v.run.runId+'/trace')))}>查看修订 {v.run.inputRevision} 过程</button></td></tr>)}</tbody></table></>}
+          {tab==='history'&&<><h3>计算历史</h3><table><thead><tr><th>修订</th><th>运行状态</th><th>有效性</th><th>金额</th><th>操作</th></tr></thead><tbody>{runs.map(v=><tr key={v.run.runId}><td>{v.run.inputRevision}</td><td>{v.run.status}</td><td>{v.current&&!dirty&&!pending&&!conflict&&!needsRefresh?'当前':'历史'}</td><td>{v.run.total??'—'}</td><td><button disabled={busy} onClick={()=>void guarded(async()=>setTrace(await api<Trace>('/api/v1/calculations/'+v.run.runId+'/trace')))}>查看修订 {v.run.inputRevision} 过程</button></td></tr>)}</tbody></table></>}
         </div>
-        <aside className="quota-library"><h3>标准定额库</h3><form onSubmit={ev=>{ev.preventDefault();void guarded(async()=>setLibraryMatches(await api<Quota[]>('/api/v1/standards/'+section.configurationId+'/quotas?q='+encodeURIComponent(search))));}}><label>查额 <input value={search} onChange={ev=>setSearch(ev.target.value)}/></label><button disabled={blocked}>搜索</button></form>{libraryMatches.length===0&&<p className="empty-grid">没有匹配的定额</p>}{libraryMatches.map(q=><article key={q.id}><strong>{q.id}</strong><p>{q.name} · {q.basis} {q.unit}</p><small>{q.sourceRef}</small><p><button disabled={blocked||dirty} onClick={()=>command('adopt',sp+'/items','POST',{quotaId:q.id,expectedRevision:section.inputRevision})}>套用定额 {q.id}</button></p></article>)}</aside>
+        <aside className="quota-library"><h3>标准定额库</h3><form onSubmit={ev=>{ev.preventDefault();void guarded(async()=>setLibraryMatches(await api<Quota[]>('/api/v1/standards/'+section.configurationId+'/quotas?q='+encodeURIComponent(search))));}}><label>查额 <input value={search} onChange={ev=>setSearch(ev.target.value)}/></label><button disabled={busy||!online}>搜索</button></form>{libraryMatches.length===0&&<p className="empty-grid">没有匹配的定额</p>}{libraryMatches.map(q=><article key={q.id}><strong>{q.id}</strong><p>{q.name} · {q.basis} {q.unit}</p><small>{q.sourceRef}</small><p><button disabled={blocked||dirty||!online||!serverHeld} onClick={()=>command('adopt',sp+'/items','POST',{quotaId:q.id,expectedRevision:section.inputRevision})}>套用定额 {q.id}</button></p></article>)}</aside>
       </div>
       {tab==='book'&&<section className="item-drawer" aria-label="当前定额子目详情">
         <div className="drawer-heading"><strong>子目明细</strong><span data-testid="selected-item">{selectedItem?selectedItem.quotaId+' · '+(selectedQuota?.name??'—'):'请选择定额子目'}</span>{selectedQuota&&<small>{selectedQuota.sourceRef}</small>}</div>
