@@ -13,10 +13,11 @@ const syntheticMode=args.length===1&&args[0]==='--synthetic';
 let stage='ARGUMENTS',count=0;
 const mark=(label)=>{count++;console.log('WCP-REFERENCE-ROUNDTRIP',label,'PASS');};
 const base='http://127.0.0.1:18081',container='wcp-mvp-mysql';
-async function request(path,token,tenant,method='GET',body){
+async function request(path,token,tenant,method='GET',body,proof){
   const headers={'Content-Type':'application/json','X-Version':'v3'};
   if(token)headers['X-Access-Token']=token;
   if(tenant)headers['X-Tenant-Id']=tenant;
+  if(proof){headers['X-WCP-Lease-Id']=proof.leaseId;headers['X-WCP-Lease-Fence']=proof.fence;}
   const res=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
   let payload={};try{payload=await res.json();}catch{}
   return {status:res.status,payload};
@@ -38,8 +39,8 @@ async function data(path,token,tenant){
   assert.equal(x.status,200);assert.ok(x.payload.requestId);assert.ok(x.payload.data!==undefined);
   return x.payload.data;
 }
-async function deny(path,token,tenant,statuses,method='GET',body){
-  const x=await request(path,token,tenant,method,body);assert.ok(statuses.includes(x.status));
+async function deny(path,token,tenant,statuses,method='GET',body,proof){
+  const x=await request(path,token,tenant,method,body,proof);assert.ok(statuses.includes(x.status));
 }
 function compareLine(actualLine,expected){
   for(const field of ['resourceLibrary','resourceCode','name','unit','typeCode','typeName','consumptionPerBasis','basePrice','reason','reportedSubtotal','resourceSource','consumptionSource','typeSource']){
@@ -94,7 +95,15 @@ try{
   assert.ok(section);assert.equal(section.inputRevision,'14');assert.equal(section.calculationState,'VALID');
   await deny(sectionPath,a,'91001',[422],'POST',{commandId:'roundtrip-ref-create-'+code,name:'Reference blocked',configurationId:'REF-COASTAL-BUDGET-01'});
   const sp='/api/v1/sections/'+section.id;
-  await deny(sp+'/items',a,'91001',[422],'POST',{commandId:'roundtrip-ref-adopt-'+code,expectedRevision:section.inputRevision,quotaId:code});
+  const lease=await request(sp+'/edit-lease/acquire',a,'91001','POST',{clientId:randomUUID()});
+  assert.equal(lease.status,200);
+  const proof={leaseId:lease.payload.data.leaseId,fence:lease.payload.data.fence};
+  try{
+    await deny(sp+'/items',a,'91001',[422],'POST',{commandId:'roundtrip-ref-adopt-'+code,expectedRevision:section.inputRevision,quotaId:code},proof);
+  }finally{
+    const release=await request(sp+'/edit-lease/release',a,'91001','POST',proof);
+    assert.equal(release.status,200);assert.equal(release.payload.data.released,true);
+  }
   const unchanged=await data(sp,a,'91001');assert.equal(unchanged.inputRevision,section.inputRevision);assert.equal(unchanged.calculationState,section.calculationState);
   assert.deepEqual(await data(path,a,'91001'),d);
   mark('NO_ADOPTION_OR_REVISION_CHANGE');
