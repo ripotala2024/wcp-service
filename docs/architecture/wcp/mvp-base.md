@@ -983,3 +983,15 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 ### 81. 固定费率绑定到完整参考计算归档入口（预备，未验证）
 
 新增 RateBoundFeeRun：按独立可信pins 从原私有CAS读取固定PLAN及RATE_CATALOG，明确每个比例槽候选/审阅、完整其他金额输入，校验后实际执行并冻结INPUT/RATE_BINDINGS/RECEIPT；真实文件读回重新绑定/结果对照后最后发布 RATE_BOUND_RUN manifest。manifest固定运行/范围/声明执行器修订及五类依赖artifact、逻辑计划/输入和费率组件身份/策略，内容SHA定位而非可变runId索引；inspect全依赖校验/重新匹配与历史回执读回不重算费用，replay需匹配声明的当前修订并重新执行/全回执比较。失败计算前无新成果写入、归档I/O失败可能留未引用CAS对象且不返回成功定位，不冒充跨文件事务或生产GC。新增真实私有文件/版本变化历史保持/旧选择拒绝/漏依赖/独立JVM重开反例待专项CI。所有参考旗标false，不改变正式宿主依赖、权限、工程/数据库/出具，不关闭实际源与G05阻断。
+
+### 80.2. 费率绑定修复及实测（2026-12-06）
+
+固定 361852d69feaa9f5757712d35b876ef63e7605ee [47555080081](https://github.com/ripotala2024/wcp-service/actions/runs/47555080081) attempt1 job145783347737 Maven Central HTTP429未进入Java；attempt2 job145783861942 实际全部旧回归与47项FeeRateBinding Java断言、13 Node PASS。合法0/不计、精确/通配/歧义、无命中、完整槽与来源、陈旧scope/策略/目录、篡改决策重绑等通过。首次测试静态导入错误和限流日志保留。
+
+### 81.1. 完整参考运行实测（2026-12-06）
+
+固定 db6e1f591fc22e9a600e4db465d08445599b1919 [47555395674](https://github.com/ripotala2024/wcp-service/actions/runs/47555395674) job145784359314 attempt1 completed/success，原始Maven BUILD SUCCESS、4932既有Java+47费率绑定+33完整运行+5独立JVM重开，13 Node全部PASS。实际私有CAS发布、5%基数1000=50/2000=100、8%新目录=80，旧回执50及字节不变、重复幂等、非法选择无成果写入、scope/修订/漏依赖拒绝；实际新JVM重开及全回执重算通过。仅作者夹具，不是正式核价/真实G05或生产记录。
+
+### 82. 固定 V011 授权费率源的本地归档入口（预备，未验证）
+
+复用原 V011 importPinnedRateReference 与原 validateRateReference（仅导出原校验器、既有存储行为不改），固定11源大小/blob及实际范围、15/42/1428、叶/类别/条件验证；预览只输出真实计算原V011 JSON payload摘要/计数/身份，冻结须明确组件版本、独立预期原payload摘要与实际相符，原cell经有界stdin Java原生验证/冻结 RATE_CATALOG 及实际私有CAS读回，输出身份/摘要/计数；无原值日志或真实源复制。CLI只接授权固定目录，普通CI复用原作者synthetic fixture（明确非Git真实修订），新增Node/Java桥接反例待专用CI。真实授权源原生目录仍NOT_RUN，非正式费率采用、规则审阅或G05。

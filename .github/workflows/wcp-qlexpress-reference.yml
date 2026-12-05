@@ -8,6 +8,8 @@ on:
       - 'backend/calculation-core/src/main/java/wcp/calculation/RateCandidateReference.java'
       - 'backend/host/tools/reference-import.mjs'
       - 'backend/host/tools/coastal-fee-source-audit.mjs'
+      - 'backend/host/tools/coastal-rate-reference-store.mjs'
+      - 'backend/host/test/rate-reference-fixture.mjs'
       - '.github/workflows/wcp-qlexpress-reference.yml'
   pull_request:
     branches: [main]
@@ -17,6 +19,8 @@ on:
       - 'backend/calculation-core/src/main/java/wcp/calculation/RateCandidateReference.java'
       - 'backend/host/tools/reference-import.mjs'
       - 'backend/host/tools/coastal-fee-source-audit.mjs'
+      - 'backend/host/tools/coastal-rate-reference-store.mjs'
+      - 'backend/host/test/rate-reference-fixture.mjs'
       - '.github/workflows/wcp-qlexpress-reference.yml'
   workflow_dispatch:
 permissions:

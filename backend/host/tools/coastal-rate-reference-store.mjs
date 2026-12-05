@@ -29,7 +29,7 @@ export function importPinnedRateReference(directory){
     evidenceKind:'REFERENCE_ONLY',sourceRepository:'ripotala2024/wcp-docs',sourceRevision:SOURCE_REVISION,standardId:STANDARD,
     ...mapCoastalRateReference(readPinnedCoastalInput(directory))};
 }
-function validate(report,kind){
+export function validateRateReference(report,kind){
   const fields=['schemaVersion','mode','adoptionAllowed','calculationAllowed','issueAllowed','evidenceKind','sourceRepository','sourceRevision','standardId','projects','categories','cells'];
   if(!report||Object.keys(report).sort().join('|')!==fields.sort().join('|')||
     report.schemaVersion!==SCHEMA||report.mode!==MODE||report.adoptionAllowed!==false||report.calculationAllowed!==false||
@@ -66,7 +66,7 @@ function persist(container,tenant,report,kind){
   if(!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(container)||!/^[1-9][0-9]{0,8}$/.test(tenant))throw new Error('INVALID_STORAGE_SCOPE');
   if(!process.env.MYSQL_PWD)throw new Error('MIGRATION_CREDENTIAL_REQUIRED');
   if(run(['inspect','--format','{{index .Config.Labels "wcp.disposable"}}',container])!=='true')throw new Error('NON_DISPOSABLE_CONTAINER');
-  validate(report,kind);
+  validateRateReference(report,kind);
   const payload=JSON.stringify(report);
   if(Buffer.byteLength(payload)>2*1024*1024)throw new Error('RATE_REFERENCE_LIMIT');
   const digest=createHash('sha256').update(payload).digest('hex');

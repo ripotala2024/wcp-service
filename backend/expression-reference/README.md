@@ -98,3 +98,19 @@ FeeRateBinding 复用原 JDK-only RateCandidateReference；完整有界源单元
 ## 固定规则与费率证据的完整本地参考运行（预备）
 
 RateBoundFeeRun 是隔离参考运行入口：必须先从私有内容寻址目录按外部期望摘要读取 PLAN 与 RATE_CATALOG，再以明确规则、目录身份、选择策略及范围 pins 绑定所有比例槽，校验完整非费率输入。冻结 INPUT，实际运行，生成 RATE_BINDINGS 与 RECEIPT，逐项真实读回/重新绑定并核对完整结果后，最后发布 RATE_BOUND_RUN 规范 manifest；该 manifest 包含运行/范围/声明执行器修订、逻辑计划/输入、五类依赖artifact确切SHA及费率组件身份/策略。失败计算不写新成果，写入阶段失败可能保留未引用CAS对象，不发布成功locator、不删除共享依赖；不声称跨文件事务。locator 以独立可信 manifest SHA + runId/scope/修订定位，非可变 runId 索引，不自动查最新或建立正式业务身份。inspect 核对完整依赖与候选选择、读取历史追踪，不重算费用；replay 需声明当前执行器修订匹配，再实际计算并逐字节比较回执，实际运行代码证明仍由外部可信环境负责。只读回兼容格式，不声称旧引擎不可用仍可完全编译。全部参考flags false；真实费率源、有效率政策、专业规则、授权、生产运行/数据库/当前指针/GC仍待核，暂不接正式宿主。
+
+## 固定授权费率源到实际归档（预备）
+
+复用原 V011 `importPinnedRateReference` 与原完整投影校验器（仅导出原函数，原存储行为不变），固定11个源文件大小/Git blob/UTF-8、真实沿海范围、15项目/42类别/1428单元、叶节点与类别/条件校验。先在授权本地预览精确 V011 JSON payload SHA256：
+
+```sh
+node backend/expression-reference/freeze-rate-catalog.mjs preview /authorized/standard-rules-v0
+```
+
+再使用获准明确组件版本与独立期望的 payload 摘要执行：
+
+```sh
+bash backend/expression-reference/check.sh --rate-freeze /authorized/standard-rules-v0 REFERENCE-COMPONENT-VERSION EXPECTED_PAYLOAD_SHA256 /authorized/private-fee-archive
+```
+
+同一原 V011 JSON 序列化计算实际摘要，不使用客户端随意声明的 payload 作为真实源；预览仅输出聚合及摘要，冻结要求实际摘要与明确期望一致。完整原单元经有界本地 stdin 到 Java FeeRateCatalogCli，实际校验/冻结 RATE_CATALOG、私有不可覆盖 CAS 发布、重新读取核对，输出 catalogIdentity/catalogSha256/count/状态，不打印费率或路径。目录必须为授权真实0700私有POSIX目录。普通CI只使用原作者 V011 synthetic fixture，明确 synthetic repository 与由 fixture label 派生的参考身份（非Git SHA或真实源），CLI无 synthetic/source identity override。实际原目录运行仍NOT_RUN，不将冻结等同于规则采用或有效率选择。
