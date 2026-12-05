@@ -198,6 +198,37 @@ with zipfile.ZipFile(io.BytesIO(raw)) as z:
     mark("BATCH_XLSX_EXACT_ORDERED_MEMBERS",rows[-2:]==[[str(m["order"]),*[m[k] for k in keys]] for m in frozen1["members"]])
     mark("BATCH_XLSX_NO_FORMULA_OR_COERCION",not root.findall(".//s:f",ns) and all(c.get("t")=="inlineStr" for c in root.findall(".//s:c",ns)))
 mark("BATCH_XLSX_VIEWER_EXACT",download_frozen(viewer)==raw)
+fee_path=detail+"/fee-reference-preview"
+def leaf(id,amount=None,rate=None,children=None):
+    return {"id":id,"manualAmount":amount,"aRate":rate,"children":children or []}
+fee_body={"bNodes":[leaf("parent","999","0.5",[leaf("b1","100"),leaf("b2",rate="0.01")])],"reserveManual":None,"reserveRate":"0.03","inflation":"2","interest":"3","special":"4"}
+def fee_preview(body=fee_body,token=a,tenant=91001,path=fee_path):
+    return call(path,"POST",body,token,tenant)
+fee_result=ok("FEE_REFERENCE_FROZEN_SCOPE",fee_preview())
+fr=fee_result["result"]
+mark("FEE_REFERENCE_EXACT_HEADER",fee_result["mode"]=="SYNTHETIC_FEE_REFERENCE_ONLY" and fee_result["issueAllowed"] is False and fee_result["batchId"]==bid and fee_result["projectId"]==pid and fee_result["scopeHash"]==header["scopeHash"] and fee_result["selectedCount"]==2 and fee_result["unselectedCount"]==1 and fr["issueAllowed"] is False)
+mark("FEE_REFERENCE_EXACT_VALUES",fr["selectedA"]["display"]=="1155.00" and fr["b"]["exact"]=="111.55" and fr["reserve"]["exact"]=="37.9965" and fr["c"]["exact"]=="39.9965" and fr["referenceTotal"]=={"exact":"1313.5465","display":"1313.55"})
+mark("FEE_REFERENCE_PARENT_NO_DOUBLE_COUNT",[(v["id"],v["mode"]) for v in fr["bLines"]]==[("b1","MANUAL"),("b2","A_RATE"),("parent","CHILD_SUM")])
+override=ok("FEE_REFERENCE_EXPLICIT_ZERO_OVERRIDE",fee_preview({**fee_body,"reserveManual":"0"}))
+mark("FEE_REFERENCE_ZERO_RESERVE",override["result"]["reserveMode"]=="MANUAL" and override["result"]["referenceTotal"]["display"]=="1275.55")
+mark("FEE_REFERENCE_VIEWER_READ_ONLY",ok("FEE_REFERENCE_VIEWER",fee_preview(token=viewer))==fee_result)
+reject("FEE_REFERENCE_UNGRANTED",fee_preview(token=other),403,"FORBIDDEN")
+reject("FEE_REFERENCE_FOREIGN",fee_preview(token=foreign,tenant=91002),403,"FORBIDDEN")
+reject("FEE_REFERENCE_WRONG_PROJECT",fee_preview(path=PATH+"/"+foreign_project["id"]+"/summary-batches/"+bid+"/fee-reference-preview"),403,"FORBIDDEN")
+reject("FEE_REFERENCE_CLIENT_A_REJECTED",fee_preview({**fee_body,"a":"0"}),400,"INVALID_INPUT")
+reject("FEE_REFERENCE_MISSING_INTEREST",fee_preview({**fee_body,"interest":None}),400,"INVALID_INPUT")
+reject("FEE_REFERENCE_MISSING_RESERVE",fee_preview({**fee_body,"reserveRate":None}),400,"INVALID_INPUT")
+reject("FEE_REFERENCE_DUPLICATE_NODE",fee_preview({**fee_body,"bNodes":[leaf("dup","1"),leaf("dup","2")]}),400,"INVALID_INPUT")
+reject("FEE_REFERENCE_BAD_RATE",fee_preview({**fee_body,"reserveRate":"3"}),400,"INVALID_INPUT")
+reject("FEE_REFERENCE_BAD_FORMULA",fee_preview({**fee_body,"bNodes":[{**leaf("x","1"),"formula":"A+B"}]}),400,"INVALID_INPUT")
+deep=leaf("deep","1")
+for n in range(8):
+    deep=leaf("depth-"+str(n),children=[deep])
+reject("FEE_REFERENCE_TREE_DEPTH",fee_preview({**fee_body,"bNodes":[deep]}),400,"INVALID_INPUT")
+reject("FEE_REFERENCE_NODE_LIMIT",fee_preview({**fee_body,"bNodes":[leaf("n"+str(n),"1") for n in range(101)]}),400,"INVALID_INPUT")
+reject("FEE_REFERENCE_EDGE_GET_REJECTED",call(fee_path,token=a,tenant=91001),403)
+reject("FEE_REFERENCE_QUERY_TAMPER",fee_preview(path=fee_path+"?tenantId=91002"),400,"INVALID_INPUT")
+mark("FEE_REFERENCE_ZERO_WRITES",db_counts()==before and batch_counts()=="1:2" and download_frozen()==raw)
 for token,tenant in [(other,91001),(foreign,91002)]:
     reject("BATCH_XLSX_UNAUTHORIZED",call(detail+"/report.xlsx",token=token,tenant=tenant),403,"FORBIDDEN")
 reject("BATCH_XLSX_WRONG_PROJECT",call(PATH+"/"+foreign_project["id"]+"/summary-batches/"+bid+"/report.xlsx",token=a,tenant=91001),403,"FORBIDDEN")
@@ -208,6 +239,7 @@ sql("DELETE FROM wcp_project_grant WHERE tenant_id=91001 AND project_id='"+pid+"
 try:
     reject("BATCH_REVOKED_READ_REJECTED",call(detail,token=viewer,tenant=91001),403,"FORBIDDEN")
     reject("BATCH_REVOKED_XLSX_REJECTED",call(detail+"/report.xlsx",token=viewer,tenant=91001),403,"FORBIDDEN")
+    reject("FEE_REFERENCE_REVOKED_READ",fee_preview(token=viewer),403,"FORBIDDEN")
 finally:
     sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+pid+"','wcp_mvp_view');")
 sp="/api/v1/sections/"+s1
@@ -229,6 +261,7 @@ try:
     reject("BATCH_STALE_NEW_COMMAND_REJECTED",freeze("stale-run",[current,m2]),422,"CONFIGURATION_UNAVAILABLE")
     mark("BATCH_REPLAY_WHILE_STALE",ok("BATCH_STALE_REPLAY",freeze("freeze-two",[m2,m1]))==frozen1)
     mark("BATCH_XLSX_HISTORICAL_WHILE_STALE",download_frozen()==raw)
+    mark("FEE_REFERENCE_HISTORICAL_WHILE_STALE",ok("FEE_REFERENCE_STALE",fee_preview())==fee_result)
     mark("SUMMARY_EXPLICIT_OTHER_SECTION_STILL_VALID",ok("SUMMARY_OTHER_ONLY",preview([m2]))["selectedSectionTotal"]=="770.00")
     restored=ok("SUMMARY_RESTORE_INPUT",call(sp+"/inputs","PATCH",{"commandId":"summary-restore","expectedRevision":updated["inputRevision"],"changes":[{**changes[0],"value":"250"}]},a,91001,lease))
     final=ok("SUMMARY_RECALCULATE",call(sp+"/calculations","POST",{"commandId":"summary-final","expectedRevision":restored["inputRevision"]},a,91001,lease))
@@ -238,4 +271,5 @@ mark("SUMMARY_EXACT_DB_COUNTS",db_counts()=="4:4:6")
 mark("BATCH_EXACT_DB_COUNTS",batch_counts()=="1:2")
 mark("BATCH_FINAL_HISTORY_IMMUTABLE",ok("BATCH_FINAL_DETAIL",call(detail,token=a,tenant=91001))==frozen1)
 mark("BATCH_XLSX_AFTER_RECALCULATE",download_frozen()==raw)
+mark("FEE_REFERENCE_AFTER_RECALCULATE",ok("FEE_REFERENCE_HISTORY",fee_preview())==fee_result)
 print("WCP-PROJECT-SUMMARY TOTAL",count,"assertions",flush=True)

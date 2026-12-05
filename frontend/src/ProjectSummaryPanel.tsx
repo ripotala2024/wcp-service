@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import {ProjectFeeReferencePreview} from './ProjectFeeReferencePreview';
 import type {Identity} from './localDraft';
 import {freezeKey,parseFreeze,sameFreeze,withFreezeLock} from './summaryFreezeJournal';
 import type {FreezeIntent,FreezeMember} from './summaryFreezeJournal';
@@ -234,6 +235,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
       <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>序号</th><th>工程</th><th>工程 ID</th><th>运行 ID</th><th>输入修订</th><th>配置</th><th>价格</th><th>费率</th><th>定额</th><th>资源</th><th>规则</th><th>引擎</th><th>构建</th><th>工程费</th></tr></thead>
       <tbody>{frozen.members.map(m=><tr key={m.sectionId}><td>{m.order}</td><td>{m.sectionName}</td><td>{m.sectionId}</td><td>{m.runId}</td><td>{m.inputRevision}</td><td>{m.configurationId}</td><td>{m.pricePlanVersionId}</td><td>{m.ratePlanVersionId}</td><td>{m.quotaVersion}</td><td>{m.resourceVersion}</td><td>{m.ruleVersion}</td><td>{m.engineVersion}</td><td>{m.buildId}</td><td>{m.total}</td></tr>)}</tbody></table></div>
       <button disabled={busy} onClick={()=>void download()}>导出冻结 Excel</button>
+      <ProjectFeeReferencePreview key={frozen.header.batchId} header={frozen.header} headers={headers} disabled={busy}/>
     </section>}
   </section>;
 }
