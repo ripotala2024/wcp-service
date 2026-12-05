@@ -38,7 +38,17 @@ mysql_id=$(docker run -d --name wcp-mvp-mysql --label wcp.disposable=true -p 127
 redis_id=$(docker run -d --name wcp-mvp-redis --label wcp.disposable=true -p 127.0.0.1:16379:6379 "$redis_image")
 mysql() { docker exec -i -e MYSQL_PWD wcp-mvp-mysql mysql -uroot --batch --skip-column-names --default-character-set=utf8mb4 "$@"; }
 wait_mysql() {
-  for i in {1..90}; do if mysql -e 'SELECT 1' 2>/dev/null | grep -qx 1; then return; fi; sleep 1; done
+  # The official image starts a temporary socket-only server during initialization.
+  # Require the final TCP listener and the expected application account/database.
+  for i in {1..120}; do
+    local ready
+    if ready=$(docker exec -e MYSQL_PWD="$WCP_APP_PASSWORD" "$mysql_id" mysql --protocol=TCP -h127.0.0.1 -uwcp_app --batch --skip-column-names --connect-timeout=2 jeecg-boot -e 'SELECT 1' 2>/dev/null) && [[ "$ready" = 1 ]]; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo 'WCP-RUNTIME MYSQL_TCP_NOT_READY' >&2
+  docker inspect --format='running={{.State.Running}} exit={{.State.ExitCode}}' "$mysql_id" >&2
   return 1
 }
 wait_redis() {
@@ -46,7 +56,9 @@ wait_redis() {
   return 1
 }
 wait_mysql; wait_redis
-echo "WCP-RUNTIME MYSQL $(mysql -e 'SELECT VERSION()')"
+mysql_version=$(mysql -e 'SELECT VERSION()')
+[[ "$mysql_version" = 8.4.13 ]]
+echo "WCP-RUNTIME MYSQL $mysql_version"
 docker exec wcp-mvp-redis redis-cli INFO server | grep '^redis_version:'
 docker inspect --format='{{.Image}}' wcp-mvp-mysql wcp-mvp-redis
 mysql jeecg-boot < "$upstream/jeecg-boot/db/jeecgboot-mysql-5.7.sql"
