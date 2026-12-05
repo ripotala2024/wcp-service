@@ -765,11 +765,15 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 
 同 SHA PR [47541376580](https://github.com/ripotala2024/wcp-service/actions/runs/47541376580) 宿主 [145740183779](https://github.com/ripotala2024/wcp-service/actions/runs/47541376580/job/145740183779) 亦在 FEE_REFERENCE line=107 超时；两轮均完成172项汇总 HTTP（新增28），后续 XS采用专项及完整浏览器总数未到达。证据归档 [verification-70ddc8f.json](evidence/verification-70ddc8f.json)，保留 FAIL，修复候选不得继承未执行的通过证据。已确认两轮失败后推进最小修复，不叠加批量输出。
 
-### 66. 工程及项目 Excel 显式批量输出（独立预备候选，未验证）
+### 65.3. 冻结范围费用参考试算双轮闭合（2026-12-05）
+
+固定候选 d00578bd857aa195b4e27194683cd3f0910a6cbb：Push [47542182127](https://github.com/ripotala2024/wcp-service/actions/runs/47542182127) attempt3 / PR [47542188348](https://github.com/ripotala2024/wcp-service/actions/runs/47542188348) attempt2 三 job completed/success。Push attempt1 [145742715552](https://github.com/ripotala2024/wcp-service/actions/runs/47542182127/job/145742715552)、PR attempt1 [145742735492](https://github.com/ripotala2024/wcp-service/actions/runs/47542188348/job/145742735492) Maven Central 429，Push attempt2 [145743596459](https://github.com/ripotala2024/wcp-service/actions/runs/47542182127/job/145743596459) JEECG 制品连接超时，均未进入真实宿主业务测试；原依赖、TLS、门禁不改。原始宿主 145744393923 / 145743609142 各658 HTTP/集成（汇总172，新增费用28；XS79）、127 Chromium（汇总16，新增费用2；XS7），真实 POST、明确选择、精确参考金额/合法零/重置、原冻结历史及 DB 计数、XS 回归、停止和临时卷清理均 PASS。归档 [verification-d00578b.json](evidence/verification-d00578b.json)。修复后的候选双轮通过，不将静态可访问名称假设声称为唯一原始根因。仅合成参考，不开放正式二三部分、总价或出具。
+
+### 66. 工程及项目 Excel 显式批量输出（实施候选，未验证）
 
 依据 FR-18/19、D-022、feature-map §5 及 OQ-03/07，补独立单表之外的有界合成批量机制。选择“分文件 ZIP”作为研发切片，不视为正式合并/分文件策略裁决。POST /projects/{projectId}/section-reports.zip 接受有序 sectionId/runId；同一只读 RR 事务先验证项目授权、全范围及每个当前有效成功运行，后读取相同单表冻结 trace，逐项核对修订/配置/价率/规则/引擎/构建/金额身份。POST /projects/{projectId}/summary-reports.zip 接受有序互异 batchId，逐个经现有授权冻结读取，不要求仍为当前工程结果；同一项目不同批次即使范围重叠也只分别输出，不合并或重复计总金额。复用 SyntheticReportXlsx 单表实现，按固定顺序和 UUID 文件名（不使用自由文本路径）输出真实独立 XLSX，ZIP 仅在全部成功后返回，错误整批拒绝，不产生永久工件或 DB 写入，不重新计算，不混入 §65 参考费用结果。每次最多20份、单文件8MiB、合计/ZIP24MiB 为暂定研发预算，非生产 SLA；无自动全选。仅后端预备，待界面、HTTP/Chromium 专项齐备且 §65 双轮通过后纳入实施分支。正式适用模板、Office 客户端、具体批量组织政策及行业验收仍未闭合。
 
-### 66.1. 批量 Excel 前端与回归（预备，未验证）
+### 66.1. 批量 Excel 前端与回归（实施候选，未验证）
 
 汇总预览后允许下载所选当前有效单位工程 Excel ZIP；历史批次独立勾选（无默认选择，最多20），可输出所选历史报表 ZIP；新读范围/历史重置选择，失败不创建假成功文件，单位工程导出失败隐藏旧预览，服务端重新检查有效性。原单表及冻结恢复路径保留。HTTP 对比每份真实工作簿与单表的字节/顺序、内外 ZIP 和 XML、授权/撤权/陈旧/错误范围整批拒绝、重复及20上限、数据库无写入；Chromium 实际下载单位工程包及一个/两个冻结批次包。仅合成分文件机制，实际未运行；正式报表模板和批量组织政策仍未关闭。
 
