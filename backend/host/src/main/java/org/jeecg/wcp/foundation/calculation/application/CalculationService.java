@@ -23,19 +23,22 @@ public class CalculationService {
     private final ConfigurationCatalog configs;
     private final QuotaCatalog quotas;
     private final CalculationStore runs;
-    public CalculationService(ProjectAccess access,ItemStore items,InputStore inputs,ConfigurationCatalog configs,QuotaCatalog quotas,CalculationStore runs) {
-        this.access=access; this.items=items; this.inputs=inputs; this.configs=configs; this.quotas=quotas; this.runs=runs;
+    private final SectionEditLeaseStore leases;
+    public CalculationService(ProjectAccess access,ItemStore items,InputStore inputs,ConfigurationCatalog configs,QuotaCatalog quotas,CalculationStore runs,SectionEditLeaseStore leases) {
+        this.access=access; this.items=items; this.inputs=inputs; this.configs=configs; this.quotas=quotas; this.runs=runs; this.leases=leases;
     }
     // Bounded synchronous run: section lock covers input capture, pure computation and atomic publication.
     // READ_COMMITTED avoids an earlier auth read establishing an old repeatable-read snapshot.
     @Transactional(isolation=Isolation.READ_COMMITTED)
-    public CalculationStore.Run calculate(String tenant,String section,String command,String expected) {
+    public CalculationStore.Run calculate(String tenant,String section,String command,String expected,SectionEditLeaseStore.Proof proof) {
         var scope=access.require(tenant,true);
         section=id(section);
         if(command==null||!command.matches("[A-Za-z0-9_-]{1,80}")||expected==null||!expected.matches("0|[1-9][0-9]{0,17}")) throw invalid();
         var locked=items.lock(scope.tenant(),scope.user(),section);
         var replay=runs.replay(scope.tenant(),scope.user(),section,command,expected);
         if(replay.isPresent()) return replay.get();
+        // A receipt replay is read-only; every new mutation requires the current lease.
+        leases.requireCurrent(scope,section,proof);
         if(!expected.equals(locked.revision())) throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
         var config=configs.find(locked.configurationId()).orElseThrow(CalculationService::unavailable);
         // calculationAllowed remains false for actual industry use. This exact synthetic route is not a release.
