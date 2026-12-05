@@ -42,6 +42,20 @@ const panel=page.getByRole('region',{name:'项目工程费汇总',exact:true});
 const preview=page.getByRole('button',{name:'预览所选工程费',exact:true});
 const amount=page.getByTestId('project-summary-total');
 async function expectTotal(value){await page.waitForFunction(v=>document.querySelector('[data-testid="project-summary-total"]')?.textContent===v,value);}
+async function archiveNames(download){
+  const raw=execFileSync('python3',['-c',`import sys,io,json,zipfile,xml.etree.ElementTree as ET
+with zipfile.ZipFile(sys.argv[1]) as z:
+    assert z.testzip() is None
+    names=z.namelist()
+    assert len(names)==len(set(names))
+    for name in names:
+        with zipfile.ZipFile(io.BytesIO(z.read(name))) as x:
+            assert x.testzip() is None
+            for p in x.namelist(): ET.fromstring(x.read(p))
+    print(json.dumps(names))
+`,await download.path()],{encoding:'utf8',timeout:10000});
+  return JSON.parse(raw);
+}
 try{
   await signIn(page,'wcp_mvp_a','91001');
   stage='OPEN';
@@ -64,6 +78,17 @@ try{
   assert.equal(await panel.getByRole('button',{name:/导出|出具/}).count(),0);
   if(process.env.WCP_VISUAL_DIR){mkdirSync(process.env.WCP_VISUAL_DIR,{recursive:true});await panel.screenshot({path:join(process.env.WCP_VISUAL_DIR,'project-summary-1440.png'),animations:'disabled'});}
   pass('SUMMARY_BROWSER_EXPLICIT_MULTI_AND_PREVIEW_ONLY');
+  stage='UNIT_ARCHIVE';
+  const unitDownload=page.waitForEvent('download');
+  await panel.getByRole('button',{name:'下载所选单位工程 Excel 包',exact:true}).click();
+  const unitZip=await unitDownload;
+  assert.equal(unitZip.suggestedFilename(),'wcp-section-reports-synthetic.zip');
+  const unitBytes=readFileSync(await unitZip.path());
+  assert.ok(unitBytes.length>500&&unitBytes.subarray(0,2).toString()==='PK');
+  const runIds=await members.evaluateAll(rows=>rows.slice(1).map(row=>row.cells[2].textContent));
+  assert.deepEqual(await archiveNames(unitZip),runIds.map((id,i)=>String(i+1).padStart(2,'0')+'-wcp-synthetic-'+id+'.xlsx'));
+  assert.equal(await amount.innerText(),'1155.00');
+  pass('REPORT_BROWSER_UNIT_ARCHIVE');
   stage='FREEZE';
   await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).click();
   const frozen=page.getByTestId('project-frozen-preview');
@@ -96,6 +121,22 @@ try{
   await frozen.waitFor();
   assert.equal(await page.getByTestId('project-frozen-id').innerText(),batchId);
   assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');
+  const archiveButton=history.getByRole('button',{name:'下载所选冻结报表 Excel 包',exact:true});
+  assert.equal(await archiveButton.isDisabled(),true);
+  const archiveChoice=history.getByRole('checkbox',{name:'选择报表批次 '+batchId,exact:true});
+  assert.equal(await archiveChoice.isChecked(),false);
+  await archiveChoice.check();
+  const archiveDownload=page.waitForEvent('download');
+  await archiveButton.click();
+  const archive=await archiveDownload;
+  assert.equal(archive.suggestedFilename(),'wcp-frozen-summary-reports-synthetic.zip');
+  const archiveBytes=readFileSync(await archive.path());
+  assert.ok(archiveBytes.length>500&&archiveBytes.subarray(0,2).toString()==='PK');
+  assert.deepEqual(await archiveNames(archive),['01-wcp-project-synthetic-'+batchId+'.xlsx']);
+  await history.getByRole('button',{name:'清空报表选择',exact:true}).click();
+  assert.equal(await archiveButton.isDisabled(),true);
+  assert.equal(await archiveChoice.isChecked(),false);
+  pass('REPORT_BROWSER_FROZEN_ARCHIVE_EXPLICIT_SELECTION');
   pass('SUMMARY_BROWSER_REOPEN_FROZEN_HISTORY');
   stage='FEE_REFERENCE';
   await frozen.getByRole('button',{name:'打开二三部分参考试算',exact:true}).click();
@@ -207,6 +248,18 @@ try{
   await history.getByRole('button',{name:'查看冻结批次 '+committed.header.batchId,exact:true}).waitFor();
   assert.equal(await history.getByRole('button',{name:'查看冻结批次 '+committed.header.batchId,exact:true}).count(),1);
   pass('SUMMARY_FREEZE_EXACT_RECOVERY_AFTER_RELOAD');
+  const multiple=history.getByRole('checkbox',{name:/选择报表批次 /});
+  assert.equal(await multiple.count(),3);
+  const selectedBatchIds=[await multiple.nth(1).getAttribute('aria-label'),await multiple.nth(0).getAttribute('aria-label')].map(label=>label.slice('选择报表批次 '.length));
+  await multiple.nth(1).check();await multiple.nth(0).check();
+  const manyDownload=page.waitForEvent('download');
+  await history.getByRole('button',{name:'下载所选冻结报表 Excel 包',exact:true}).click();
+  const manyZip=await manyDownload;
+  assert.equal(manyZip.suggestedFilename(),'wcp-frozen-summary-reports-synthetic.zip');
+  assert.ok(readFileSync(await manyZip.path()).length>1000);
+  assert.deepEqual(await archiveNames(manyZip),selectedBatchIds.map((id,i)=>String(i+1).padStart(2,'0')+'-wcp-project-synthetic-'+id+'.xlsx'));
+  await history.getByRole('button',{name:'清空报表选择',exact:true}).click();
+  pass('REPORT_BROWSER_TWO_FROZEN_BATCHES_ARCHIVE');
   await page.unroute(pattern,watch);
   stage='CORRUPT_JOURNAL';
   await panel.getByRole('button',{name:'关闭项目汇总',exact:true}).click();

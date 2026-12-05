@@ -764,3 +764,13 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 固定候选 70ddc8fdabf30c967d5e3d8686457ee86d3efa33 的 Push [47541371431](https://github.com/ripotala2024/wcp-service/actions/runs/47541371431)，core/frontend success，宿主 [145740167343](https://github.com/ripotala2024/wcp-service/actions/runs/47541371431/job/145740167343) 已通过汇总172项（新增费用参考28）及既有前序真实 HTTP/Chromium，到 project-summary-smoke.mjs:107 的 FEE_REFERENCE 阶段精确 getByLabel('取值方式 2') 超时。未取得完整宿主通过；保留失败。最强静态假设为隐式 label 包裹 select/option 导致可访问名称与精确定位不匹配（原日志不足以证实唯一根因）。对两个下拉显式 aria-label，使用精确 combobox 角色定位、等待第二行可见、核对选值及实际 POST 状态；分阶段日志，保留全部金额、范围、零、重置、授权及无写入断言，不扩大超时或改公式。此为最小修复，需同 SHA 双轮实测闭合。原 PR 47541376580 运行结果须独立保留；后续批量 Excel 候选不得覆盖修复。
 
 同 SHA PR [47541376580](https://github.com/ripotala2024/wcp-service/actions/runs/47541376580) 宿主 [145740183779](https://github.com/ripotala2024/wcp-service/actions/runs/47541376580/job/145740183779) 亦在 FEE_REFERENCE line=107 超时；两轮均完成172项汇总 HTTP（新增28），后续 XS采用专项及完整浏览器总数未到达。证据归档 [verification-70ddc8f.json](evidence/verification-70ddc8f.json)，保留 FAIL，修复候选不得继承未执行的通过证据。已确认两轮失败后推进最小修复，不叠加批量输出。
+
+### 66. 工程及项目 Excel 显式批量输出（独立预备候选，未验证）
+
+依据 FR-18/19、D-022、feature-map §5 及 OQ-03/07，补独立单表之外的有界合成批量机制。选择“分文件 ZIP”作为研发切片，不视为正式合并/分文件策略裁决。POST /projects/{projectId}/section-reports.zip 接受有序 sectionId/runId；同一只读 RR 事务先验证项目授权、全范围及每个当前有效成功运行，后读取相同单表冻结 trace，逐项核对修订/配置/价率/规则/引擎/构建/金额身份。POST /projects/{projectId}/summary-reports.zip 接受有序互异 batchId，逐个经现有授权冻结读取，不要求仍为当前工程结果；同一项目不同批次即使范围重叠也只分别输出，不合并或重复计总金额。复用 SyntheticReportXlsx 单表实现，按固定顺序和 UUID 文件名（不使用自由文本路径）输出真实独立 XLSX，ZIP 仅在全部成功后返回，错误整批拒绝，不产生永久工件或 DB 写入，不重新计算，不混入 §65 参考费用结果。每次最多20份、单文件8MiB、合计/ZIP24MiB 为暂定研发预算，非生产 SLA；无自动全选。仅后端预备，待界面、HTTP/Chromium 专项齐备且 §65 双轮通过后纳入实施分支。正式适用模板、Office 客户端、具体批量组织政策及行业验收仍未闭合。
+
+### 66.1. 批量 Excel 前端与回归（预备，未验证）
+
+汇总预览后允许下载所选当前有效单位工程 Excel ZIP；历史批次独立勾选（无默认选择，最多20），可输出所选历史报表 ZIP；新读范围/历史重置选择，失败不创建假成功文件，单位工程导出失败隐藏旧预览，服务端重新检查有效性。原单表及冻结恢复路径保留。HTTP 对比每份真实工作簿与单表的字节/顺序、内外 ZIP 和 XML、授权/撤权/陈旧/错误范围整批拒绝、重复及20上限、数据库无写入；Chromium 实际下载单位工程包及一个/两个冻结批次包。仅合成分文件机制，实际未运行；正式报表模板和批量组织政策仍未关闭。
+
+预备分支同步 §65.2 修复及原失败记录，补 Chromium 实际下载文件的内外 ZIP/XML 解析及精确文件数量、名称、选择顺序。仍需 §65.2 同 SHA 双轮闭合后再接入。

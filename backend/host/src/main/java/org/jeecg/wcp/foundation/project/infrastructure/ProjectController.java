@@ -8,6 +8,7 @@ import org.jeecg.wcp.foundation.project.application.ProjectFailure;
 import org.jeecg.wcp.foundation.project.application.ProjectService;
 import org.jeecg.wcp.foundation.project.application.ProjectSummaryService;
 import org.jeecg.wcp.foundation.project.application.ProjectFeeReferenceService;
+import org.jeecg.wcp.foundation.calculation.application.SyntheticBatchReportService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +22,29 @@ public class ProjectController {
     private final ProjectService service;
     private final ProjectSummaryService summaries;
     private final ProjectFeeReferenceService fees;
-    public ProjectController(ProjectService service,ProjectSummaryService summaries,ProjectFeeReferenceService fees) { this.service=service; this.summaries=summaries;this.fees=fees; }
+    private final SyntheticBatchReportService batchReports;
+    public ProjectController(ProjectService service,ProjectSummaryService summaries,ProjectFeeReferenceService fees,SyntheticBatchReportService batchReports) { this.service=service; this.summaries=summaries;this.fees=fees;this.batchReports=batchReports; }
+    @PostMapping("/{projectId}/section-reports.zip")
+    public ResponseEntity<byte[]> sectionReports(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("projectId") String project,@RequestBody Map<String,Object> body){
+        validateRequest(token,query);
+        if(!body.keySet().equals(Set.of("members")))throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        return archive("wcp-section-reports-synthetic.zip",batchReports.sections(tenant,project,body.get("members")));
+    }
+    @PostMapping("/{projectId}/summary-reports.zip")
+    public ResponseEntity<byte[]> summaryReports(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("projectId") String project,@RequestBody Map<String,Object> body){
+        validateRequest(token,query);
+        if(!body.keySet().equals(Set.of("batchIds")))throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        return archive("wcp-frozen-summary-reports-synthetic.zip",batchReports.frozenProjects(tenant,project,body.get("batchIds")));
+    }
+    private static ResponseEntity<byte[]> archive(String file,byte[] bytes){
+        return ResponseEntity.ok().header("Cache-Control","no-store")
+            .header("Content-Disposition","attachment; filename=\""+file+"\"")
+            .contentType(org.springframework.http.MediaType.parseMediaType("application/zip")).body(bytes);
+    }
     @GetMapping("/{projectId}/summary-preview")
     public ResponseEntity<Map<String,Object>> summaryCandidates(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,

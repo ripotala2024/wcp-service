@@ -26,6 +26,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
   const [preview,setPreview]=useState<Preview|null>(null);
   const [frozen,setFrozen]=useState<Frozen|null>(null);
   const [history,setHistory]=useState<History|null>(null);
+  const [selectedReports,setSelectedReports]=useState<string[]>([]);
   const key=freezeKey(identity,project.id);
   const [pending,setPending]=useState<FreezeIntent|null>(null);
   const [journalError,setJournalError]=useState(false);
@@ -58,7 +59,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
   }
   function load(){
     if(running.current)return;
-    setSelected([]);setPreview(null);setSnapshot(null);setFrozen(null);setHistory(null);completed.current=null;
+    setSelected([]);setPreview(null);setSnapshot(null);setFrozen(null);setHistory(null);setSelectedReports([]);completed.current=null;
     void perform<Candidates>(undefined,value=>{
       if(value.projectId!==project.id||value.mode!=='SYNTHETIC_PREVIEW_ONLY'||value.issueAllowed)throw new Error('INVALID_SUMMARY_SCOPE');
       setSnapshot(value);
@@ -163,7 +164,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
   }
   function readHistory(){
     if(running.current)return;
-    setHistory(null);
+    setHistory(null);setSelectedReports([]);
     void perform<History>(undefined,value=>{
       if(value.projectId!==project.id||value.batches.some(b=>b.projectId!==project.id||b.issueAllowed||b.mode!=='SYNTHETIC_FROZEN_SCOPE'))
         throw new Error('INVALID_FROZEN_HISTORY');
@@ -173,6 +174,34 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
   function openBatch(id:string){
     if(running.current)return;
     setFrozen(null);void perform<Frozen>(undefined,value=>acceptFrozen(value,id),batches+'/'+id);
+  }
+  async function downloadArchive(kind:'sections'|'frozen'){
+    if(running.current)return;
+    const members=preview?.members.map(m=>({sectionId:m.sectionId,runId:m.runId}))??[];
+    const body=kind==='sections'?{members}:{batchIds:[...selectedReports]};
+    if(kind==='sections'&&(!preview||members.length===0||members.length>20||members.some(m=>!m.runId)))return;
+    if(kind==='frozen'&&(!history||!selectedReports.length||selectedReports.length>20||
+      selectedReports.some(id=>!history.batches.some(b=>b.batchId===id))))return;
+    const controller=new AbortController();running.current=controller;setBusy(true);setMessage('');
+    const path='/api/v1/projects/'+project.id+(kind==='sections'?'/section-reports.zip':'/summary-reports.zip');
+    try{
+      const response=await fetch(path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',signal:controller.signal});
+      if(!response.ok){
+        const error=await response.json().catch(()=>null) as {error?:{code?:string}}|null;
+        throw new Error(error?.error?.code??'HTTP_'+response.status);
+      }
+      if(response.headers.get('content-type')?.split(';')[0]!=='application/zip')throw new Error('INVALID_ARCHIVE_FORMAT');
+      const blob=await response.blob();
+      if(controller.signal.aborted)return;
+      if(blob.size<22||blob.size>24*1024*1024)throw new Error('INVALID_ARCHIVE_SIZE');
+      const magic=new Uint8Array(await blob.slice(0,4).arrayBuffer());
+      if(controller.signal.aborted)return;
+      if(magic[0]!==80||magic[1]!==75||magic[2]!==3||magic[3]!==4)throw new Error('INVALID_ARCHIVE_SIGNATURE');
+      const url=URL.createObjectURL(blob);
+      try{const a=document.createElement('a');a.href=url;a.download=kind==='sections'?'wcp-section-reports-synthetic.zip':'wcp-frozen-summary-reports-synthetic.zip';a.click();}
+      finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    }catch(e){if(!controller.signal.aborted){setMessage('批量下载失败：'+(e instanceof Error?e.message:'UNKNOWN')+'。未返回部分文件。请核对范围及结果版本。');if(kind==='sections'){setPreview(null);completed.current=null;}}}
+    finally{if(running.current===controller){running.current=null;setBusy(false);}}
   }
   async function download(){
     if(!frozen||running.current)return;
@@ -218,13 +247,23 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
       <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>单位工程</th><th>修订</th><th>运行 ID</th><th>规则版本</th><th className="numeric">工程费</th></tr></thead>
         <tbody>{preview.members.map(row=><tr key={row.sectionId}><td>{row.sectionName}</td><td>{row.inputRevision}</td><td>{row.runId}</td><td>{row.ruleVersion}</td><td className="numeric">{row.total}</td></tr>)}</tbody></table></div>
       <p className="message">本预览尚未持久化；如需保留历史，须明确冻结。冻结不代表正式报表或项目总额。</p>
-      <button disabled={busy||!!pending||journalError||(completed.current!==null&&JSON.stringify(completed.current.members)===JSON.stringify(preview.members.map(m=>({sectionId:m.sectionId,runId:m.runId}))))} onClick={freeze}>冻结所选工程费</button>
+      <div className="toolbar">
+        <button disabled={busy||!!pending||journalError||(completed.current!==null&&JSON.stringify(completed.current.members)===JSON.stringify(preview.members.map(m=>({sectionId:m.sectionId,runId:m.runId}))))} onClick={freeze}>冻结所选工程费</button>
+        <button disabled={busy||preview.members.length>20} onClick={()=>void downloadArchive('sections')}>下载所选单位工程 Excel 包</button>
+      </div>
+      <p className="message">单位工程包：仅当前有效运行，每份独立 Excel，最多20份；非正式出具。{preview.members.length>20?'请缩小纳入范围后重新预览。':''}</p>
     </section>}
     {history&&<section aria-label="历史冻结批次"><h3>历史冻结批次</h3>
       {history.hasMore&&<p role="status">仅显示最近100条；历史记录未删除。</p>}
       {!history.batches.length&&<p>暂无冻结批次。</p>}
-      <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>批次 ID</th><th>冻结时间</th><th>纳入数</th><th>所选工程费</th><th>操作</th></tr></thead>
-      <tbody>{history.batches.map(b=><tr key={b.batchId}><td>{b.batchId}</td><td>{b.frozenAt}</td><td>{b.selectedCount}</td><td>{b.selectedSectionTotal}</td><td><button disabled={busy} onClick={()=>openBatch(b.batchId)}>查看冻结批次 {b.batchId}</button></td></tr>)}</tbody></table></div>
+      <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>选择</th><th>批次 ID</th><th>冻结时间</th><th>纳入数</th><th>所选工程费</th><th>操作</th></tr></thead>
+      <tbody>{history.batches.map(b=><tr key={b.batchId}><td><input type="checkbox" aria-label={'选择报表批次 '+b.batchId}
+        checked={selectedReports.includes(b.batchId)} disabled={busy||(!selectedReports.includes(b.batchId)&&selectedReports.length>=20)}
+        onChange={e=>setSelectedReports(old=>e.target.checked?[...old,b.batchId]:old.filter(id=>id!==b.batchId))}/></td><td>{b.batchId}</td><td>{b.frozenAt}</td><td>{b.selectedCount}</td><td>{b.selectedSectionTotal}</td><td><button disabled={busy} onClick={()=>openBatch(b.batchId)}>查看冻结批次 {b.batchId}</button></td></tr>)}</tbody></table></div>
+      <div className="toolbar"><span aria-live="polite">已选 {selectedReports.length} / 20 份历史报表</span>
+        <button disabled={busy||selectedReports.length===0} onClick={()=>void downloadArchive('frozen')}>下载所选冻结报表 Excel 包</button>
+        <button disabled={busy||selectedReports.length===0} onClick={()=>setSelectedReports([])}>清空报表选择</button></div>
+      <p className="message">历史批次分别输出，不合并、不重复计总；读取新历史时清空选择。</p>
     </section>}
     {frozen&&<section aria-label="冻结工程费报表" className="summary-preview" data-testid="project-frozen-preview">
       <h3>冻结工程费报表（历史快照）</h3>
