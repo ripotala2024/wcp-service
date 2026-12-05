@@ -110,4 +110,15 @@ mark("LEASE_NO_REJECTED_WRITES",sql("SELECT CONCAT(input_revision,':',calculatio
 mark("LEASE_NO_REJECTED_RECEIPTS",sql("SELECT COUNT(*) FROM wcp_item_adopt_receipt WHERE section_id='"+sid+"';")=="1" and sql("SELECT COUNT(*) FROM wcp_input_save_receipt WHERE section_id='"+sid+"';")=="0" and sql("SELECT COUNT(*) FROM wcp_calc_run WHERE section_id='"+sid+"';")=="0")
 assert ok("LEASE_FINAL_RELEASE",release(third))["released"] is True
 assert ok("LEASE_PARALLEL_RELEASE",release(parallel,path=tp))["released"] is True
+# Two real HTTP transactions racing for a released section may grant only one lease.
+with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    futures=[pool.submit(acquire,str(uuid.uuid4()),token) for token in (a,other)]
+    outcomes=[future.result() for future in futures]
+mark("LEASE_CONCURRENT_ACQUIRE_ONE_WINNER",sorted(st for st,_ in outcomes)==[200,409])
+winner=next(i for i,(st,_) in enumerate(outcomes) if st==200)
+loser=1-winner
+mark("LEASE_CONCURRENT_DENIAL",outcomes[loser][1]["error"]["code"]=="EDIT_LEASE_OCCUPIED")
+won=outcomes[winner][1]["data"]
+mark("LEASE_CONCURRENT_NEXT_FENCE",int(won["fence"])==int(third["fence"])+1)
+assert ok("LEASE_CONCURRENT_RELEASE",release(won,(a,other)[winner]))["released"] is True
 print("WCP-SERVER-LEASE TOTAL",count,"assertions",flush=True)
