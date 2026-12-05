@@ -8,14 +8,14 @@ import {createJournalLease} from './journalLease';
 import type {Change,Journal,Identity} from './localDraft';
 
 type Project = { id: string; name: string };
-type Section = { id: string; tenantId: string; projectId: string; name: string; configurationId: string; inputRevision: string; calculationState: string };
+type Section = { id: string; tenantId: string; projectId: string; name: string; configurationId: string; inputRevision: string; calculationState: string; pricePlanVersionId:string; ratePlanVersionId:string };
 type Config = { id: string; evidenceKind: string; adoptionAllowed: boolean };
 type Quota = { id: string; name: string; unit: string; basis: string; sourceRef: string };
 type Item = { id: string; quotaId: string; quantity: string | null; adoptedRevision: string };
 type Resource = { id: string; itemId: string; name: string; kind: string; unit: string; consumptionPerBasis: string; basePrice: string; adoptedPrice: string | null };
 type Fee = { feeCode: string; state: string; value: string | null };
-type Inputs = { inputRevision: string; resources: Resource[]; fee: Fee; pricePlanVersionId: string; ratePlanVersionId: string };
-type Run = { runId: string; inputRevision: string; status: string; total: string | null; direct: string | null; fee: string | null; ruleVersion: string; engineVersion: string };
+type Inputs = { sectionId:string; configurationId:string; inputRevision: string; resources: Resource[]; fee: Fee; pricePlanVersionId: string; ratePlanVersionId: string };
+type Run = { runId: string; sectionId:string; configurationId:string; pricePlanVersionId:string; ratePlanVersionId:string; inputRevision: string; status: string; total: string | null; direct: string | null; fee: string | null; ruleVersion: string; engineVersion: string };
 type View = { run: Run; current: boolean; calculationState: string };
 type Trace = { run: Run; items: { itemId: string; quotaId:string; unit:string; quantity: string; basis: string; factor: string; direct: string; sourceRef: string }[]; resources: { itemId:string; instanceId: string; sourceId: string; consumptionPerBasis: string; amountQuantity: string; adoptedPrice: string; amount: string; sourceRef: string }[]; issues: { code: string; targetId: string }[]; roundingPolicy: string; feeFormula: string };
 type Draft = { quantities: Record<string,string>; prices: Record<string,string>; feeState: string; rate: string };
@@ -128,12 +128,33 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   }
   async function load(id:string,confirmed:Pending|null=null) {
     const base='/api/v1/sections/'+id;
-    const [s,i,v,h]=await Promise.all([api<Section>(base),api<Item[]>(base+'/items'),api<Inputs>(base+'/inputs'),api<View[]>(base+'/calculations')]);
-    if(s.inputRevision!==v.inputRevision) throw new Error('读取期间工程发生变化，请重试');
-    if(s.tenantId!==identity.tenantId||s.projectId!==project.id)throw new Error('INVALID_SECTION_SCOPE');
-    const q=await api<Quota[]>('/api/v1/standards/'+s.configurationId+'/quotas');
+    // A failed refresh must not leave the previous current result actionable.
+    if(section?.id===id){setNeedsRefresh(true);setReport(null);}
+    const changed=()=>new Error('读取期间工程或计算结果发生变化，请重试');
+    // Read the revision before fetching any dependent input. The final section
+    // check alone cannot detect an earlier item read or a same-revision rerun.
+    const s=await api<Section>(base);
+    if(s.id!==id||s.tenantId!==identity.tenantId||s.projectId!==project.id)throw new Error('INVALID_SECTION_SCOPE');
+    const [i,v,h,q]=await Promise.all([api<Item[]>(base+'/items'),api<Inputs>(base+'/inputs'),api<View[]>(base+'/calculations'),api<Quota[]>('/api/v1/standards/'+s.configurationId+'/quotas')]);
+    if(v.sectionId!==id||v.inputRevision!==s.inputRevision||v.configurationId!==s.configurationId||
+      v.pricePlanVersionId!==s.pricePlanVersionId||v.ratePlanVersionId!==s.ratePlanVersionId)throw changed();
+    const itemIds=new Set(i.map(row=>row.id));
+    if(itemIds.size!==i.length||v.resources.some(row=>!itemIds.has(row.itemId)))throw changed();
     const check=await api<Section>(base);
-    if(check.inputRevision!==s.inputRevision||check.calculationState!==s.calculationState)throw new Error('读取期间工程发生变化，请重试');
+    if(check.id!==s.id||check.tenantId!==s.tenantId||check.projectId!==s.projectId||check.inputRevision!==s.inputRevision||
+      check.calculationState!==s.calculationState||check.configurationId!==s.configurationId||
+      check.pricePlanVersionId!==s.pricePlanVersionId||check.ratePlanVersionId!==s.ratePlanVersionId)throw changed();
+    // History is bounded and runs are immutable. Compare both ordered views
+    // so a new current run at the same revision/state is not mistaken for
+    // the earlier current result. This is a consistency check, not a DB snapshot.
+    const latest=await api<View[]>(base+'/calculations');
+    const historyKey=(rows:View[])=>JSON.stringify(rows.map(({run,current,calculationState})=>[run.runId,run.inputRevision,run.status,current,calculationState]));
+    if(historyKey(h)!==historyKey(latest))throw changed();
+    const current=latest.filter(row=>row.current);
+    if(latest.some(row=>row.run.sectionId!==id||row.calculationState!==s.calculationState)||
+      current.length!==(s.calculationState==='VALID'?1:0)||
+      current.some(({run})=>run.status!=='SUCCESS'||run.inputRevision!==s.inputRevision||run.configurationId!==s.configurationId||
+        run.pricePlanVersionId!==s.pricePlanVersionId||run.ratePlanVersionId!==s.ratePlanVersionId))throw changed();
     // Acquire only after the real authorization and section read checks.
     // A sibling without the lease may read server state, not the shared draft.
     const owned=await lease.acquire(key(id));
