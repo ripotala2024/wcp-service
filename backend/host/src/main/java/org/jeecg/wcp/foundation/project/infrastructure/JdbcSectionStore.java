@@ -20,13 +20,14 @@ public class JdbcSectionStore implements SectionStore {
         rs.getString("project_id"),rs.getString("name"),rs.getString("professional"),rs.getString("stage"),
         rs.getString("input_revision"),rs.getString("status"),rs.getString("calculation_state"),
         rs.getString("profile_version_id"),rs.getString("price_id"),rs.getString("rate_id"));
-    // Initial plan versions are immutable. Later input saves must introduce an explicit adoption pointer.
+    // Current reads use explicit adoption pointers; creation receipts retain initial versions.
     private static final String SCOPED="""
         SELECT s.*,price.id AS price_id,rate.id AS rate_id
           FROM wcp_section s
           JOIN wcp_project_grant g ON g.tenant_id=s.tenant_id AND g.project_id=s.project_id
-          JOIN wcp_section_plan_version price ON price.tenant_id=s.tenant_id AND price.section_id=s.id AND price.plan_kind='PRICE' AND price.revision=1
-          JOIN wcp_section_plan_version rate ON rate.tenant_id=s.tenant_id AND rate.section_id=s.id AND rate.plan_kind='RATE' AND rate.revision=1
+          JOIN wcp_section_adoption a ON a.tenant_id=s.tenant_id AND a.section_id=s.id
+          JOIN wcp_section_plan_version price ON price.tenant_id=s.tenant_id AND price.section_id=s.id AND price.plan_kind='PRICE' AND price.revision=a.price_revision
+          JOIN wcp_section_plan_version rate ON rate.tenant_id=s.tenant_id AND rate.section_id=s.id AND rate.plan_kind='RATE' AND rate.revision=a.rate_revision
          WHERE s.tenant_id=? AND g.user_id=?
         """;
     @Override public void lockAuthorizedBudgetProject(int tenant,String user,String projectId) {
@@ -49,7 +50,7 @@ public class JdbcSectionStore implements SectionStore {
         if(!receipt.name().equals(name)||!receipt.configurationId().equals(config))
             throw new ProjectFailure(ProjectFailure.Kind.COMMAND_CONFLICT);
         // Use a locking read: the authorization lock and receipt may follow a concurrent commit.
-        var original=db.query(SCOPED+" AND s.id=? FOR UPDATE",ROW,tenant,user,receipt.sectionId());
+        var original=db.query(SCOPED.replace("price.revision=a.price_revision","price.revision=1").replace("rate.revision=a.rate_revision","rate.revision=1")+" AND s.id=? FOR UPDATE",ROW,tenant,user,receipt.sectionId());
         if(original.size()!=1) throw new ProjectFailure(ProjectFailure.Kind.FORBIDDEN);
         var s=original.get(0);
         return Optional.of(new Section(s.id(),s.tenantId(),s.projectId(),receipt.name(),"COASTAL","BUDGET","0","DRAFT",
@@ -61,6 +62,7 @@ public class JdbcSectionStore implements SectionStore {
             id,tenant,projectId,config,name);
         db.update("INSERT INTO wcp_section_plan_version(id,tenant_id,section_id,plan_kind,revision,state) VALUES(?,?,?,'PRICE',1,'EMPTY'),(?,?,?,'RATE',1,'EMPTY')",
             price,tenant,id,rate,tenant,id);
+        db.update("INSERT INTO wcp_section_adoption(tenant_id,section_id) VALUES(?,?)",tenant,id);
         db.update("INSERT INTO wcp_section_create_receipt(tenant_id,project_id,user_id,command_id,request_name,profile_version_id,section_id) VALUES(?,?,?,?,?,?,?)",
             tenant,projectId,user,commandId,name,config,id);
         return new Section(id,Integer.toString(tenant),projectId,name,"COASTAL","BUDGET","0","DRAFT","NOT_CALCULATED",config,price,rate);

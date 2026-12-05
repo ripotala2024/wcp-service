@@ -52,6 +52,8 @@ public class JdbcItemStore implements ItemStore {
             next,tenant,sectionId,Long.parseLong(revision))!=1) throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
         db.update("INSERT INTO wcp_section_item(id,tenant_id,section_id,profile_version_id,quota_id,adopted_revision) VALUES(?,?,?,?,?,?)",
             item,tenant,sectionId,config,quota,next);
+        db.update("INSERT INTO wcp_resource_instance(id,tenant_id,section_id,item_id,profile_version_id,quota_id,line_no) SELECT UUID(),?,?,?,?,?,line_no FROM wcp_quota_consumption WHERE profile_version_id=? AND quota_id=?",
+            tenant,sectionId,item,config,quota,config,quota);
         db.update("INSERT INTO wcp_item_adopt_receipt(tenant_id,section_id,user_id,command_id,expected_revision,quota_id,item_id,result_revision) VALUES(?,?,?,?,?,?,?,?)",
             tenant,sectionId,user,command,Long.parseLong(revision),quota,item,next);
         return new Adoption(item,sectionId,config,quota,Long.toString(next));

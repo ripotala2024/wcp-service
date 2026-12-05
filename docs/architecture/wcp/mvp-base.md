@@ -378,3 +378,13 @@ API 候选细化：GET /api/v1/standards/configurations；POST /api/v1/projects/
 API：GET /api/v1/standards/{configId}/quotas（可选 q 字面包含搜索，最多 100）；GET /api/v1/standards/{configId}/quotas/{quotaId} 返回标准基数、单位、资源耗量/基价、版本和来源；GET /api/v1/sections/{sectionId}/items（最多 100）；POST 同路径严格 commandId/expectedRevision/quotaId。工程及 grant 锁定、回执优先、修订 CAS、独立 UUID item、写入与回执同事务；同键同请求即使修订前进仍返回原响应，同键异请求 409，旧修订的新命令 409。仅采用原始不可变标准引用，未填写 quantity 为 NULL，不预填零或自动计算；资源实例身份、数量/价率覆盖及当前方案指针随下一次输入保存接入。工程读取现阶段通过独立 items 列表组合，不宣称完整造价书页面已实现。复用 ProjectAccess 与 grant，拒绝跨企业、同企业无授权、撤权重放；边缘白名单新增精确路径。健康检查 V004，ready 保持 503 FOUNDATION_INCOMPLETE。
 
 新增真实 HTTP 断言：合成标准查询/版本/资源值、参考配置拒绝、重复主动套额不同实例、同命令并发与历史重放、修订冲突、空数量、授权、撤权及数据库数量。原项目、工程、浏览器断言保留；工程初始数量断言调整为一条未修改 A 工程及一条 revision=3 工程，反映真实套额写入。新候选 CI 未运行完成，新增断言 NOT_RUN；不宣称 AC-02/03/09/13 整体通过。下一步验证新增候选，接入数量/价格/费率原子保存及纯 BigDecimal 核价，后续补浏览器首链和历史追踪。D-041、AD-002、Draft 状态不变；完整原生机械回执、冷评审、生产许可未放行。
+
+## 21. 标准套额实测及工程输入原子保存增量（2026-12-05）
+
+固定候选 `000be668eaeeaf0f4004cbf138588c224fe7f17d` [push CI 47484907987](https://github.com/ripotala2024/wcp-service/actions/runs/47484907987) job 145564197022、[PR CI 47484913383](https://github.com/ripotala2024/wcp-service/actions/runs/47484913383) job 145564213762 均三个 job success；原始日志各确认 V004 首次/重复迁移（SHA-256 c87cfed7d0f67bcca0ef835245391cc5626f53e7ec1eac01a146c888158b2da0），45 项项目 HTTP、33 项单位工程 HTTP、35 项定额/套额 HTTP、10 项原项目 Chromium、真实持久化和拒绝无副作用、STOP_CONFIRMED 与 LIMITED_RUNTIME_PASS。完整首链未完成。
+
+本轮 V005 不改旧迁移。新增独立资源实例（按同工程、同子目、标准消耗行引用，既有子目回填；新套额同事务创建）、显式价率采用指针、不可变工程价格与费率版本输入、原子保存回执。初始空版本不等于标准基价；价格由用户显式采用/覆盖，未采用为 NULL，标准基价只读。费率仅支持合成 FEE-DEMO，ENABLED 以 0—1 十进制比例输入，DISABLED 无数值，MISSING 无记录，合法零单独保留。输入保存不启用行业核价。价格修改复制旧版本快照到新版本，费率修改产生独立新版本，数量单独保存到子目；当前指针同事务更新。历史创建回执仍返回初始价率版本。当前数据量小，复制价率快照为可逆研发实现，未验证大规模工程性能。
+
+新增 GET /api/v1/sections/{sectionId}/inputs，返回当前修订、精确价率版本、资源实例及其标准/采用价格和费率状态；PATCH 同路径严格 commandId/expectedRevision/changes，支持 SET_QUANTITY（itemId/unit/value）、SET_PRICE（resourceInstanceId/value）、SET_RATE（feeCode/state/value）；数量/价格可显式 null 清除，最多 100 项互异目标，十进制字符串最多 16 位整数、8 位小数，禁止浮点数、负数、超精度和单位错配。此精度仅研发存储界限，不是行业舍入规范。批次规范化排序及十进制标准化后 SHA-256 幂等指纹；先锁工程与授权、先检查回执再检查修订、校验所有目标后原子保存，成功增加一次修订；当前未计算状态保持 NOT_CALCULATED，否则 STALE。跨工程目标无有效引用而拒绝，跨租户/无授权/撤权拒绝读取或重放。未实现浏览器断网草稿、独占编辑、多费率规则或通用管理界面。
+
+新增真实 HTTP 与 DB 断言：独立资源、缺值与零、批量保存、非法目标原子拒绝、版本指针及历史回执、价率复制、并发重放、权限。保留前轮 HTTP/浏览器断言，调整最终持久化数量预期与本轮真实写入一致。新候选未实测，新增断言 NOT_RUN；仍 503 FOUNDATION_INCOMPLETE。下一步核验 CI 后接入纯 BigDecimal 合成核价、运行冻结与追踪，再完成真实浏览器首链；不把合成结果当 AC-14 行业金标。D-041、AD-002、Draft、Harness 固定版本不变；原生机械复验、完整 dev-debug/v2 回执、独立冷评审、生产信任/许可未闭合。

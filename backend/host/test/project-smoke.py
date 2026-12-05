@@ -185,3 +185,58 @@ deny("ITEM_REVOKED_REPLAY",adopt("adopt-1","0"),(403,))
 deny("ITEM_REVOKED_READ",call(ip,token=a,tenant=91001),(403,))
 fixture_sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+str(uuid.UUID(first["id"]))+"','wcp_mvp_a');")
 print("WCP-ITEM TOTAL",count,"assertions",flush=True)
+
+count=0
+inp=section_path(s)+"/inputs"
+initial=success("INPUT_READ_INITIAL",call(inp,token=a,tenant=91001))
+mark("INPUT_INDEPENDENT_RESOURCES",len(initial["resources"])==9 and len({v["id"] for v in initial["resources"]})==9 and all(v.get("adoptedPrice") is None for v in initial["resources"]))
+mark("INPUT_INITIAL_MISSING",initial["fee"]["state"]=="MISSING" and initial["fee"].get("value") is None)
+by_item=[v for v in initial["resources"] if v["itemId"]==i1["itemId"]]
+material=next(v for v in by_item if v["resourceId"]=="DEMO-MATERIAL")
+def quantity(item,value,unit="m3"):
+    return {"type":"SET_QUANTITY","itemId":item,"value":value,"unit":unit}
+def price(resource,value):
+    return {"type":"SET_PRICE","resourceInstanceId":resource,"value":value}
+def fee(state,value):
+    return {"type":"SET_RATE","feeCode":"FEE-DEMO","state":state,"value":value}
+def save(cmd,rev,changes,token=a,tenant=91001,path=inp):
+    return call(path,"PATCH",{"commandId":cmd,"expectedRevision":rev,"changes":changes},token,tenant)
+batch=[quantity(i1["itemId"],"250"),quantity(i2["itemId"],"0"),*[price(v["id"],v["basePrice"]) for v in by_item],fee("ENABLED","0.10")]
+deny("INPUT_STALE",save("stale","2",batch),(409,))
+deny("INPUT_VIEWER",save("view","3",batch,token=viewer),(403,))
+deny("INPUT_UNGRANTED",save("other","3",batch,token=other),(403,))
+deny("INPUT_FOREIGN",save("foreign","3",batch,path=section_path(t)+"/inputs"),(403,))
+deny("INPUT_WRONG_UNIT",save("unit","3",[quantity(i1["itemId"],"99","m2")]),(400,))
+deny("INPUT_NUMERIC_NOT_STRING",save("float","3",[quantity(i1["itemId"],12.5)]),(400,))
+deny("INPUT_EXCESS_SCALE",save("scale","3",[quantity(i1["itemId"],"0.123456789")]),(400,))
+deny("INPUT_DUPLICATE_TARGET",save("dup","3",[quantity(i1["itemId"],"1"),quantity(i1["itemId"],"2")]),(400,))
+deny("INPUT_ATOMIC_INVALID_TARGET",save("atomic","3",[quantity(i1["itemId"],"999"),price(str(uuid.uuid4()),"1")]),(400,))
+mark("INPUT_REJECT_NO_EFFECT",success("INPUT_UNCHANGED",call(inp,token=a,tenant=91001))==initial)
+one=success("INPUT_SAVE",save("save1","3",batch))
+mark("INPUT_SAVE_REVISION",one["inputRevision"]=="4" and one["pricePlanVersionId"]!=initial["pricePlanVersionId"] and one["ratePlanVersionId"]!=initial["ratePlanVersionId"])
+after=success("INPUT_REOPEN",call(inp,token=a,tenant=91001))
+mark("INPUT_PRICE_AND_RATE",after["inputRevision"]=="4" and after["fee"]["state"]=="ENABLED" and after["fee"]["value"]=="0.1" and {v["resourceId"]:v["adoptedPrice"] for v in after["resources"] if v["itemId"]==i1["itemId"]}=={"DEMO-LABOR":"100","DEMO-MATERIAL":"30","DEMO-MACHINE":"200"})
+st,body=call(ip,token=a,tenant=91001)
+mark("INPUT_QUANTITY_DISTINCT",st==200 and [v.get("quantity") for v in body["data"]]==["250","0",None])
+mark("INPUT_CANONICAL_REPLAY",success("INPUT_REPLAY",save("save1","3",list(reversed(batch))))==one)
+deny("INPUT_COMMAND_CONFLICT",save("save1","3",[fee("ENABLED","0")]),(409,))
+two=success("INPUT_CHANGE_PRICE_ZERO_RATE",save("save2","4",[price(material["id"],"32"),fee("ENABLED","0")]))
+zero=success("INPUT_ZERO_READ",call(inp,token=a,tenant=91001))
+mark("INPUT_ZERO_RATE_NOT_DISABLED",two["inputRevision"]=="5" and zero["fee"]["state"]=="ENABLED" and zero["fee"]["value"]=="0")
+mark("INPUT_PRICE_COPY",next(v for v in zero["resources"] if v["id"]==material["id"])["adoptedPrice"]=="32" and next(v for v in zero["resources"] if v["id"]==material["id"])["basePrice"]=="30" and all(v.get("adoptedPrice") is not None for v in zero["resources"] if v["itemId"]==i1["itemId"]))
+with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    replies=list(pool.map(lambda _: save("save3","5",[fee("DISABLED",None)]),range(2)))
+three=success("INPUT_PARALLEL_1",replies[0]); four=success("INPUT_PARALLEL_2",replies[1])
+mark("INPUT_PARALLEL_SAME",three==four and three["inputRevision"]=="6" and three["pricePlanVersionId"]==two["pricePlanVersionId"])
+last=success("INPUT_DISABLED_READ",call(inp,token=a,tenant=91001))
+mark("INPUT_DISABLED_DISTINCT",last["fee"]["state"]=="DISABLED" and last["fee"].get("value") is None)
+mark("INPUT_OLD_RECEIPT_FROZEN",success("INPUT_OLD_REPLAY",save("save1","3",batch))==one)
+mark("INPUT_SECTION_POINTER",success("INPUT_SECTION_READ",call(section_path(s),token=a,tenant=91001))["ratePlanVersionId"]==three["ratePlanVersionId"])
+mark("INPUT_CREATE_RECEIPT_FROZEN",success("INPUT_CREATE_REPLAY",create_section(first,a,91001,"same"))==s)
+deny("INPUT_FOREIGN_READ",call(section_path(t)+"/inputs",token=a,tenant=91001),(403,))
+deny("INPUT_UNGRANTED_READ",call(inp,token=other,tenant=91001),(403,))
+fixture_sql("DELETE FROM wcp_project_grant WHERE tenant_id=91001 AND user_id='wcp_mvp_a' AND project_id='"+str(uuid.UUID(first["id"]))+"';")
+deny("INPUT_REVOKED_REPLAY",save("save1","3",batch),(403,))
+deny("INPUT_REVOKED_READ",call(inp,token=a,tenant=91001),(403,))
+fixture_sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+str(uuid.UUID(first["id"]))+"','wcp_mvp_a');")
+print("WCP-INPUT TOTAL",count,"assertions",flush=True)

@@ -7,6 +7,7 @@ import org.jeecg.common.constant.CommonConstant;
 import org.jeecg.wcp.foundation.project.application.ProjectFailure;
 import org.jeecg.wcp.foundation.project.application.SectionService;
 import org.jeecg.wcp.foundation.project.application.ItemService;
+import org.jeecg.wcp.foundation.project.application.InputService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +20,8 @@ import org.springframework.web.bind.annotation.*;
 public class SectionController {
     private final SectionService service;
     private final ItemService items;
-    public SectionController(SectionService service,ItemService items) { this.service=service; this.items=items; }
+    private final InputService inputs;
+    public SectionController(SectionService service,ItemService items,InputService inputs) { this.service=service; this.items=items; this.inputs=inputs; }
     @GetMapping("/standards/configurations")
     public Map<String,Object> configurations(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query) {
@@ -71,6 +73,21 @@ public class SectionController {
             !(body.get("commandId") instanceof String command)||!(body.get("expectedRevision") instanceof String revision)||
             !(body.get("quotaId") instanceof String quota)) throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
         return response(items.adopt(tenant,section,command,revision,quota));
+    }
+    @GetMapping("/sections/{sectionId}/inputs")
+    public Map<String,Object> inputs(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String section) {
+        validate(token,query); return response(inputs.read(tenant,section));
+    }
+    @PatchMapping("/sections/{sectionId}/inputs")
+    public Map<String,Object> save(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String section,
+        @RequestBody Map<String,Object> body) {
+        validate(token,query);
+        if(!body.keySet().equals(Set.of("commandId","expectedRevision","changes"))||
+            !(body.get("commandId") instanceof String command)||!(body.get("expectedRevision") instanceof String revision))
+            throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        return response(inputs.save(tenant,section,command,revision,body.get("changes")));
     }
     private static Map<String,Object> response(Object data) { return Map.of("data",data,"requestId",UUID.randomUUID().toString()); }
     private static void validate(String token,Map<String,String> query) {
