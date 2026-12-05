@@ -1029,3 +1029,15 @@ Git compare f920f42b4298357b46a84c7f175f39e047f512e9 以前实施 1ad1dbcb2683ea
 ### 87.1. 前端声明诊断修复（候选）
 
 固定 260655185b153fc60a894a358ac9b384477631ef [47557673764](https://github.com/ripotala2024/wcp-service/actions/runs/47557673764) frontend145791535415 未通过严格类型门禁；锁文件仍为原ab533ec...，可见98条vendor诊断均为既有集合子集，原始工具日志未完整展示后续应用诊断。复核新表单决策状态的默认字段与类型已知对象展开存在潜在TS2783重复覆盖，改为仅在旧对象不存在时使用默认值；增加原typecheck失败时应用诊断优先输出，保持原152条精确锁定vendor例外及严格应用检查，不全局skipLibCheck、不改锁。待固定候选复验，不假称已定位所有错误。
+
+### 86.2. V012、来源费率桥接及工作台历史原生验证（2026-12-06）
+
+固定预备 c049b2630c58b139d12d272c286dc41335a4387d [Foundation 47557427242](https://github.com/ripotala2024/wcp-service/actions/runs/47557427242) attempt1 三job成功；原始宿主145790778923：V012首次/重复迁移、旧717 HTTP/141 Chromium回归、新个人归档8 HTTP、新来源费率6 HTTP、普通参考新增2 Chromium；合计731 HTTP/集成、143 Chromium。真数据库逐字节回读、并发命令单胜者、旧历史不变、跨租户/用户及viewer写拒绝、篡改拒绝、实际双内核、固定V011源行/候选/金额与审阅引用绑定、计0/不计、陈旧拒绝、无正式工程写入；STOP_CONFIRMED及临时存储清理通过。前候选 Maven超时、边缘白名单缺项和首次失败证据保留。
+
+### 87.2. 来源费率工作台及严格前端门禁复核
+
+固定 260655185b153fc60a894a358ac9b384477631ef [47557673764](https://github.com/ripotala2024/wcp-service/actions/runs/47557673764)：宿主145791535528成功，731 HTTP/集成与146 Chromium（含新增3项来源费率工作台实测）、V012重复迁移及停止/清理通过；frontend145791535415失败，全工作流失败，不能作为整候选PASS。修正决策对象重复覆盖后 15158a0889eef4cfd063ec8d16356eec3f9b757b [47558199600](https://github.com/ripotala2024/wcp-service/actions/runs/47558199600) frontend145793174047实际锁定152条vendor例外、严格应用类型检查及构建成功，core145793174326成功，当前宿主145793174334仍运行，固定SHA组合验证未闭合，保留独立run结果并在实施候选四工作流重新验证。 未放宽类型门禁。原真实来源blob结构统计：[ordinary-rate-source-observation.json](evidence/ordinary-rate-source-observation.json)：11普通费码各一个叶项目、共1428单元（581显式零值），不据此推断费态、适用性或有效率优先级；仅connector形态统计非真实native验证。
+
+### 88. V012普通参考数据库归档与来源费率工作台进入实施候选
+
+前实施 8ca57eda65c2c17cecca5075fb7f0cc9de52c15d Foundation [Push 47555820054](https://github.com/ripotala2024/wcp-service/actions/runs/47555820054) / [PR 47555823517](https://github.com/ripotala2024/wcp-service/actions/runs/47555823517) 双轮三job成功：各253 Java、11 Node、14 Python、717 HTTP/集成、141 Chromium及V001–V011；Expression [Push 47555819995](https://github.com/ripotala2024/wcp-service/actions/runs/47555819995) / [PR 47555823520](https://github.com/ripotala2024/wcp-service/actions/runs/47555823520) 各5017 Java、15 Node全部成功，归档 [verification-8ca57ed.json](evidence/verification-8ca57ed.json)，历史原版门禁回归追加本候选。Git compare 15158a0889eef4cfd063ec8d16356eec3f9b757b 相对父实施 ahead6/behind0，23文件仅候选宿主构建和V012、参考API/存储、原普通参考纯计算复用、表达式输入指纹公开、精确边缘路由、工作台、测试/CI与实施记录。采用原预备tree，新增证据及本说明；独立Foundation/Expression Push/PR需重新通过，不能继承父候选或预备的结果。QLExpress 4.1.4 固定依赖仅加入一次性候选JEECG构建，正式 JDK-only 核价和工程结果/采用/出具行为不变；V012个人留存沿用create许可、只准本人当前租户读，非正式生产留存策略。来源费率工作台仅只读预览，完整固定源选择决策数据库归档尚未实现，不能误归入手填历史。三项真实授权源native仍NOT_RUN，真实26费行/17表达式审阅、费率适用与专业重算、行业精度及G05、完整视觉/辅助技术、独立审查、真实分支保护/生产信任均阻断正式dev-verify。D-041/AD-002 PROPOSED不变，不合并。
