@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 container=${1:?usage: MYSQL_PWD=... bash backend/host/migrate-dev.sh <mysql-container>}
 : "${MYSQL_PWD:?migration credential required}"
 export MYSQL_PWD
+# Never apply this disposable root migration to an arbitrary existing container.
+test "$(docker inspect --format '{{index .Config.Labels "wcp.disposable"}}' "$container")" = true || { echo 'refusing non-disposable container' >&2; exit 1; }
 sql() { docker exec -i -e MYSQL_PWD "$container" mysql -uroot --batch --skip-column-names --default-character-set=utf8mb4 jeecg-boot "$@"; }
 # Validate the host schema is installed before making WCP changes.
 test "$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='sys_tenant'")" = 1
