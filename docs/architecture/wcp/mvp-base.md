@@ -604,3 +604,11 @@ RV-02 统一 ItemStore.MAX_ITEMS=100，在既有授权工程行锁及回执/修�
 本候选仅修 RV-03：按固定 visual-contract.md 的应用内弹层约定，新增可访问 HTML dialog/React 确认组件（非 window.confirm/alert/prompt），明确标题及描述，默认取消焦点，Escape 取消，关闭时恢复原触发器焦点（仍存在且可用时），单一待确认动作，不点击确认则不执行。工作台离开、冲突重新应用/放弃及清除本地会话使用同一组件；主页面通过工作台句柄请求退出，工作台请求进行中不得直接退出；有仅内存草稿/非保存待确认命令则明确提示可能丢失，已持久化增量和保存回执仍按账号隔离保留。保留浏览器 beforeunload 的系统离页保护（仅存储失败等原条件），不把它当作应用内确认弹层。无新业务模块、无自动保存变更、无服务器/API/数据库改动。
 
 扩展原 draft-smoke 真实 Chromium：仅测试注入 localStorage 写失败，关闭/退出取消保留内存值并恢复焦点；待确认保存 journal 在取消退出及确认退出时保持；原冲突流程分别取消放弃、重新应用后核对原 journal 与服务器值，再通过应用弹窗明确确认重新应用；禁止出现原生 confirm/alert/prompt；保留原断网、丢响应、跨账号、冲突及数据库最终计数。新测试尚未运行，RV-03 未关闭；完整视觉/辅助技术、自动保存、真实原生来源/AC-14、独立 review 仍待闭合。D-041、AD-002 PROPOSED、Draft 不变。预备候选在父 CI 仍活动时不快进实施分支，以免取消父验收。
+
+## 47. RV-01/02 双轮回归闭合与 RV-03 登录测试同步候选（2026-12-05）
+
+固定 `ed099b6c2a30dbf0cc052745b084b8a35a7485a7` [push 47522784808](https://github.com/ripotala2024/wcp-service/actions/runs/47522784808) attempt 1 / [PR 47522789915](https://github.com/ripotala2024/wcp-service/actions/runs/47522789915) attempt 2 均三 job success，PR attempt 1 Maven 429 保留。原始 host 145682587951 / 145683676016 各351 HTTP/集成（339+12容量）、76 Chromium（71+5回读）、计算/套额确认后回读失败保护与恢复、实际100/101边界及并发、原回执重放、数据库无重复/超限、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS。RV-01/02 专项修复已实测通过，待正式独立复审，不表示行业/交付放行。
+
+固定 RV-03 候选 `6cdefaf5d7891492844e98f8610c6a6df8e2dded` [push 47524076164](https://github.com/ripotala2024/wcp-service/actions/runs/47524076164) / [PR 47524080362](https://github.com/ripotala2024/wcp-service/actions/runs/47524080362) core/frontend success、host failure。原始 host 145686538220 / 145686550364 均完成旧240 HTTP、基础10与工作台35 Chromium；draft-smoke 实际通过 LOGIN、VOLATILE_DRAFT_CANCEL_AND_FOCUS、OFFLINE_SAVE_JOURNAL、SESSION_EXIT_PRESERVES_PENDING_JOURNAL，随后约20s TimeoutError、count=4。未取得其他账号重登、冲突确认及后续全部回归证据。原失败仅 e.name，无法唯一定位；不将部分通过标为整个 RV-03 PASS。
+
+静态定位最强假设：新退出场景 clear() 会主动 refreshCaptcha()，原 signIn 随即 page.goto 并监听任意 randomImage 响应，旧页面请求可能与新页面 challenge/image 不一致；现有日志不足以确定具体超时点。最小修改限 draft-smoke 登录辅助：退出已到登录表单时不额外导航；其他场景先完成导航及初始验证码呈现，再显式刷新一次，等待该真实 GET 响应、返回图片与 DOM 完全一致并加载，随后原 Redis 测试专用验证码与真实登录/授权流程；增加登录 HTTP/业务成功断言、固定阶段及失败源码行（不输出验证码、图像、响应正文、令牌或原异常）。不改应用、登录接口、会话机制、业务预期或超时，不减少原草稿与焦点验证。新候选待 CI 实测；RV-03 尚未关闭；D-021 自动保存不在失败修复中叠加。真实来源原生回读、AC-14、完整视觉与独立 review 仍未闭合，D-041、AD-002 PROPOSED、Draft 不变。

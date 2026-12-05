@@ -8,25 +8,48 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.WCP_PLAYWRIGHT_MODULE);
 const base = 'http://127.0.0.1:4173';
 const browser = await chromium.launch({ headless: true });
-let count = 0;
+let count = 0,stage='INITIAL';
+function step(label){stage=label;console.log('WCP-DRAFT STEP',label);}
 function pass(label) { count++; console.log('WCP-BROWSER', label, 'PASS'); }
-async function signIn(page, user, tenant) {
-  const pending = page.waitForResponse(r => r.url().includes('/jeecg-boot/sys/randomImage/') && r.status() === 200);
-  await page.goto(base);
-  const response = await pending;
+async function signIn(page, user, tenant, alreadyAtLogin=false) {
+  step('LOGIN_PAGE_'+user);
+  // The explicit exit action already loaded a fresh login form. Avoid a
+  // concurrent navigation while that form's CAPTCHA request is in flight.
+  // For other login/reopen paths first finish navigating, then explicitly
+  // refresh the CAPTCHA on the new document and use only that response.
+  if(!alreadyAtLogin)await page.goto(base);
+  await page.getByRole('heading',{name:'登录',exact:true}).waitFor();
+  const image=page.getByRole('img',{name:'登录验证码'});
+  await image.waitFor({state:'visible'});
+  await page.waitForFunction(()=>{const img=document.querySelector('img[alt="登录验证码"]');return Boolean(img?.complete&&img.naturalWidth>0);});
+  step('CAPTCHA_REFRESH_'+user);
+  const pending=page.waitForResponse(r=>r.url().includes('/jeecg-boot/sys/randomImage/')&&r.request().method()==='GET'&&r.status()===200);
+  await page.getByRole('button',{name:'刷新',exact:true}).click();
+  const response=await pending;
+  const captchaImage=(await response.json()).result;
+  assert.equal(typeof captchaImage,'string');
+  await page.waitForFunction(expected=>{const img=document.querySelector('img[alt="登录验证码"]');return img?.getAttribute('src')===expected&&img.complete&&img.naturalWidth>0;},captchaImage);
   const key = new URL(response.url()).pathname.split('/').at(-1);
   const prefix = createHash('md5').update(key + process.env.WCP_SIGNATURE_SECRET).digest('hex');
   const keys = execFileSync('docker', ['exec', 'wcp-mvp-redis', 'redis-cli', '--scan', '--pattern', prefix + '*'], { encoding: 'utf8' }).trim().split('\n');
   assert.equal(keys.length, 1);
   const code = keys[0].slice(prefix.length);
   assert.match(code, /^[a-z0-9]{4}$/);
+  step('CAPTCHA_READY_'+user);
   await page.getByRole('img', { name: '登录验证码' }).waitFor();
   assert.equal(await page.getByRole('img', { name: '登录验证码' }).evaluate(i => i.complete && i.naturalWidth > 0), true);
   await page.getByLabel('账号').fill(user);
   await page.getByLabel('密码').fill(process.env.WCP_PROBE_PASSWORD);
   await page.getByLabel('企业 ID').fill(tenant);
   await page.getByLabel('验证码', { exact: true }).fill(code);
+  step('SUBMIT_LOGIN_'+user);
+  const submitted=page.waitForResponse(r=>r.url().includes('/jeecg-boot/sys/login')&&r.request().method()==='POST');
   await page.getByRole('button', { name: '登录', exact: true }).click();
+  const loginResponse=await submitted;
+  const loginBody=await loginResponse.json();
+  assert.equal(loginResponse.status(),200);
+  assert.equal(loginBody.success,true);
+  step('WAIT_PROJECT_LIST_'+user);
   await page.getByRole('heading', { name: '项目列表' }).waitFor();
   pass('LOGIN_' + user);
 }
@@ -93,11 +116,11 @@ try {
   assert.deepEqual(await journal(page),pending);pass('SESSION_EXIT_PRESERVES_PENDING_JOURNAL');
   // Same browser origin, same granted project, different verified account: no draft restore.
   sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) SELECT tenant_id,id,'wcp_mvp_other' FROM wcp_project WHERE tenant_id=91001 AND name='Synthetic browser project'");grant=true;
-  await signIn(page,'wcp_mvp_other','91001');await open(page);
+  await signIn(page,'wcp_mvp_other','91001',true);step('OPEN_OTHER_ACCOUNT_PROJECT');await open(page);
   assert.equal(await value(page),'250');assert.equal(await page.getByRole('button',{name:'重试原命令'}).count(),0);
   assert.equal((await journal(page)).commandId,pending.commandId);pass('OTHER_ACCOUNT_DRAFT_ISOLATION');
   sql(revoke);grant=false;
-  await signIn(page,'wcp_mvp_a','91001');await open(page);
+  await signIn(page,'wcp_mvp_a','91001');step('REOPEN_PENDING_PROJECT');await open(page);
   assert.equal(await value(page),'300');assert.equal((await journal(page)).commandId,pending.commandId);pass('REOPEN_PENDING_DRAFT');
   await page.getByRole('button',{name:'重试原命令'}).click();await saved(page);
   assert.equal(await value(page),'300');assert.equal(await journal(page),null);pass('RETRY_SAVED');
@@ -123,6 +146,7 @@ try {
   await page.getByRole('heading',{name:'草稿修订冲突'}).waitFor();assert.equal(await value(page),'700');
   const conflict=await journal(page);assert.equal(conflict.changes[0].value,'600');assert.equal(conflict.commandId,null);
   assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);pass('REVISION_CONFLICT_NO_OVERWRITE');
+  step('CONFLICT_CONFIRM_CANCEL');
   const discard=page.getByRole('button',{name:'放弃本地草稿',exact:true});
   await cancelDialog(discard,'确认放弃本地草稿');
   assert.deepEqual(await journal(page),conflict);assert.equal(await value(page),'700');
@@ -138,5 +162,9 @@ try {
   assert.equal(await journal(page),null);pass('EXPLICIT_REAPPLY');
   assert.equal(nativeConfirmCount,0);pass('NO_NATIVE_CONFIRM_ALERT_PROMPT');
   console.log('WCP-DRAFT TOTAL',count,'assertions');
-} catch(e){console.error('WCP-DRAFT FAIL after',count,'assertions:',e.name);process.exitCode=1;}
+} catch(e){
+  const sourceLine=String(e.stack??'').match(/draft-smoke\.mjs:(\d+):(\d+)/);
+  console.error('WCP-DRAFT FAIL after',count,'assertions:',e.name,'stage='+stage,'line='+(sourceLine?.[1]??'unknown'));
+  process.exitCode=1;
+}
 finally{if(grant)sql(revoke);if(second)await second.close();await browser.close();}
