@@ -41,3 +41,6 @@ sql -e "SELECT id,tenant_id,section_id,input_revision FROM wcp_calc_run LIMIT 0;
 
 apply V007 migrations/V007__reference_snapshot.sql
 sql -e "SELECT tenant_id,configuration_id,quota_code,evidence_kind,payload_sha256,payload FROM wcp_reference_snapshot LIMIT 0"
+
+apply V008 migrations/V008__section_edit_lease.sql
+sql -e "SELECT tenant_id,section_id,fence,owner_user_id,client_id,lease_id,expires_at FROM wcp_section_edit_lease LIMIT 0"
