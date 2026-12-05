@@ -23,7 +23,8 @@ const candidates=[
   '70ddc8fdabf30c967d5e3d8686457ee86d3efa33',
   'd00578bd857aa195b4e27194683cd3f0910a6cbb',
   '6dc219fbd6ddb006a304ca3ec25a2dd0d61b2c65',
-  '8667a5cfbd4909e54444c16ccb77d897de98d99a'
+  '8667a5cfbd4909e54444c16ccb77d897de98d99a',
+  '2ca5a66e7a40dfc3088615826baf35b533fbe843'
 ];
 const plugin=resolve(repo,'backend/host/tools/harness-pinned');
 const cli=resolve(plugin,'contracts/evidence/validate-evidence.mjs');
