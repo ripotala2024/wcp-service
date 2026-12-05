@@ -45,3 +45,5 @@ python3 backend/host/tools/g05-intake.py compare /authorized/g05-bundle /authori
 ````
 
 重开 JSON 由独立授权读取获得，字段严格为 scope、versions、inputSha256、candidateSha、runId、metrics（全部非 report 指标）。机械检查实际生成报表文件和实际重开 JSON 的 SHA256，分别核对候选、输入、运行身份及所有非报表指标；不从声明的编号推定重开成功。实际报表字段提取仍须独立验证，不能仅凭哈希证明其内容正确。比较机械验证绑定、指标完整、单位/精度/舍入元数据及精确十进制或显示文本，不使用浮点容差。默认仅输出计数，不打印工程身份、费率、金额、原文件路径。MECHANICALLY_COMPLETE_ONLY 或 MECHANICAL_MATCH_ONLY 都不代表旧软件正确、授权真实、完整运行或 AC-14通过。差异必须保留独立期望并依据专家裁决解释；不修改期望凑通过。原生源回读仍按现有 WCP_VERIFY_PINNED_REFERENCE=1 与授权目录命令执行。普通CI仅作者构造机制反例。
+
+证据物理隔离：源包 manifest 与七类源文件必须为不同实际文件（拒绝同一 inode 的硬链接）；observed、generated report、reopened 三者也须不同且不得复用任一源文件。独立复制后内容相同并不自动拒绝，因为真实输出可能相同，但仍须独立实际运行证据。输入、期望及重开 JSON 以本次解析的同一字节校验已声明 SHA256；所有哈希读取核查有界普通文件身份、长度和读前后元数据。仍要求操作者提供冻结、受授权的本地目录；此不是恶意并发篡改/硬件取证防护或独立来源真实性证明。

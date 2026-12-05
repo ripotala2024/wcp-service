@@ -2,10 +2,12 @@
 import copy
 import importlib.util
 import json
+import os
 import pathlib
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location("g05_intake", pathlib.Path(__file__).with_name("g05-intake.py"))
 g = importlib.util.module_from_spec(spec)
@@ -120,6 +122,49 @@ class G05Test(unittest.TestCase):
         self.write_bundle()
         self.reopened_path.write_text("{}")
         self.rejects(self.compare, "REOPENED_DIGEST_MISMATCH")
+    def test_source_hardlink_alias_rejected(self):
+        legacy = self.root / self.manifest["files"]["legacy_report"]["name"]
+        approval = self.root / self.manifest["files"]["approval_record"]["name"]
+        approval.unlink()
+        os.link(legacy, approval)
+        self.manifest["files"]["approval_record"]["sha256"] = g.hash_file(approval)
+        self.write_json(self.root / "manifest.json", self.manifest)
+        self.rejects(lambda:g.intake(self.root), "SOURCE_ARTIFACTS_NOT_DISTINCT")
+
+    def test_observed_report_cannot_reuse_frozen_source(self):
+        legacy = self.root / self.manifest["files"]["legacy_report"]["name"]
+        self.observed["reportSha256"] = g.hash_file(legacy)
+        self.write_json(self.observed_path, self.observed)
+        self.rejects(lambda:g.compare(self.root, self.observed_path, CANDIDATE, legacy, self.reopened_path),
+                     "OBSERVATION_REUSES_SOURCE_ARTIFACT")
+        self.report_path.unlink()
+        os.link(legacy, self.report_path)
+        self.rejects(self.compare, "OBSERVATION_REUSES_SOURCE_ARTIFACT")
+        # Separate physical files may legitimately have identical output bytes.
+        self.report_path.unlink()
+        self.report_path.write_bytes(legacy.read_bytes())
+        self.assertEqual(self.compare()["status"], "MECHANICAL_MATCH_ONLY")
+
+    def test_observed_artifacts_hardlink_alias_rejected(self):
+        self.report_path.unlink()
+        os.link(self.reopened_path, self.report_path)
+        self.observed["reportSha256"] = g.hash_file(self.report_path)
+        self.write_json(self.observed_path, self.observed)
+        self.rejects(self.compare, "OBSERVED_ARTIFACTS_NOT_DISTINCT")
+
+    def test_parse_exact_bytes_bound_to_input_digest(self):
+        path = self.root / self.manifest["files"]["input_snapshot"]["name"]
+        original_hash = g.hash_file
+        def change_after_hash(p):
+            result = original_hash(p)
+            if p == path:
+                modified = copy.deepcopy(self.inputs)
+                modified["quantity"] = "251"
+                self.write_json(path, modified)
+            return result
+        with patch.object(g, "hash_file", side_effect=change_after_hash):
+            self.rejects(lambda:g.intake(self.root), "ARTIFACT_DIGEST_MISMATCH")
+
     def test_reopened_comparison(self):
         self.reopened["metrics"][0]["value"] = "0.01"
         self.write_json(self.reopened_path, self.reopened)
