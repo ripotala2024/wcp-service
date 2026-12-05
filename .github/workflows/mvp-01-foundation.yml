@@ -1,7 +1,7 @@
 name: WCP MVP-01 foundation
 on:
   push:
-    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host, prep/mvp-01-reference-run-ui, prep/mvp-01-ordinary-rate-host, prep/mvp-01-ordinary-rate-ui, prep/mvp-01-source-rate-archive, prep/mvp-01-source-rate-archive-ui, prep/mvp-01-authorized-source-rate-run, prep/mvp-01-source-rate-hardening, prep/mvp-01-reference-evidence-capture, prep/mvp-01-g05-reference-diagnostics]
+    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host, prep/mvp-01-reference-run-ui, prep/mvp-01-ordinary-rate-host, prep/mvp-01-ordinary-rate-ui, prep/mvp-01-source-rate-archive, prep/mvp-01-source-rate-archive-ui, prep/mvp-01-authorized-source-rate-run, prep/mvp-01-source-rate-hardening, prep/mvp-01-reference-evidence-capture, prep/mvp-01-g05-reference-diagnostics, prep/mvp-01-reference-report]
     paths: ['backend/**','frontend/**','docs/architecture/wcp/evidence/**','.github/workflows/mvp-01-foundation.yml']
   pull_request:
     branches: [main]
@@ -53,6 +53,8 @@ jobs:
           node --check backend/host/test/ordinary-reference-browser-smoke.mjs
           node --check backend/host/test/ordinary-reference-run-smoke.mjs
           node --check backend/host/test/ordinary-rate-bound-smoke.mjs
+          node --check backend/host/test/ordinary-reference-report-helper.mjs
+          python3 -m py_compile backend/host/tools/ordinary-reference-report-check.py
           node --check backend/host/test/ordinary-rate-bound-browser-smoke.mjs
           node --check backend/host/test/authorized-source-rate-run-smoke.mjs
           node --check backend/host/tools/source-reference-evidence.mjs

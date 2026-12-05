@@ -5,6 +5,8 @@ import java.util.UUID;
 import org.jeecg.common.constant.CommonConstant;
 import org.jeecg.wcp.foundation.project.application.ProjectFailure;
 import org.jeecg.wcp.foundation.standards.application.OrdinaryReferenceRunService;
+import org.jeecg.wcp.foundation.standards.application.OrdinaryReferenceReportXlsx;
+import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +28,18 @@ public class OrdinaryReferenceRunController {
     public ResponseEntity<Map<String,Object>> read(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("id") String id){
         validate(token,query);return ok(service.read(tenant,id,false));
+    }
+    @GetMapping("/{id}/reference-report.xlsx")
+    public ResponseEntity<byte[]> report(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("id") String id){
+        validate(token,query);
+        var r=service.report(tenant,id);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(OrdinaryReferenceReportXlsx.MIME))
+            .header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff")
+            .header("Content-Disposition","attachment; filename=\"wcp-reference-only-"+r.runId()+".xlsx\"")
+            .header("X-WCP-Reference-Report-Version",OrdinaryReferenceReportXlsx.VERSION)
+            .header("X-WCP-Reference-Run-Id",r.runId()).header("X-WCP-Reference-Receipt-Sha256",r.receiptSha256())
+            .header("X-WCP-Reference-Report-Sha256",r.sha256()).contentLength(r.bytes().length).body(r.bytes());
     }
     @PostMapping("/create/{kind}")
     public ResponseEntity<Map<String,Object>> create(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,

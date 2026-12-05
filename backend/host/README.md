@@ -117,3 +117,7 @@ bash backend/host/verify-dev-runtime.sh /path/to/fresh-jeecg-checkout
 node backend/host/tools/source-reference-evidence.mjs verify /authorized/evidence/<sha256>.json <sha256> <实际构建提交SHA>
 ```
 使用独立保管的预期摘要/候选；验证数据完整性、原始字节与独立请求身份，并不证明HTTP真实性或审批真实性（这些仍依赖受信运行环境及独立审查），不等同数字签名、正式G05 observation或报表，不主动上传。输出目录为显式受信私人POSIX路径，原证据不允许覆盖，生产级存储、授权分发及保留期未批准。
+
+### 个人参考历史明细 XLSX（候选）
+
+已留存的 V012/V013 本人历史记录支持 GET `/api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs/{id}/reference-report.xlsx`。固定版本 WCP-ORDINARY-REFERENCE-XLSX-1，七个表含冻结运行/指纹、资源与明确排除伪行、16费项、实际选择来源、节点/依赖/表达式。只读冻结记录，不重算、不查现行源、不正式出具；金额/数量/百分数/标识均精确文本，避免Excel公式和二进制数值转换。客户端核对运行及回执、实际文件SHA256/格式版本；文件名明确reference-only。行业单价、正式报表及独立专项/设备输出未提供。普通CI以独立Python实际OOXML全量回读与授权测试验证，不构成Excel/Office完整视觉或G05验收。

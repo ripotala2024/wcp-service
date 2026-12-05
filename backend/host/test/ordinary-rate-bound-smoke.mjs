@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {report as original} from './rate-reference-fixture.mjs';
+import {requestReferenceReport,checkReferenceReport} from './ordinary-reference-report-helper.mjs';
 import {captureEvidence,readHttpResponse,readDisposableArchive,publishEvidence,verifyEvidenceFile,checkoutRevision} from '../tools/source-reference-evidence.mjs';
 import {mkdtempSync,realpathSync,chmodSync,rmSync,statSync,readFileSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -150,6 +151,14 @@ try{
   assert.equal((await save({...command,expectedInputSha256:'f'.repeat(64)})).status,409);
   assert.equal((await req(archiveRoot+'/create/SYNTHETIC_TEST',a,'91001','POST',{commandId:command.commandId,scenario:manual})).status,409);
   mark('SOURCE_ARCHIVE_EXACT_BYTES_AND_CROSS_ORIGIN_IDEMPOTENCE');
+  stage='SOURCE_REPORT';
+  const frozenReport=await requestReferenceReport(id,a);
+  checkReferenceReport(frozenReport,archived);
+  assert.deepEqual((await requestReferenceReport(id,a)).raw,frozenReport.raw);
+  assert.equal((await requestReferenceReport(id,other)).status,403);
+  assert.equal((await requestReferenceReport(id,view)).status,403);
+  assert.equal((await requestReferenceReport(id,b,'91002')).status,403);
+  mark('SOURCE_REFERENCE_REPORT_ALL_ROWS_AND_SCOPE');
   stage='SOURCE_HISTORY';
   assert.deepEqual(ok(await get(id)),archived);
   assert.deepEqual(ok(await get(id+'/replay',a,'91001','POST')),{...archived,replayed:true});
@@ -167,6 +176,7 @@ try{
     assert.deepEqual(ok(await save()),archived);
     assert.deepEqual(ok(await get(id)),archived);
     assert.deepEqual(ok(await get(id+'/replay',a,'91001','POST')),{...archived,replayed:true});
+    assert.deepEqual((await requestReferenceReport(id,a)).raw,frozenReport.raw);
   }finally{
     setReport(fixtureText);
     sql("UPDATE wcp_reference_snapshot SET payload=JSON_SET(payload,'$.resources[0].basePrice','2') WHERE tenant_id=91001 AND quota_code='TEST-REF-001';");
@@ -177,7 +187,7 @@ try{
     const hex=sql("SELECT HEX("+col+") FROM wcp_ordinary_reference_run WHERE id='"+id+"';");
     assert.match(hex,/^[0-9A-F]+$/);
     sql("UPDATE wcp_ordinary_reference_run SET "+col+"=X'00' WHERE id='"+id+"';");
-    try{assert.equal((await get(id)).status,422);assert.equal((await save()).status,422);}
+    try{assert.equal((await get(id)).status,422);assert.equal((await requestReferenceReport(id,a)).status,422);assert.equal((await save()).status,422);}
     finally{sql("UPDATE wcp_ordinary_reference_run SET "+col+"=UNHEX('"+hex+"') WHERE id='"+id+"';");}
   }
   assert.deepEqual(ok(await get(id)),archived);
@@ -217,6 +227,9 @@ try{
     const reopened=await get(fullId),replayed=await get(fullId+'/replay',a,'91001','POST');
     assert.deepEqual(ok(reopened),full);assert.deepEqual(ok(replayed),{...full,replayed:true});
     assert.deepEqual(ok(await save(lcCommand)),full);
+    const fullReport=await requestReferenceReport(fullId,a);
+    checkReferenceReport(fullReport,full);
+    assert.deepEqual((await requestReferenceReport(id,a)).raw,frozenReport.raw);
     const dir=realpathSync(mkdtempSync(join(tmpdir(),'wcp-source-evidence-')));chmodSync(dir,0o700);
     try{
       const candidateSha=checkoutRevision(),bundle=captureEvidence({kind:'SYNTHETIC_TEST',candidateSha,authorizedScenario:null,

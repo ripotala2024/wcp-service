@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
+import {requestReferenceReport,checkReferenceReport} from './ordinary-reference-report-helper.mjs';
 let stage='LOGIN',count=0;
 const mark=s=>{count++;console.log('WCP-ORDINARY-REFERENCE-RUN',s,'PASS');};
 const base='http://127.0.0.1:18081',root='/api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs';
@@ -60,6 +61,18 @@ try{
   assert.equal(runs(),initial+1);
   assert.equal(sql("SELECT COUNT(*) FROM wcp_ordinary_reference_run WHERE id='"+id+"' AND SHA2(scenario_bytes,256)=scenario_sha256 AND SHA2(plan_bytes,256)=plan_artifact_sha256 AND SHA2(input_bytes,256)=input_artifact_sha256 AND SHA2(receipt_bytes,256)=receipt_sha256;"),'1');
   mark('NATIVE_HOST_DUAL_KERNEL_DB_EXACT_BYTES');
+  stage='REFERENCE_REPORT';
+  const oldReport=await requestReferenceReport(id,a,tenant);
+  checkReferenceReport(oldReport,archived);
+  assert.deepEqual((await requestReferenceReport(id,a,tenant)).raw,oldReport.raw);
+  assert.equal((await requestReferenceReport(id,other,tenant)).status,403);
+  assert.equal((await requestReferenceReport(id,view,tenant)).status,403);
+  assert.equal((await requestReferenceReport(id,b,'91002')).status,403);
+  assert.ok([401,403].includes((await requestReferenceReport(id,null,tenant)).status));
+  assert.equal((await requestReferenceReport(id,a,tenant,'?tenantId=91002')).status,400);
+  assert.equal((await requestReferenceReport(id,a,tenant,'','POST')).status,403);
+  assert.equal((await requestReferenceReport(id,a,tenant,'/extra')).status,403);
+  mark('MANUAL_REFERENCE_REPORT_ALL_ROWS_AND_SCOPE');
   stage='RETRY';
   assert.deepEqual(ok(await create()),archived);
   assert.equal((await create({...body,scenario:{...scenario,quantity:'251'}})).status,409);
@@ -88,6 +101,9 @@ try{
   assert.notEqual(newer.run.scenarioSha256,archived.run.scenarioSha256);
   assert.equal(newer.run.planSha256,archived.run.planSha256);
   assert.deepEqual(ok(await get('/'+id)),archived);
+  const newReport=await requestReferenceReport(newer.run.id,a,tenant);
+  checkReferenceReport(newReport,newer);assert.notDeepEqual(newReport.raw,oldReport.raw);
+  assert.deepEqual((await requestReferenceReport(id,a,tenant)).raw,oldReport.raw);
   mark('NEW_SCENARIO_PRESERVES_HISTORY');
   stage='SOURCE_CHANGED';
   sql("UPDATE wcp_reference_snapshot SET payload=JSON_SET(payload,'$.resources[0].basePrice','2.1') WHERE tenant_id=91001 AND quota_code='TEST-REF-001';");
@@ -95,6 +111,7 @@ try{
     assert.equal((await create({commandId:randomUUID(),scenario})).status,409);
     assert.deepEqual(ok(await create()),archived);
     assert.deepEqual(ok(await get('/'+id+'/replay',a,tenant,'POST')),{...archived,replayed:true});
+    assert.deepEqual((await requestReferenceReport(id,a,tenant)).raw,oldReport.raw);
   }finally{sql("UPDATE wcp_reference_snapshot SET payload=JSON_SET(payload,'$.resources[0].basePrice','2') WHERE tenant_id=91001 AND quota_code='TEST-REF-001';");}
   mark('HISTORICAL_REPLAY_DOES_NOT_READ_LIVE_QUOTA');
   stage='TAMPER';
@@ -103,6 +120,7 @@ try{
   sql("UPDATE wcp_ordinary_reference_run SET receipt_bytes=X'00' WHERE id='"+id+"';");
   try{
     assert.equal((await get('/'+id)).status,422);
+    assert.equal((await requestReferenceReport(id,a,tenant)).status,422);
     assert.equal((await create()).status,422);
   }finally{sql("UPDATE wcp_ordinary_reference_run SET receipt_bytes=UNHEX('"+receipt+"') WHERE id='"+id+"';");}
   assert.deepEqual(ok(await get('/'+id)),archived);mark('ARCHIVE_CORRUPTION_BLOCKED');

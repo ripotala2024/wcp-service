@@ -97,6 +97,18 @@ public class OrdinaryReferenceRunService {
         return reopen(scope,store.find(scope,id).orElseThrow(OrdinaryReferenceRunService::forbidden),replay);
     }
 
+    public record ReferenceReport(String runId,String receiptSha256,String sha256,byte[] bytes){}
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public ReferenceReport report(String tenant,String id){
+        var scope=access.require(tenant,false);
+        if(!uuid(id))throw invalid();
+        var detail=reopen(scope,store.find(scope,id).orElseThrow(OrdinaryReferenceRunService::forbidden),false);
+        try{
+            byte[] bytes=OrdinaryReferenceReportXlsx.write(detail);
+            return new ReferenceReport(id,detail.run().receiptSha256(),hash(bytes),bytes);
+        }catch(IllegalArgumentException|java.io.UncheckedIOException e){throw unavailable();}
+    }
+
     @Transactional(isolation=Isolation.REPEATABLE_READ)
     public Detail create(String tenant,String kind,String body){
         var scope=access.require(tenant,true);
