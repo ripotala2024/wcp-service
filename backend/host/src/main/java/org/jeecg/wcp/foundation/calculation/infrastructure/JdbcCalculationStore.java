@@ -80,6 +80,23 @@ public class JdbcCalculationStore implements CalculationStore {
             tenant,r.sectionId(),r.runId(),r.runId());
         return r;
     }
+    @Override public List<View> list(int tenant,String user,String sectionId) {
+        Integer allowed=db.queryForObject("""
+            SELECT COUNT(*) FROM wcp_section s JOIN wcp_project_grant g
+            ON g.tenant_id=s.tenant_id AND g.project_id=s.project_id
+            WHERE s.tenant_id=? AND g.user_id=? AND s.id=?
+            """,Integer.class,tenant,user,sectionId);
+        if(!Integer.valueOf(1).equals(allowed)) throw new ProjectFailure(ProjectFailure.Kind.FORBIDDEN);
+        return db.query("""
+            SELECT r.*,s.calculation_state,CASE WHEN c.run_id=r.id AND s.input_revision=r.input_revision
+              AND s.calculation_state='VALID' THEN 1 ELSE 0 END AS is_current
+            FROM wcp_calc_run r JOIN wcp_section s ON s.tenant_id=r.tenant_id AND s.id=r.section_id
+            JOIN wcp_project_grant g ON g.tenant_id=s.tenant_id AND g.project_id=s.project_id
+            LEFT JOIN wcp_section_current_result c ON c.tenant_id=s.tenant_id AND c.section_id=s.id
+            WHERE r.tenant_id=? AND g.user_id=? AND r.section_id=?
+            ORDER BY is_current DESC,r.created_at DESC,r.id DESC LIMIT 100
+            """,(rs,n)->new View(ROW.mapRow(rs,n),rs.getBoolean("is_current"),rs.getString("calculation_state")),tenant,user,sectionId);
+    }
     @Override public View read(int tenant,String user,String runId) {
         var found=db.query(SCOPED+" AND r.id=?",ROW,tenant,user,runId);
         if(found.size()!=1) throw new ProjectFailure(ProjectFailure.Kind.FORBIDDEN);

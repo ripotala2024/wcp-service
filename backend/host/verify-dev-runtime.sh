@@ -174,6 +174,11 @@ test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_grant')" = 4
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_create_receipt')" = 4
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project WHERE tenant_id=91001 AND name='Synthetic browser project'")" = 1
 echo 'WCP-BROWSER DATABASE_COUNT PASS'
+node backend/host/test/workbench-smoke.mjs
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE name='Synthetic browser coastal section' AND input_revision=3 AND calculation_state='VALID'")" = 1
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_calc_run')" = 9
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_section_current_result')" = 2
+echo 'WCP-WORKBENCH DATABASE_COUNT PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15

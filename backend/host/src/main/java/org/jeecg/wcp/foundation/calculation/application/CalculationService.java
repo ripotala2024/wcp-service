@@ -72,6 +72,10 @@ public class CalculationService {
         return runs.persist(scope.tenant(),scope.user(),command,run,frozen,result);
     }
     @Transactional(readOnly=true)
+    public List<CalculationStore.View> list(String tenant,String section) {
+        var scope=access.require(tenant,false); return runs.list(scope.tenant(),scope.user(),id(section));
+    }
+    @Transactional(readOnly=true)
     public CalculationStore.View read(String tenant,String run) {
         var scope=access.require(tenant,false); return runs.read(scope.tenant(),scope.user(),id(run));
     }

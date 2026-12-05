@@ -91,6 +91,11 @@ public class SectionController {
             throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
         return response(inputs.save(tenant,section,command,revision,body.get("changes")));
     }
+    @GetMapping("/sections/{sectionId}/calculations")
+    public Map<String,Object> calculations(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String section) {
+        validate(token,query); return response(calculations.list(tenant,section));
+    }
     @PostMapping("/sections/{sectionId}/calculations")
     public ResponseEntity<Map<String,Object>> calculate(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String section,

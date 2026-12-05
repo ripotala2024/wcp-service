@@ -1,0 +1,79 @@
+import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+
+// Test-only pinned Playwright installed outside the application lockfile.
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.WCP_PLAYWRIGHT_MODULE);
+const base = 'http://127.0.0.1:4173';
+const browser = await chromium.launch({ headless: true });
+let count = 0;
+function pass(label) { count++; console.log('WCP-BROWSER', label, 'PASS'); }
+async function signIn(page, user, tenant) {
+  const pending = page.waitForResponse(r => r.url().includes('/jeecg-boot/sys/randomImage/') && r.status() === 200);
+  await page.goto(base);
+  const response = await pending;
+  const key = new URL(response.url()).pathname.split('/').at(-1);
+  const prefix = createHash('md5').update(key + process.env.WCP_SIGNATURE_SECRET).digest('hex');
+  const keys = execFileSync('docker', ['exec', 'wcp-mvp-redis', 'redis-cli', '--scan', '--pattern', prefix + '*'], { encoding: 'utf8' }).trim().split('\n');
+  assert.equal(keys.length, 1);
+  const code = keys[0].slice(prefix.length);
+  assert.match(code, /^[a-z0-9]{4}$/);
+  await page.getByRole('img', { name: '登录验证码' }).waitFor();
+  assert.equal(await page.getByRole('img', { name: '登录验证码' }).evaluate(i => i.complete && i.naturalWidth > 0), true);
+  await page.getByLabel('账号').fill(user);
+  await page.getByLabel('密码').fill(process.env.WCP_PROBE_PASSWORD);
+  await page.getByLabel('企业 ID').fill(tenant);
+  await page.getByLabel('验证码', { exact: true }).fill(code);
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.getByRole('heading', { name: '项目列表' }).waitFor();
+  pass('LOGIN_' + user);
+}
+
+const context=await browser.newContext({viewport:{width:1440,height:960}});
+const page=await context.newPage();page.setDefaultTimeout(20000);
+const projectName='Synthetic browser project', sectionName='Synthetic browser coastal section';
+async function openProject() {
+  await page.getByRole('row').filter({has:page.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
+  await page.getByLabel('单位工程名称').waitFor();
+}
+async function status(text) { await page.getByRole('status').filter({hasText:text}).waitFor(); }
+async function total(expected) { await page.waitForFunction(v=>document.querySelector('[data-testid="current-total"]')?.textContent===v,expected); }
+try {
+  await signIn(page,'wcp_mvp_a','91001');
+  await openProject();
+  await page.getByLabel('单位工程名称').fill(sectionName);
+  await page.getByRole('button',{name:'创建单位工程',exact:true}).click();
+  await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).waitFor();pass('REAL_SECTION');
+  await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).click();await status('已套额');
+  await page.getByLabel('工程量 1',{exact:true}).fill('250');pass('REAL_ADOPTION');
+  await page.getByRole('button',{name:'工料机单价',exact:true}).click();
+  await page.getByRole('button',{name:'采用全部标准基价'}).click();
+  await page.getByRole('button',{name:'施工取费',exact:true}).click();
+  await page.getByLabel('计取状态').selectOption('ENABLED');
+  await page.getByLabel('费率',{exact:true}).fill('0.10');
+  await page.getByRole('button',{name:'保存输入'}).click();await status('已保存');pass('REAL_SAVE');
+  await page.getByRole('button',{name:'执行计算'}).click();await total('385.00');pass('REAL_CALC_385');
+  await page.getByRole('button',{name:'工料机单价',exact:true}).click();
+  await page.getByLabel('采用价格 1 MATERIAL',{exact:true}).fill('32');
+  await page.getByRole('button',{name:'保存输入'}).click();await status('已保存');await total('—');pass('STALE_AFTER_SAVE');
+  await page.getByRole('button',{name:'执行计算'}).click();await total('396.00');pass('REAL_RECALC_396');
+  await page.getByRole('button',{name:'计算历史',exact:true}).click();
+  await page.getByRole('button',{name:'查看修订 2 过程'}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="trace-total"]')?.textContent==='385.00');pass('FROZEN_TRACE');
+  await signIn(page,'wcp_mvp_a','91001');await openProject();
+  await page.getByRole('option',{name:sectionName,exact:true}).waitFor({state:'attached'});
+  await page.getByLabel('单位工程',{exact:true}).selectOption({label:sectionName});
+  await total('396.00');pass('REOPEN_RESULT_FROM_DB');
+  await page.getByRole('button',{name:'造价书',exact:true}).click();
+  assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'250');pass('REOPEN_INPUT_FROM_DB');
+  await page.getByRole('button',{name:'计算历史',exact:true}).click();
+  await page.getByRole('button',{name:'查看修订 2 过程'}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="trace-total"]')?.textContent==='385.00');pass('REOPEN_HISTORY_FROM_DB');
+  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);pass('NO_PERSISTED_SESSION');
+  console.log('WCP-WORKBENCH TOTAL',count,'assertions');
+} catch(e) {
+  console.error('WCP-WORKBENCH FAIL after',count,'assertions:',e.name);
+  process.exitCode=1;
+} finally {await browser.close();}

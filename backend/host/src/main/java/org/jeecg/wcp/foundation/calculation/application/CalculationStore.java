@@ -16,6 +16,7 @@ public interface CalculationStore {
                  String factorFormula,String quantityFormula,String amountFormula,String feeFormula,String totalFormula,String roundingPolicy) {}
     Optional<Run> replay(int tenant,String user,String section,String command,String expected);
     Run persist(int tenant,String user,String command,Run run,List<SyntheticCalculator.Item> items,SyntheticCalculator.Result result);
+    List<View> list(int tenant,String user,String sectionId);
     View read(int tenant,String user,String runId);
     Trace trace(int tenant,String user,String runId);
 }
