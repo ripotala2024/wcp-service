@@ -18,7 +18,7 @@ bash backend/host/verify-dev-runtime.sh /tmp/wcp-jeecg
 
 正常顺序：系统 SQL 初始化 → 独立执行 `MYSQL_PWD` 环境变量下的 `bash backend/host/migrate-dev.sh <mysql-container>`（仅 disposable development DB）→ 设置 start-dev.sh 要求的 WCP_APP_PASSWORD、WCP_SIGNATURE_SECRET、WCP_MYSQL_PORT、WCP_REDIS_PORT、WCP_HTTP_PORT、WCP_UPLOAD_DIR → `bash backend/host/start-dev.sh <jar>` → SIGTERM 停止。凭据不写入仓库，启动脚本不将密码放在 java argv。上述临时迁移使用单操作者和 MySQL root；正式升级需要独立迁移账号、并发控制、最小运行账号权限和备份恢复门禁。不要在真实库使用实验脚本。
 
-V001—V006 顺序建立项目/授权、单位工程/合成配置、标准与独立套额、输入价率版本、计算冻结与结果。V003/V004 只初始化研发合成配置和数据，真实参考配置不可采用或核价；不初始化客户或真实工程。wcp_schema_migration 记录版本和 SHA-256，同版本重复执行检查摘要与必要列；摘要不一致失败。MySQL DDL 隐式提交，若表已创建而回执未写入，重试必须失败，先核查并恢复临时库，不用 IF NOT EXISTS 掩盖半迁移。此非完整迁移框架或生产迁移验收。
+V001—V008 顺序建立项目/授权、单位工程/合成配置、标准与独立套额、输入价率版本、计算冻结与结果、只读参考快照及单位工程编辑租约。V003/V004 只初始化研发合成配置和数据，真实参考配置不可采用或核价；不初始化客户或真实工程。wcp_schema_migration 记录版本和 SHA-256，同版本重复执行检查摘要与必要列；摘要不一致失败。MySQL DDL 隐式提交，若表已创建而回执未写入，重试必须失败，先核查并恢复临时库，不用 IF NOT EXISTS 掩盖半迁移。此非完整迁移框架或生产迁移验收。
 
 ## 健康契约
 
@@ -58,3 +58,23 @@ bash backend/host/verify-mvp-contract.sh /path/to/pinned-lingmiao-marketplace
 ```
 
 脚本要求 Harness 干净检出 b7b1f6fb743d6cfbe3339b5046d402001e2c9663，直接调用其原生只读 validator。默认 GitHub Actions 仓库 token 不假定有另一私有仓库权限，不引入新的跨库凭据。当前运行证据、机械复验、独立评审及行业验收状态以 mvp-base.md 后续实施记录为准。
+
+
+## 授权真实参考数据的原生回读验证（AC-03/06 部分缺口）
+
+普通 CI 仅运行独立合成参考夹具。实际原文件必须由有授权的操作人员在专用受控 Linux/Docker 研发环境中显式提供，不配置普通 CI 的跨私库 token，不把源文件、映射报告、数据库卷或 HTTP 原始响应作为工件上传。运行前确认源仓库权属、该环境的数据存放及清理范围，禁止在已有业务容器、生产服务器或共享 Docker daemon 上执行。
+
+前置：按上文安装固定工具链，WCP 固定候选干净检出，使用 fresh JEECG checkout 完成宿主构建，并设置 WCP_PLAYWRIGHT_MODULE。授权源目录来自固定私有仓库 ripotala2024/wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc 的 `发布数据/标准规则-v0`，只读取 reference-import.mjs 锁定的五个原文件；不得把 Excel 另存、编码转换或重新拼接的文件视为原始 blob。
+
+```sh
+# 在已授权的专用 runner 上，以实际本地目录替换占位路径。
+# 不使用 set -x，不单独调用会打印真实映射正文的 reference-import CLI。
+test -d "/path/to/authorized/wcp-docs/发布数据/标准规则-v0"
+WCP_VERIFY_PINNED_REFERENCE=1 \
+WCP_AUTHORIZED_REFERENCE_DIR="/path/to/authorized/wcp-docs/发布数据/标准规则-v0" \
+bash backend/host/verify-dev-runtime.sh /tmp/wcp-jeecg
+```
+
+脚本仍从 disposable MySQL/Redis 开始，先完成合成业务回归，再验证固定文件 Git blob SHA-1、10248 的只读来源映射、真实 MySQL 持久化/重放、授权 HTTP 来源字段、跨企业/写入拒绝及禁止采用，最后检查停止和本次容器匿名数据卷移除。仅保留候选 SHA、固定阶段 PASS/BLOCKED、计数和必要脱敏诊断；若清理失败，应在该受控 runner 检查本次创建的资源，不执行全局 volume prune。容器/卷移除不是物理介质安全擦除证明。
+
+验收判据：命令 exit 0，`WCP-REFERENCE-ROUNDTRIP REFERENCE_ONLY TOTAL 7 assertions`、`WCP-REFERENCE REAL_PINNED_STORAGE_AND_HTTP PASS (reference only)`、`WCP-RUNTIME STOP_CONFIRMED PASS`、`WCP-RUNTIME DISPOSABLE_STORAGE_REMOVED PASS` 都实际出现。任一失败或缺失仍 NOT_RUN/BLOCKED，不使用合成日志代替真实来源证据。即使成功也只闭合本次固定参考记录的来源回读，不自动启用真实标准核价或宣告 AC-14 行业黄金样本通过。
