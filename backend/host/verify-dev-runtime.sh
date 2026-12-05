@@ -238,6 +238,18 @@ test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_resource')" = 3
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE profile_version_id='REF-COASTAL-BUDGET-01'")" = 0
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item WHERE quota_id IN ('10248','TEST-REF-001')")" = 0
 echo 'WCP-REFERENCE ROUNDTRIP_NO_ADOPTION PASS'
+# New regression probes run after the original final revision/pointer checks.
+node backend/host/test/readback-failure-smoke.mjs
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE name='Synthetic browser coastal section' AND input_revision=15 AND calculation_state='STALE'")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run r JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic browser coastal section'")" = 12
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item i JOIN wcp_section s ON s.id=i.section_id WHERE s.name='Synthetic browser coastal section'")" = 2
+echo 'WCP-READBACK-FAILURE DATABASE_NO_DUPLICATE_WRITE PASS'
+python3 backend/host/test/item-capacity-smoke.py
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item i JOIN wcp_section s ON s.id=i.section_id WHERE s.name='Synthetic capacity boundary section'")" = 100
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_resource_instance i JOIN wcp_section s ON s.id=i.section_id WHERE s.name='Synthetic capacity boundary section'")" = 300
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_item_adopt_receipt i JOIN wcp_section s ON s.id=i.section_id WHERE s.name='Synthetic capacity boundary section'")" = 100
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE name='Synthetic capacity boundary section' AND input_revision=100 AND calculation_state='NOT_CALCULATED'")" = 1
+echo 'WCP-CAPACITY DATABASE_NO_OVERFLOW_OR_DUPLICATE PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15

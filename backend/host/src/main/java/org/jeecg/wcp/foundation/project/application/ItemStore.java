@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.jeecg.wcp.foundation.project.domain.SectionItem;
 
 public interface ItemStore {
+    int MAX_ITEMS=100;
     record LockedSection(String configurationId,String revision) {}
     record Adoption(String itemId,String sectionId,String configurationId,String quotaId,String inputRevision) {}
     LockedSection lock(int tenant,String user,String sectionId);

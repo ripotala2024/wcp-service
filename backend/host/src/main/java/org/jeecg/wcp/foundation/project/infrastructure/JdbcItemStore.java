@@ -24,8 +24,13 @@ public class JdbcItemStore implements ItemStore {
         if(rows.size()!=1) throw new ProjectFailure(ProjectFailure.Kind.FORBIDDEN);
         return rows.get(0);
     }
-    @Override public List<SectionItem> list(int tenant,String user,String sectionId) { return listBounded(tenant,user,sectionId,100); }
-    @Override public List<SectionItem> listForCalculation(int tenant,String user,String sectionId) { return listBounded(tenant,user,sectionId,101); }
+    @Override public List<SectionItem> list(int tenant,String user,String sectionId) {
+        var rows=listForCalculation(tenant,user,sectionId);
+        // Explicitly reject legacy over-limit sections rather than hiding items.
+        if(rows.size()>MAX_ITEMS) throw new ProjectFailure(ProjectFailure.Kind.CALCULATION_LIMIT);
+        return rows;
+    }
+    @Override public List<SectionItem> listForCalculation(int tenant,String user,String sectionId) { return listBounded(tenant,user,sectionId,MAX_ITEMS+1); }
     private List<SectionItem> listBounded(int tenant,String user,String sectionId,int limit) {
         return db.query("""
             SELECT i.* FROM wcp_section_item i JOIN wcp_section s ON s.tenant_id=i.tenant_id AND s.id=i.section_id
@@ -49,6 +54,12 @@ public class JdbcItemStore implements ItemStore {
         return Optional.of(new Adoption(r.item(),sectionId,r.config(),r.quota(),r.result()));
     }
     @Override public Adoption adopt(int tenant,String user,String sectionId,String command,String revision,String config,String quota) {
+        // ItemService already holds the authorized section row lock and has
+        // checked the original command receipt. Use a current locking read,
+        // not an older repeatable-read snapshot established during auth.
+        var existing=db.queryForList("SELECT id FROM wcp_section_item WHERE tenant_id=? AND section_id=? ORDER BY adopted_revision LIMIT ? FOR UPDATE",
+            String.class,tenant,sectionId,MAX_ITEMS);
+        if(existing.size()>=MAX_ITEMS) throw new ProjectFailure(ProjectFailure.Kind.CALCULATION_LIMIT);
         String item=UUID.randomUUID().toString(); long next=Math.addExact(Long.parseLong(revision),1);
         if(db.update("UPDATE wcp_section SET input_revision=?,calculation_state=CASE WHEN calculation_state='NOT_CALCULATED' THEN 'NOT_CALCULATED' ELSE 'STALE' END WHERE tenant_id=? AND id=? AND input_revision=?",
             next,tenant,sectionId,Long.parseLong(revision))!=1) throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);

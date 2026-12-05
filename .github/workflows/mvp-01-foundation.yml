@@ -27,7 +27,7 @@ jobs:
         run: |
           bash -n backend/host/verify-dev-runtime.sh
           bash -n backend/host/verify-mvp-contract.sh
-          python3 -m py_compile backend/host/test/calculation-lock-race.py backend/host/test/report-smoke.py
+          python3 -m py_compile backend/host/test/calculation-lock-race.py backend/host/test/report-smoke.py backend/host/test/item-capacity-smoke.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
@@ -42,6 +42,7 @@ jobs:
           node --check backend/host/tools/reference-store.mjs
           node --check backend/host/test/reference-storage-smoke.mjs
           node --check backend/host/test/reference-roundtrip-smoke.mjs
+          node --check backend/host/test/readback-failure-smoke.mjs
           node --test backend/host/tools/reference-import.test.mjs
       - name: Compile and test independent core
         run: |

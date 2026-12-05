@@ -165,6 +165,13 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
     if(c.type==='SET_PRICE')return inputs?.resources.find(i=>i.id===c.resourceInstanceId)?.adoptedPrice??'—';
     return (inputs?.fee.state??'—')+' '+(inputs?.fee.value??'—');
   }
+  async function reloadAfterCommitted(p:Pending,label:string) {
+    // A confirmed write and a refreshed read model are separate facts.
+    // Do not re-send a confirmed command, or expose an old result if GET fails.
+    setNeedsRefresh(true);setPending(null);setReport(null);
+    try {return await load(resultSection(p.path));}
+    catch {throw new Error('服务端已确认'+label+'，但回读失败，请从数据库重新读取');}
+  }
   async function execute(p:Pending) {
     setPending(p);
     try {
@@ -173,7 +180,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
         setPending(null);setSectionName('');await projectLoad();await load(created.id);
       } else if(p.kind==='calculate') {
         const result=await api<Run>(p.path,p.method,p.body);
-        setPending(null);const refreshed=await load(resultSection(p.path));
+        const refreshed=await reloadAfterCommitted(p,'计算');
         // A real older HTTP response may arrive after another editor has published.
         // Keep the refreshed current state authoritative; the returned trace is historical.
         const historical=refreshed.section.inputRevision!==result.inputRevision
@@ -187,7 +194,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
           // Keep the original command until the committed state has been read.
           await load(resultSection(p.path),true);setPending(null);setMessage('已保存');
         } else {
-          setPending(null);await load(resultSection(p.path));setMessage('已套额');
+          await reloadAfterCommitted(p,'套额');setMessage('已套额');
         }
       }
     } catch(err) {
@@ -201,7 +208,10 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
             await load(resultSection(p.path));
           }
         }
-      } else if(p.kind!=='save'&&err instanceof ApiError&&err.status>=400&&err.status<500)setPending(null);
+      } else if(p.kind!=='save'&&err instanceof ApiError&&err.status>=400&&err.status<500){
+        setPending(null);
+        if((p.kind==='adopt'||p.kind==='calculate')&&err.message==='REVISION_CONFLICT'){setNeedsRefresh(true);setReport(null);}
+      }
       throw err;
     }
   }

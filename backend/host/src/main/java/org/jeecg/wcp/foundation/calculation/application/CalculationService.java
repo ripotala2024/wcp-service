@@ -43,7 +43,7 @@ public class CalculationService {
             !config.adoptionAllowed()||!"SYNTH-RULE-1".equals(config.ruleVersion())||
             !"SYNTH-QUOTA-1".equals(config.quotaVersion())||!"SYNTH-RESOURCE-1".equals(config.resourceVersion())) throw unavailable();
         var source=items.listForCalculation(scope.tenant(),scope.user(),section);
-        if(source.size()>100) throw new ProjectFailure(ProjectFailure.Kind.CALCULATION_LIMIT);
+        if(source.size()>ItemStore.MAX_ITEMS) throw new ProjectFailure(ProjectFailure.Kind.CALCULATION_LIMIT);
         var snapshot=inputs.read(scope.tenant(),scope.user(),section);
         if(!expected.equals(snapshot.inputRevision())||!config.id().equals(snapshot.configurationId())) throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
         if(snapshot.resources().size()>300) throw new ProjectFailure(ProjectFailure.Kind.CALCULATION_LIMIT);
