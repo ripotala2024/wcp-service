@@ -1,7 +1,7 @@
 {
   "contractVersion": "blueprint-set/v1",
   "blueprintRef": "BLUEPRINT-WCP",
-  "sourceCommit": "0416bed99a453ec0aed1ecf5436ddd63941e2af2",
+  "sourceCommit": "6cc98f61878edd36e04a6ce1b74483935273616f",
   "artifacts": {
     "brief": "docs/product/wcp/product-brief.md",
     "prd": "docs/product/wcp/prd.md",
@@ -29,9 +29,9 @@
       "OVERLAY-global-error"
     ]
   },
-  "status": "DRAFT",
+  "status": "READY",
   "handoff": {
-    "next": "dev-doc",
-    "status": "落实已确认的功能优先次序，完成既有文档同步及整套蓝图校验/必要评审；mvp-base.md 为并行编制的实施草稿，不代表已获整套蓝图批准或运行验收。权限专项后置。"
+    "next": "dev-mvp",
+    "status": "D-041：2026-12-05 用户明确批准 WCP 开发基线（PR #1 6cc98f61878edd36e04a6ce1b74483935273616f）。原生清单、整套蓝图（含原型）、架构、稳定 ID 和 MVP 契约 PASS；语义自查已完成，独立冷评审因渠道不支持仍 NOT_RUN。READY 仅准入 dev-mvp；JEECG 仅开发候选、复杂权限专项后置但基本隔离保留，真实规则及运行/生产验收未批准。按 mvp-base.md V0.2 推进首条沿海预算业务闭环。"
   }
 }
