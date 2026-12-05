@@ -293,6 +293,8 @@ test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item i JOIN wcp_se
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item i JOIN wcp_section s ON s.id=i.section_id WHERE s.name='Synthetic capacity boundary section' AND i.adopted_revision=2 AND i.quantity=3")" = 1
 echo 'WCP-AUTOSAVE DATABASE_REVISIONS_AND_RECEIPTS PASS'
 python3 backend/host/test/section-lease-smoke.py
+python3 backend/host/test/project-summary-smoke.py
+node backend/host/test/project-summary-smoke.mjs
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15
