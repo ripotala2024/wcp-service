@@ -64,7 +64,38 @@ try {
   await page.getByLabel('工程量 1',{exact:true}).fill('249');pass('REAL_ADOPTION');
   await page.getByRole('button',{name:'专业表格',exact:true}).click();
   let cell=await openQuantityCell();assert.equal(await cell.inputValue(),'249');
-  await cell.fill('250');await cell.press('Enter');await cell.waitFor({state:'detached'});
+  await cell.fill('250');
+  // Let an actual 30-second heartbeat renew on the host, while deliberately
+  // holding its HTTP response. A healthy lease must not close the editor.
+  const renewPattern='**/api/v1/sections/*/edit-lease/renew';
+  let resumeRenew,observedRenew,rejectRenew,renewTimeout;
+  const renewGate=new Promise(resolve=>{resumeRenew=resolve;});
+  const seenRenew=new Promise((resolve,reject)=>{observedRenew=resolve;rejectRenew=reject;});
+  seenRenew.catch(()=>{});
+  const holdRenew=async route=>{
+    try{
+      const response=await route.fetch({maxRetries:0});
+      assert.equal(response.status(),200);
+      const original=route.request().postDataJSON(),renewed=(await response.json()).data;
+      assert.equal(renewed.leaseId,original.leaseId);assert.equal(renewed.fence,original.fence);
+      observedRenew();
+      await renewGate;
+      await route.fulfill({response});
+    }catch(err){rejectRenew(err);await route.abort('failed').catch(()=>{});}
+  };
+  await page.route(renewPattern,holdRenew);
+  try{
+    await Promise.race([seenRenew,new Promise((_,reject)=>{renewTimeout=setTimeout(()=>reject(new Error('HEARTBEAT_NOT_OBSERVED')),40000);})]);
+    await page.waitForTimeout(150);
+    assert.equal(await cell.isEnabled(),true);
+    assert.equal(await cell.inputValue(),'250');
+    assert.equal(await cell.evaluate(el=>document.activeElement===el),true);
+    const delivered=page.waitForResponse(r=>r.url().endsWith('/edit-lease/renew')&&r.request().method()==='POST');
+    resumeRenew();assert.equal((await delivered).status(),200);
+    assert.equal(await cell.isEnabled(),true);assert.equal(await cell.inputValue(),'250');
+    pass('BACKGROUND_LEASE_RENEW_PRESERVES_ACTIVE_EDITOR');
+  }finally{clearTimeout(renewTimeout);resumeRenew();await page.unroute(renewPattern,holdRenew);}
+  await cell.press('Enter');await cell.waitFor({state:'detached'});
   assert.equal(await page.getByLabel('专业表格工程量',{exact:true}).inputValue(),'250');
   const journal=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:draft:v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
   assert.equal(journal.length,1);assert.ok(journal[0].changes.some(c=>c.type==='SET_QUANTITY'&&c.value==='250'));
