@@ -1,6 +1,6 @@
 package org.jeecg.wcp.foundation.project.application;
 
-/** Internal transaction-bound lease store. No public write path is enabled by this candidate. */
+/** Transaction-bound lease store; all operations require server-resolved project scope. */
 public interface SectionEditLeaseStore {
     record Lease(String leaseId,String fence,String expiresAt) {}
     record Proof(String leaseId,String fence) {}
