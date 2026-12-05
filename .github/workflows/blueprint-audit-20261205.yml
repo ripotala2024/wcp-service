@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Verify validator bytes against fixed Harness source
         shell: bash
         run: |
@@ -48,5 +49,15 @@ jobs:
           run_check set node "$b/validate-blueprint-set.mjs" --brief "$p/product-brief.md" --prd "$p/prd.md" --feature-map "$p/feature-map.md" --architecture "$a/architecture.md" --contract "$p/blueprint-set.json" --prototype-baseline "$proto" --json
           run_check architecture node "$b/validate-blueprint.mjs" --input "$a/architecture.md" --json
           run_check mvp node "$m/validate-mvp-contract.mjs" --input "$a/mvp-base.md" --blueprint "$a/architecture.md" --prototype-baseline "$proto" --json
+          # The previous revision is the actual committed WCP four-artifact set.
+          prev="$(mktemp -d)"
+          git show cd102496dbba19fd5d92542251e2f3914d3d91bc:docs/product/wcp/product-brief.md > "$prev/product-brief.md"
+          git show cd102496dbba19fd5d92542251e2f3914d3d91bc:docs/product/wcp/prd.md > "$prev/prd.md"
+          git show cd102496dbba19fd5d92542251e2f3914d3d91bc:docs/product/wcp/feature-map.md > "$prev/feature-map.md"
+          git show cd102496dbba19fd5d92542251e2f3914d3d91bc:docs/architecture/wcp/architecture.md > "$prev/architecture.md"
+          run_check stable_ids node "$b/validate-blueprint-set.mjs" --brief "$p/product-brief.md" --prd "$p/prd.md" --feature-map "$p/feature-map.md" --architecture "$a/architecture.md" --contract "$p/blueprint-set.json" --prototype-baseline "$proto" --previous-root "$prev" --json
+          # Candidate compatibility is separate from the native result; the pinned gate stays failed.
+          run_check compatibility_regression node .audit/compat/architecture-id.test.mjs
+          run_check candidate_architecture node .audit/compat/validate-blueprint.mjs --input "$a/architecture.md" --json
           git diff --exit-code -- docs
           exit "$failed"
