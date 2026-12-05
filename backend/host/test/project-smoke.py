@@ -1,11 +1,15 @@
 import os,json,hashlib,subprocess,urllib.request,urllib.error,re,uuid,concurrent.futures
+from fixture_lease import acquire_fixture,release_fixture
 BASE="http://127.0.0.1:18081"
 PATH="/api/v1/projects"
 count=0
-def call(path, method="GET", body=None, token=None, tenant=None):
+def call(path, method="GET", body=None, token=None, tenant=None, proof=None):
     h={"Content-Type":"application/json","X-Version":"v3"}
     if token: h["X-Access-Token"]=token
     if tenant is not None: h["X-Tenant-Id"]=str(tenant)
+    if proof is not None:
+        h["X-WCP-Lease-Id"]=proof["leaseId"]
+        h["X-WCP-Lease-Fence"]=proof["fence"]
     req=urllib.request.Request(BASE+path,data=None if body is None else json.dumps(body).encode(),headers=h,method=method)
     try:
         with urllib.request.urlopen(req,timeout=30) as r: status,raw=r.status,r.read()
@@ -156,8 +160,9 @@ deny("QUOTA_READ_NO_TOKEN",call(qp,tenant=91001),(401,403))
 deny("QUOTA_WRITE_DENIED",call(qp,"POST",{},a,91001),(403,))
 deny("QUOTA_QUERY_TAMPER",call(qp+"?tenantId=91002",token=a,tenant=91001),(400,))
 ip=section_path(s)+"/items"
+fixture_lease=acquire_fixture(call,section_path(s),a,91001)
 def adopt(cmd,rev,quota=quota_id,token=a,tenant=91001,path=ip,extra=None):
-    return call(path,"POST",{"commandId":cmd,"expectedRevision":rev,"quotaId":quota,**(extra or {})},token,tenant)
+    return call(path,"POST",{"commandId":cmd,"expectedRevision":rev,"quotaId":quota,**(extra or {})},token,tenant,fixture_lease if token==a and tenant==91001 else None)
 deny("ITEM_MISSING_QUOTA",adopt("missing","0","MISSING"),(422,))
 deny("ITEM_FOREIGN",adopt("foreign","0",path=section_path(t)+"/items"),(403,))
 deny("ITEM_UNGRANTED",adopt("other","0",token=other),(403,))
@@ -200,7 +205,7 @@ def price(resource,value):
 def fee(state,value):
     return {"type":"SET_RATE","feeCode":"FEE-DEMO","state":state,"value":value}
 def save(cmd,rev,changes,token=a,tenant=91001,path=inp):
-    return call(path,"PATCH",{"commandId":cmd,"expectedRevision":rev,"changes":changes},token,tenant)
+    return call(path,"PATCH",{"commandId":cmd,"expectedRevision":rev,"changes":changes},token,tenant,fixture_lease if token==a and tenant==91001 else None)
 batch=[quantity(i1["itemId"],"250"),quantity(i2["itemId"],"0"),*[price(v["id"],v["basePrice"]) for v in by_item],fee("ENABLED","0.10")]
 deny("INPUT_STALE",save("stale","2",batch),(409,))
 deny("INPUT_VIEWER",save("view","3",batch,token=viewer),(403,))
@@ -240,3 +245,4 @@ deny("INPUT_REVOKED_REPLAY",save("save1","3",batch),(403,))
 deny("INPUT_REVOKED_READ",call(inp,token=a,tenant=91001),(403,))
 fixture_sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+str(uuid.UUID(first["id"]))+"','wcp_mvp_a');")
 print("WCP-INPUT TOTAL",count,"assertions",flush=True)
+release_fixture(call,section_path(s),a,91001,fixture_lease)
