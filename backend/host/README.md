@@ -6,7 +6,7 @@
 git clone https://github.com/jeecgboot/JeecgBoot.git /tmp/wcp-jeecg
 git -C /tmp/wcp-jeecg checkout --detach 49c29032e18df784f1a75123d90647bc8f74cedb
 bash backend/host/build.sh /tmp/wcp-jeecg
-# 只在隔离 CI runner（Docker + curl + Python3 + openssl + 固定端口可用）运行：
+# 完整回放另需 Node 22.16.0/npm 10.9.2、固定 Playwright 1.56.1 与 Chromium，见下。
 bash backend/host/verify-dev-runtime.sh /tmp/wcp-jeecg
 ```
 
@@ -29,6 +29,24 @@ V001 建立 MOD-02 的空项目表 wcp_project，租户归属非空且正值，�
 | /jeecg-boot/health/live | HTTP 200 UP，不访问依赖 |
 | /jeecg-boot/health/ready | HTTP 503 MYSQL_UNAVAILABLE / MIGRATION_REQUIRED / REDIS_UNAVAILABLE；依赖齐全仍返回 FOUNDATION_INCOMPLETE |
 
-待真实认证、授权、项目首个写读闭环和全部首链必需迁移完成，再实现可证明的 readiness 200。外部无前缀路径映射与入口默认拒绝仍待接入；不直接对外开放上游宿主。配置中的非必要功能禁用不是完整安全/裁剪验收。脚本通过也只能证明隔离环境、迁移及有限探针断言，不能声称 AC-15 整体完成或生产验收。
+首个真实项目写读已在 CI 47473927035 / 47474017473 验证通过，但沿海预算单位工程、标准与计算尚未接通，ready 仍拒绝 503。外部无前缀路径与入口默认拒绝已在本地 Nginx 验证；不直接对外开放上游宿主。配置中的非必要功能禁用不是完整安全/裁剪验收。脚本通过也只能证明隔离环境、迁移及有限探针断言，不能声称 AC-15 整体完成或生产验收。
 
-下一增量：集中身份、租户和项目权限，模块端口、持久化适配、幂等项目创建和真实 GET/POST /api/v1/projects，接通纯计算内核与页面，正负用例验证后再闭合 readiness。无获准真实数据时只使用合成夹具。
+## 项目写读及浏览器回放
+
+V002 增加 wcp_project_grant、wcp_project_create_receipt。V001/V002 首次及重复迁移、真实认证、创建及列表、并发幂等、权限拒绝与持久化数量已在 CI 47473927035 和 47474017473 验证通过（各 38 项 HTTP 断言）。新增撤权与会话失效测试，以及浏览器实测代码，结果以对应 CI 实际日志为准。
+
+从仓库根目录，在独立 CI runner 执行：
+
+```sh
+npm ci --prefix frontend --no-audit --no-fund
+# 以下工具仅在一次性测试目录安装，不进入前端运行依赖或应用 lockfile。
+test_tools=$(mktemp -d)
+npm install --prefix "$test_tools" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+node "$test_tools/node_modules/playwright/cli.js" install --with-deps chromium
+export WCP_PLAYWRIGHT_MODULE="$test_tools/node_modules/playwright"
+bash backend/host/verify-dev-runtime.sh /tmp/wcp-jeecg
+```
+
+测试脚本读取自身临时 Redis 验证码及删除合成会话的缓存键，仅为隔离测试。不会打印令牌或客户凭据。不以此证明真实生产环境的全量权限撤销、JWT 时钟过期、TLS、安全或许可验收。浏览器使用 Vite 开发服务器和受限本地代理；不是正式生产部署或原型验收。
+
+下一增量：先核验新增运行测试，再推进单位工程、版本化计价配置、标准及独立计算内核接线。无获准真实数据时只使用合成夹具。
