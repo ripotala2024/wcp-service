@@ -41,3 +41,18 @@ test('incomplete file set and native directory rejected',()=>{
   assert.throws(()=>inspectCoastalFeeSources(f),/MISSING_SOURCE_FILE/);
   assert.throws(()=>inspectPinned('/wcp-no-authorized-source-directory'));
 });
+
+test('raw key diagnostics retain zero and report potential overlap without choosing a rate',()=>{
+  const f=fixture();
+  f['费率单元.csv']+=rate+',p1,TEST,cat,test,2,band-A,,,0,x2,可发布\n';
+  const r=inspectCoastalFeeSources(f),d=r.candidateDiagnostics;
+  assert.equal(r.status,'STRUCTURE_OK');
+  assert.equal(d.rawIdentityGroups,1);
+  assert.equal(d.rawKeyPotentialWildcardOverlapRows,1);
+  assert.equal(d.rawKeyPotentialWildcardOverlapPairs,1);
+  assert.equal(d.zeroRateRows,1);
+  assert.equal(d.duplicateSourceIds,0);
+  assert.equal(d.incompatibleReferencePercentage,0);
+  assert.equal(d.invalidRawKeyShape,0);
+  assert.equal(r.adoptionAllowed,false);
+});

@@ -57,6 +57,28 @@ function hierarchy(rows,id,parent){
   }
   return {missingAncestors:missing,cyclicRows:cyclic,roots:rows.filter(r=>r[parent]===''||r[parent]==='0').length};
 }
+// Diagnostic scope is the existing raw keys, not every possible engineering context.
+function candidateDiagnostics(cells,fees,projects){
+  const identities=['费率标准标识','费率项目标识','费用代号','工程类别','费率名称'];
+  const dimensions=['工程等级或距离','所在地','其他条件'];
+  const groups=new Map();
+  for(const row of cells){const k=key(row,identities);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(row);}
+  let overlapRows=0,overlapPairs=0;
+  for(const row of cells){
+    const others=groups.get(key(row,identities)).filter(v=>v!==row&&dimensions.some(k=>v[k]!==row[k])&&
+      dimensions.every(k=>v[k]===row[k]||v[k]===''));
+    if(others.length){overlapRows++;overlapPairs+=others.length;}
+  }
+  return {rawIdentityGroups:groups.size,rawKeyPotentialWildcardOverlapRows:overlapRows,rawKeyPotentialWildcardOverlapPairs:overlapPairs,
+    zeroRateRows:cells.filter(r=>/^0(?:\.0+)?$/.test(r['费率'])).length,
+    duplicateSourceIds:duplicates(cells,['来源ID']),
+    incompatibleReferencePercentage:cells.filter(r=>!/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/.test(r['费率'])).length,
+    invalidRawKeyShape:cells.filter(r=>[...identities,...dimensions,'来源ID'].some(k=>
+      r[k].trim()!==r[k]||r[k].length>128||/[\x00-\x1f\x7f-\x9f]/.test(r[k])||
+      (!dimensions.includes(k)&&r[k]===''))).length,
+    feeRowsWithExpression:fees.filter(r=>r['表达式']!=='').length,
+    feeCodesAlsoUsedByRateProject:fees.filter(r=>projects.some(p=>p['费用代号']===r['费用代号'])).length};
+}
 export function inspectCoastalFeeSources(input){
   const data=Object.fromEntries(Object.entries(SCHEMA).map(([file,fields])=>[file,parseCsv(input[file],fields)]));
   const profile=data['计价依据.csv'].filter(r=>r['依据标识']===RULE);
@@ -97,6 +119,7 @@ export function inspectCoastalFeeSources(input){
     counts:{feeRows:fees.length,rateProjects:projects.length,conditionRows:conditions.length,rateCells:cells.length,categories:categories.length,
       feeRoots:feesTree.roots,rateRoots:rateTree.roots,categoryRoots:categoryTree.roots},
     checks,baseTypes:group(fees,'基数类型'),conditionDimensions:group(conditions,'条件代号'),
+    candidateDiagnostics:candidateDiagnostics(cells,fees,projects),
     populatedCellDimensions:Object.fromEntries(['工程类别','费率名称','工程等级或距离','所在地','其他条件'].map(k=>[k,cells.filter(r=>r[k]!=='').length])),
     precisionRowCounts:Object.fromEntries(['计算精度默认.csv','工料机精度.csv','精度方案.csv'].map(k=>[k,data[k].length])),
     // No inference of applicability or semantics from structural links.
