@@ -47,7 +47,7 @@ def ids(token,tenant):
 
 
 import io,zipfile,xml.etree.ElementTree as ET
-a=login("wcp_mvp_a"); b=login("wcp_mvp_b")
+a=login("wcp_mvp_a"); b=login("wcp_mvp_b"); other=login("wcp_mvp_other")
 st,body=call(PATH,token=a,tenant=91001);assert st==200
 project=next(p for p in body["data"] if p["name"]=="Synthetic browser project")
 st,body=call(PATH+"/"+project["id"]+"/sections",token=a,tenant=91001);assert st==200
@@ -62,10 +62,14 @@ mark("REPORT_FROZEN_TRACE",report==success("REPORT_TRACE",call("/api/v1/calculat
 for row in [old,failed]:
     for suffix in ["/report","/report.xlsx"]:
         deny("REPORT_NONCURRENT_REJECTED",call("/api/v1/calculations/"+row["runId"]+suffix,token=a,tenant=91001),(422,))
-for suffix in [""," .xlsx".strip()]:
+for suffix in ["",".xlsx"]:
     deny("REPORT_OTHER_TENANT",call(path+suffix,token=b,tenant=91002),(403,))
+    deny("REPORT_SAME_TENANT_UNGRANTED",call(path+suffix,token=other,tenant=91001),(403,))
+    deny("REPORT_EDGE_WRITE_DENIED",call(path+suffix,"POST",{},a,91001),(403,))
     deny("REPORT_NO_TOKEN",call(path+suffix,tenant=91001),(401,403))
     deny("REPORT_TAMPER_QUERY",call(path+suffix+"?tenantId=91002",token=a,tenant=91001),(400,))
+for suffix in [".csv",".xlsx/extra","/extra"]:
+    deny("REPORT_EDGE_UNKNOWN_ROUTE_DENIED",call(path+suffix,token=a,tenant=91001),(403,))
 req=urllib.request.Request(BASE+path+".xlsx",headers={"X-Version":"v3","X-Access-Token":a,"X-Tenant-Id":"91001"})
 with urllib.request.urlopen(req,timeout=30) as res:
     mark("REPORT_XLSX_HEADERS",res.status==200 and res.headers.get_content_type()=="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" and res.headers["Cache-Control"]=="no-store" and cur["runId"] in res.headers["Content-Disposition"])
