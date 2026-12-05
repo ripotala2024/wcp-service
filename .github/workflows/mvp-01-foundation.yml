@@ -2,10 +2,10 @@ name: WCP MVP-01 foundation
 on:
   push:
     branches: [impl/mvp-01-foundation]
-    paths: ['backend/**','frontend/**','.github/workflows/mvp-01-foundation.yml']
+    paths: ['backend/**','frontend/**','docs/architecture/wcp/evidence/**','.github/workflows/mvp-01-foundation.yml']
   pull_request:
     branches: [main]
-    paths: ['backend/**','frontend/**','.github/workflows/mvp-01-foundation.yml']
+    paths: ['backend/**','frontend/**','docs/architecture/wcp/evidence/**','.github/workflows/mvp-01-foundation.yml']
 permissions:
   contents: read
 concurrency:
