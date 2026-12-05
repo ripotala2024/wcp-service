@@ -85,6 +85,12 @@ try{
   assert.match(await page.getByRole('region',{name:'冻结换算追溯',exact:true}).innerText(),/1.2/);
   pass('XS_ADOPTION_BROWSER_CALCULATION_AND_FROZEN_TRACE');
   await page.getByRole('button',{name:'关闭计算过程',exact:true}).click();
+  await page.getByRole('button',{name:'单位工程报表',exact:true}).click();
+  await page.getByRole('button',{name:'预览计算明细',exact:true}).click();
+  await page.getByTestId('section-report-preview').getByRole('region',{name:'冻结换算追溯',exact:true}).waitFor();
+  assert.equal(await page.getByTestId('report-total').innerText(),'772.75');
+  pass('XS_ADOPTION_BROWSER_REPORT_SAME_FROZEN_TRACE');
+  await page.getByRole('button',{name:'工程造价书',exact:true}).click();
   await page.getByRole('button',{name:'查看子目 2 明细',exact:true}).click();
   assert.match(await state.innerText(),/未采用/);
   assert.equal(await state.getByRole('button',{name:'撤销合成换算',exact:true}).count(),0);

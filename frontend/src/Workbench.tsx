@@ -35,6 +35,10 @@ function autoEligible(delta:Change[]) {
     c.type==='SET_RATE'?(c.state==='ENABLED'?typeof c.value==='string'&&fraction.test(c.value):c.value===null):
     c.value===null||(typeof c.value==='string'&&decimal.test(c.value)));
 }
+function FrozenXsDetails({adjustments}:{adjustments:FrozenXs[]}){
+  return <>{adjustments.length>0&&<section aria-label="冻结换算追溯"><h4>冻结换算追溯</h4>{adjustments.map(a=><div key={a.itemId}><p>{a.itemId} · {a.ruleVersion} · 采用修订 {a.adoptedRevision} · {xsText(a.factors)}</p>
+        <table><thead><tr><th>资源实例</th><th>原耗量</th><th>倍率</th><th>有效耗量</th></tr></thead><tbody>{a.resources.map(row=><tr key={row.instanceId}><td>{row.instanceId}</td><td>{row.originalConsumption}</td><td>{row.multiplier}</td><td>{row.effectiveConsumption}</td></tr>)}</tbody></table></div>)}</section>}</>;
+}
 class ApiError extends Error {
   constructor(readonly status: number, code: string) { super(code); }
 }
@@ -542,7 +546,8 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
             {visibleReport&&<div data-testid="section-report-preview"><p>修订 {visibleReport.run.inputRevision} · 运行 {visibleReport.run.runId} · {visibleReport.run.ruleVersion}</p>
             <table className="cost-grid"><thead><tr><th>直接费</th><th>取费</th><th>合计</th></tr></thead><tbody><tr><td>{visibleReport.run.direct}</td><td>{visibleReport.run.fee}</td><td data-testid="report-total">{visibleReport.run.total}</td></tr></tbody></table>
             <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>定额编号</th><th>来源</th><th>工程量</th><th>直接费</th></tr></thead><tbody>{visibleReport.items.map(i=><tr key={i.itemId}><td>{i.quotaId}</td><td>{i.sourceRef}</td><td>{i.quantity}</td><td>{i.direct}</td></tr>)}</tbody></table></div>
-            <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>资源来源</th><th>采用价格</th><th>实际消耗</th><th>金额</th></tr></thead><tbody>{visibleReport.resources.map(v=><tr key={v.instanceId}><td>{v.sourceId}</td><td>{v.adoptedPrice}</td><td>{v.amountQuantity}</td><td>{v.amount}</td></tr>)}</tbody></table></div></div>}
+            <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>资源来源</th><th>采用价格</th><th>实际消耗</th><th>金额</th></tr></thead><tbody>{visibleReport.resources.map(v=><tr key={v.instanceId}><td>{v.sourceId}</td><td>{v.adoptedPrice}</td><td>{v.amountQuantity}</td><td>{v.amount}</td></tr>)}</tbody></table></div>
+             <FrozenXsDetails adjustments={visibleReport.adjustments}/></div>}
           </section>}
           {tab==='history'&&<><h3>计算历史</h3><table><thead><tr><th>修订</th><th>运行状态</th><th>有效性</th><th>金额</th><th>操作</th></tr></thead><tbody>{runs.map(v=><tr key={v.run.runId}><td>{v.run.inputRevision}</td><td>{v.run.status}</td><td>{v.current&&!dirty&&!pending&&!conflict&&!needsRefresh?'当前':'历史'}</td><td>{v.run.total??'—'}</td><td><button disabled={busy} onClick={()=>void guarded(async()=>setTrace(await api<Trace>('/api/v1/calculations/'+v.run.runId+'/trace')))}>查看修订 {v.run.inputRevision} 过程</button></td></tr>)}</tbody></table></>}
         </div>
@@ -571,8 +576,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
       {trace.issues.map((i,n)=><p key={n}>{i.code}：{i.targetId}</p>)}
       <table><thead><tr><th>定额来源</th><th>工程量</th><th>基数</th><th>倍率</th><th>直接费</th></tr></thead><tbody>{trace.items.map(i=><tr key={i.itemId}><td>{i.sourceRef}</td><td>{i.quantity??'—'}</td><td>{i.basis}</td><td>{i.factor??'—'}</td><td>{i.direct??'—'}</td></tr>)}</tbody></table>
       <table><thead><tr><th>资源来源</th><th>有效耗量</th><th>实际消耗</th><th>采用价</th><th>金额</th></tr></thead><tbody>{trace.resources.map(r=><tr key={r.instanceId}><td>{r.sourceId}</td><td>{r.consumptionPerBasis}</td><td>{r.amountQuantity??'—'}</td><td>{r.adoptedPrice??'—'}</td><td>{r.amount??'—'}</td></tr>)}</tbody></table>
-      {trace.adjustments.length>0&&<section aria-label="冻结换算追溯"><h4>冻结换算追溯</h4>{trace.adjustments.map(a=><div key={a.itemId}><p>{a.itemId} · {a.ruleVersion} · 采用修订 {a.adoptedRevision} · {xsText(a.factors)}</p>
-        <table><thead><tr><th>资源实例</th><th>原耗量</th><th>倍率</th><th>有效耗量</th></tr></thead><tbody>{a.resources.map(row=><tr key={row.instanceId}><td>{row.instanceId}</td><td>{row.originalConsumption}</td><td>{row.multiplier}</td><td>{row.effectiveConsumption}</td></tr>)}</tbody></table></div>)}</section>}
+      <FrozenXsDetails adjustments={trace.adjustments}/>
       </div></section>}
     </>}
   </section>;

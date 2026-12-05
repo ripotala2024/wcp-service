@@ -56,7 +56,7 @@ viewer=login("wcp_mvp_view")
 pid=str(uuid.UUID(ok("XS_ADOPT_PROJECT",call(PATH,"POST",{"commandId":"xs-adoption-project","name":"Synthetic XS adoption project"},a,91001))["id"]))
 pp=PATH+"/"+pid
 def create(name):
-    return str(uuid.UUID(ok("XS_ADOPT_SECTION",call(pp+"/sections","POST",{"commandId":"xs-"+name,"name":name,"configurationId":"SYNTH-COASTAL-BUDGET-01"},a,91001))["id"]))
+    return str(uuid.UUID(ok("XS_ADOPT_SECTION",call(pp+"/sections","POST",{"commandId":"xs-"+uuid.uuid4().hex,"name":name,"configurationId":"SYNTH-COASTAL-BUDGET-01"},a,91001))["id"]))
 sid=create("Synthetic XS adoption section")
 other_sid=create("Synthetic XS independent section")
 sp="/api/v1/sections/"+sid
