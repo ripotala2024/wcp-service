@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""Offline evidence intake for the first ordinary coastal budget G-05 candidate.
+
+No database mutation, calculation, upload, source release, or acceptance decision.
+Default stdout contains fixed stage/reason codes and aggregate counts only.
+"""
+import argparse
+import hashlib
+import json
+import re
+import sqlite3
+import stat
+from decimal import Decimal
+from pathlib import Path
+
+RULE = "CN.19Water.Coastal.JJB"
+SOURCE_REV = "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc"
+SCHEMA = "WCP-G05-INTAKE-1"
+ROLES = {"project_snapshot", "standard_source_manifest", "independent_expectation_evidence",
+         "approval_record", "input_snapshot", "expected_metrics", "legacy_report"}
+RATE_CODES = {"Aqwm", "Lssg", "Dyjye", "Cldy", "Sgfz", "Sgjtc", "Whgctc",
+              "Qygl", "Lr", "ShbxZfgjj", "Sj"}
+FEE_CODES = RATE_CODES | {"Qtzj", "Qtgf", "Gf", "SqJaf"}
+TOTAL_FIELDS = {"effectiveBase", "effectiveMarket", "otherDirect", "management", "profit",
+                "regulatory", "preTax", "vat", "specialTax", "equipment", "buildFee", "unitPrice"}
+SCOPE_FIELDS = {"professional", "stage", "priceRule", "sectionId", "itemId",
+                "quotaId", "feeType", "regionCondition", "distanceCondition", "reportTemplateId"}
+VERSION_FIELDS = {"sourceRevision", "quotaVersion", "priceVersion", "rateVersion",
+                  "ruleBundleVersion", "roundingPolicyVersion", "referenceEngineVersion", "reportTemplateVersion"}
+SHA = re.compile(r"[0-9a-f]{64}\Z")
+COMMIT = re.compile(r"[0-9a-f]{40}\Z")
+NUMBER = re.compile(r"(?:0|[1-9][0-9]{0,63})(?:\.[0-9]{1,48})?\Z")
+MAX_JSON = 4 * 1024 * 1024
+MAX_FILE = 512 * 1024 * 1024
+MAX_BUNDLE = 1024 * 1024 * 1024
+
+class Blocked(Exception):
+    pass
+
+def require(ok, code):
+    if not ok:
+        raise Blocked(code)
+
+def strict_fields(obj, fields, code):
+    require(isinstance(obj, dict) and set(obj) == set(fields), code)
+
+def text(value):
+    return isinstance(value, str) and 0 < len(value) <= 256 and value == value.strip() and not any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in value)
+
+def decimal(value):
+    require(isinstance(value, str) and NUMBER.fullmatch(value), "INVALID_DECIMAL")
+    return Decimal(value)
+
+def digest(value):
+    return isinstance(value, str) and SHA.fullmatch(value) is not None
+
+def checked_path(path, limit=MAX_FILE):
+    require(not path.is_symlink(), "SYMLINK_NOT_ALLOWED")
+    try:
+        info = path.stat()
+    except OSError:
+        raise Blocked("ARTIFACT_MISSING")
+    require(stat.S_ISREG(info.st_mode) and 0 < info.st_size <= limit, "ARTIFACT_SIZE_OR_TYPE")
+    return info.st_size
+
+def hash_file(path):
+    checked_path(path)
+    h = hashlib.sha256()
+    with path.open("rb") as fd:
+        while True:
+            chunk = fd.read(1024 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+def duplicate_free(pairs):
+    out = {}
+    for k, v in pairs:
+        require(k not in out, "DUPLICATE_JSON_KEY")
+        out[k] = v
+    return out
+
+def read_json(path):
+    checked_path(path, MAX_JSON)
+    try:
+        with path.open("r", encoding="utf-8") as fd:
+            return json.load(fd, object_pairs_hook=duplicate_free,
+                             parse_constant=lambda _: (_ for _ in ()).throw(Blocked("INVALID_JSON_CONSTANT")))
+    except (UnicodeError, json.JSONDecodeError, RecursionError):
+        raise Blocked("INVALID_JSON")
+
+def scope_check(scope):
+    strict_fields(scope, SCOPE_FIELDS, "INVALID_SCOPE_FIELDS")
+    require(all(text(v) for v in scope.values()), "SCOPE_MISSING")
+    require(scope["professional"] == "COASTAL" and scope["stage"] == "BUDGET"
+            and scope["priceRule"] == RULE, "NOT_COASTAL_BUDGET")
+
+def version_check(versions):
+    strict_fields(versions, VERSION_FIELDS, "INVALID_VERSION_FIELDS")
+    require(all(text(v) for v in versions.values()), "VERSION_MISSING")
+    require(versions["sourceRevision"] == SOURCE_REV, "SOURCE_REVISION_MISMATCH")
+
+def inventory(db):
+    checked_path(db)
+    require(not any(Path(str(db) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")), "DATABASE_NOT_FROZEN")
+    # Explicit offline snapshot only. immutable=1 is safe here because we refuse
+    # journals and the operator must provide a frozen authorized copy.
+    before = hash_file(db)
+    uri = db.resolve().as_uri() + "?mode=ro&immutable=1"
+    try:
+        with sqlite3.connect(uri, uri=True) as con:
+            con.execute("PRAGMA query_only=ON")
+            con.execute("PRAGMA trusted_schema=OFF")
+            required = {
+                "PJ_ProjectSection": {"Identifier", "PriceRule", "CostType", "ProjectModel", "IsTwoAndThree",
+                                      "PriceFileCode", "RateFileCode", "RegionType", "ConstDistance"},
+                "PJ_TermRationFee": {"ProjectSection", "ItemID", "ItemCode", "RationFileCode", "IsDeleted"},
+                "PJ_GLJFee": {"ProjectSection", "ItemID"},
+                "PJ_CN19WaterCoastalJJBFeeDetail": {"ProjectSection", "ItemID"},
+                "PJ_RateFile": {"Identifier", "FeeRateCode"},
+                "PJ_SetRate": {"RateFileCode", "ProjectType", "FeeCode"},
+                "PJ_SetDefWhere": {"RateFileCode", "RateItemCode", "FeeWhereEN", "FeeWhereVal"},
+            }
+            present = dict(con.execute("SELECT name,type FROM sqlite_schema WHERE type IN ('table','view')"))
+            missing = 0
+            for table, cols in required.items():
+                if present.get(table) != "table":
+                    missing += 1
+                    continue
+                actual = {row[1] for row in con.execute('PRAGMA table_info("' + table + '")')}
+                if not cols.issubset(actual):
+                    missing += 1
+            # Even if some downstream tables are absent, count the actual
+            # professional/stage rows when the section identity is available.
+            section_cols = required["PJ_ProjectSection"]
+            require(present.get("PJ_ProjectSection") == "table" and section_cols.issubset(
+                {row[1] for row in con.execute('PRAGMA table_info("PJ_ProjectSection")')}), "SECTION_SCHEMA_MISSING")
+            section_count = con.execute("""
+                SELECT COUNT(*) FROM PJ_ProjectSection
+                WHERE PriceRule=? AND CAST(CostType AS TEXT)='1' AND CAST(ProjectModel AS TEXT)='2'
+                AND CAST(IsTwoAndThree AS TEXT)='0'
+            """, (RULE,)).fetchone()[0]
+            counts = {"coastalBudgetSections": section_count, "missingRequiredTablesOrColumns": missing,
+                      "storedItemRows": None, "rowsWithResourceAndUniqueFeeDetail": None,
+                      "rowsWithContextAndRateFile": None}
+            if not missing:
+                counts["storedItemRows"], counts["rowsWithResourceAndUniqueFeeDetail"], counts["rowsWithContextAndRateFile"] = con.execute("""
+                    WITH sections AS (
+                      SELECT Identifier,PriceFileCode,RateFileCode,RegionType,ConstDistance
+                      FROM PJ_ProjectSection
+                      WHERE PriceRule=? AND CAST(CostType AS TEXT)='1' AND CAST(ProjectModel AS TEXT)='2'
+                        AND CAST(IsTwoAndThree AS TEXT)='0'
+                    ), items AS (
+                      SELECT i.ProjectSection,i.ItemID,s.PriceFileCode,s.RateFileCode,s.RegionType,s.ConstDistance
+                      FROM PJ_TermRationFee i JOIN sections s ON s.Identifier=i.ProjectSection
+                      WHERE CAST(i.IsDeleted AS TEXT)='0' AND TRIM(COALESCE(i.ItemCode,''))<>''
+                        AND TRIM(COALESCE(i.RationFileCode,''))<>''
+                    )
+                    SELECT COUNT(*),COALESCE(SUM(CASE WHEN EXISTS(
+                      SELECT 1 FROM PJ_GLJFee g WHERE g.ProjectSection=i.ProjectSection AND g.ItemID=i.ItemID
+                    ) AND (SELECT COUNT(*) FROM PJ_CN19WaterCoastalJJBFeeDetail f
+                      WHERE f.ProjectSection=i.ProjectSection AND f.ItemID=i.ItemID)=1 THEN 1 ELSE 0 END),0),
+                    COALESCE(SUM(CASE WHEN TRIM(COALESCE(i.PriceFileCode,''))<>''
+                      AND TRIM(COALESCE(i.RateFileCode,''))<>'' AND TRIM(COALESCE(i.RegionType,''))<>''
+                      AND TRIM(COALESCE(i.ConstDistance,''))<>'' AND EXISTS(
+                        SELECT 1 FROM PJ_RateFile f WHERE f.Identifier=i.RateFileCode
+                      ) THEN 1 ELSE 0 END),0) FROM items i
+                """, (RULE,)).fetchone()
+    except sqlite3.Error:
+        raise Blocked("LEGACY_DATABASE_READ_FAILED")
+    require(before == hash_file(db), "DATABASE_CHANGED_DURING_READ")
+    return {"status": "INVENTORY_ONLY", "fileSha256": before, **counts}
+
+def metric_map(document, expected, required):
+    require(isinstance(document, list) and 0 < len(document) <= 2000, "METRIC_LIMIT")
+    result = {}
+    fields = {"kind", "objectId", "field", "value", "unit", "comparison", "precision", "rounding", "sourceLocation"} if expected else {
+        "kind", "objectId", "field", "value", "unit", "comparison", "precision", "rounding"}
+    for row in document:
+        strict_fields(row, fields, "METRIC_FIELDS")
+        for key in ("kind", "objectId", "field", "unit", "comparison", "rounding"):
+            require(text(row[key]), "METRIC_IDENTITY_MISSING")
+        require(type(row["precision"]) is int and 0 <= row["precision"] <= 48, "METRIC_PRECISION")
+        require(row["comparison"] in ("EXACT_DECIMAL", "DISPLAY_TEXT"), "METRIC_COMPARISON")
+        decimal(row["value"])
+        if row["comparison"] == "DISPLAY_TEXT":
+            scale = len(row["value"].partition(".")[2])
+            require(scale == row["precision"], "METRIC_DISPLAY_SCALE")
+        if expected:
+            require(text(row["sourceLocation"]), "METRIC_EXPECTATION_SOURCE_MISSING")
+        key = (row["kind"], row["objectId"], row["field"])
+        require(key not in result, "DUPLICATE_METRIC")
+        result[key] = row
+    require(required.issubset(result), "REQUIRED_METRIC_MISSING")
+    for key in required:
+        if key[0] != "report":
+            require(result[key]["comparison"] == "EXACT_DECIMAL", "REQUIRED_RAW_METRIC_IS_DISPLAY_ONLY")
+    return result
+
+def input_requirements(doc, manifest):
+    strict_fields(doc, {"scope", "versions", "quantity", "unit", "basis", "resources", "excludedRows",
+                        "rates", "amountScale", "rateCoefficient", "otherRegulatoryAmount",
+                        "specialTaxAmount", "equipmentAmount", "adjustmentSelections"}, "INPUT_FIELDS")
+    require(doc["scope"] == manifest["scope"] and doc["versions"] == manifest["versions"], "INPUT_SCOPE_VERSION_MISMATCH")
+    require(decimal(doc["quantity"]) > 0 and decimal(doc["basis"]) > 0 and text(doc["unit"]), "INVALID_QUANTITY_OR_BASIS")
+    require(type(doc["amountScale"]) is int and 0 <= doc["amountScale"] <= 8, "INVALID_AMOUNT_SCALE")
+    require(decimal(doc["rateCoefficient"]) == 1 and decimal(doc["specialTaxAmount"]) == 0
+            and decimal(doc["equipmentAmount"]) == 0 and doc["adjustmentSelections"] == [], "OUTSIDE_FIRST_ORDINARY_SCOPE")
+    decimal(doc["otherRegulatoryAmount"])
+    require(isinstance(doc["resources"], list) and 1 <= len(doc["resources"]) <= 300, "RESOURCE_LIMIT")
+    identities = set()
+    required = set()
+    for row in doc["resources"]:
+        strict_fields(row, {"id", "sourceRef", "role", "consumption", "basePrice", "marketPrice"}, "RESOURCE_FIELDS")
+        require(text(row["id"]) and text(row["sourceRef"]) and row["id"] not in identities, "RESOURCE_IDENTITY")
+        require(row["role"] in ("LABOR", "MATERIAL", "MACHINE"), "UNSUPPORTED_RESOURCE_ROLE")
+        identities.add(row["id"])
+        for field in ("consumption", "basePrice", "marketPrice"):
+            decimal(row[field])
+        for field in ("amountQuantity", "baseAmount", "marketAmount"):
+            required.add(("resource", row["id"], field))
+    require(isinstance(doc["excludedRows"], list) and len(doc["excludedRows"]) <= 300, "EXCLUDED_RESOURCE_LIMIT")
+    for row in doc["excludedRows"]:
+        strict_fields(row, {"id", "sourceRef", "reason"}, "EXCLUDED_RESOURCE_FIELDS")
+        require(text(row["id"]) and text(row["sourceRef"]) and row["id"] not in identities
+                and row["reason"] == "BASE_PRICE_PSEUDO_ROW", "UNSUPPORTED_EXCLUDED_RESOURCE")
+        identities.add(row["id"])
+    require(isinstance(doc["rates"], list) and len(doc["rates"]) == len(RATE_CODES), "RATE_SCOPE_INCOMPLETE")
+    rates = set()
+    for row in doc["rates"]:
+        strict_fields(row, {"feeCode", "state", "percentage", "sourceRef", "conditionEvidenceRef"}, "RATE_FIELDS")
+        code = row["feeCode"]
+        require(isinstance(code, str) and code in RATE_CODES and code not in rates, "RATE_CODE_OR_DUPLICATE")
+        require(text(row["sourceRef"]) and text(row["conditionEvidenceRef"]), "RATE_SOURCE_OR_CONDITION_MISSING")
+        rates.add(code)
+        require(row["state"] in ("APPLIED", "NOT_COUNTED"), "RATE_STATE_MISSING")
+        if row["state"] == "APPLIED":
+            decimal(row["percentage"])
+            required.add(("fee", code, "percentage"))
+        else:
+            require(row["percentage"] is None, "NOT_COUNTED_RATE_NOT_NULL")
+        required.add(("fee", code, "basis"))
+    require(rates == RATE_CODES, "RATE_SCOPE_INCOMPLETE")
+    # This G-05 slice needs both dimensions to be evidenced in a real applicable case.
+    require(any(x["feeCode"] == "Dyjye" and x["state"] == "APPLIED" for x in doc["rates"])
+            and any(x["feeCode"] in ("Qygl", "Sgjtc") and x["state"] == "APPLIED" for x in doc["rates"]),
+            "REGION_AND_DISTANCE_FEE_EVIDENCE_MISSING")
+    required.update(("fee", code, "amount") for code in FEE_CODES)
+    required.update(("total", doc["scope"]["itemId"], field) for field in TOTAL_FIELDS)
+    # At least a fixed report mapping of the central output; other report fields
+    # can be provided and must also match in comparison.
+    required.add(("report", doc["scope"]["reportTemplateId"], "buildFee"))
+    return required
+
+def intake(directory):
+    require(directory.is_dir() and not directory.is_symlink(), "AUTHORIZED_BUNDLE_DIRECTORY_REQUIRED")
+    manifest = read_json(directory / "manifest.json")
+    strict_fields(manifest, {"schemaVersion", "sampleId", "sampleKind", "scope", "versions", "source", "files"}, "MANIFEST_FIELDS")
+    require(manifest["schemaVersion"] == SCHEMA and text(manifest["sampleId"])
+            and manifest["sampleId"].startswith("G-05-") and manifest["sampleKind"] == "e2e_golden", "G05_DECLARATION_REQUIRED")
+    scope_check(manifest["scope"])
+    version_check(manifest["versions"])
+    source = manifest["source"]
+    strict_fields(source, {"authorizationRef", "approvalRef", "independentExpectationRef", "capturedAt", "referenceKind"}, "SOURCE_FIELDS")
+    require(all(text(v) for v in source.values()) and source["referenceKind"] in ("LEGACY_RERUN", "INDEPENDENT_NORMATIVE_REVIEW"),
+            "SOURCE_AUTHORIZATION_OR_INDEPENDENT_EVIDENCE_MISSING")
+    require(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})", source["capturedAt"]), "CAPTURE_TIME_FORMAT")
+    strict_fields(manifest["files"], ROLES, "ARTIFACT_ROLES")
+    files, sizes, seen = {}, 0, set()
+    for role, ref in manifest["files"].items():
+        strict_fields(ref, {"name", "sha256"}, "ARTIFACT_REF_FIELDS")
+        name = ref["name"]
+        require(isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,119}", name)
+                and name not in seen and name != "manifest.json" and digest(ref["sha256"]), "ARTIFACT_REF_INVALID")
+        seen.add(name)
+        path = directory / name
+        sizes += checked_path(path)
+        require(sizes <= MAX_BUNDLE, "BUNDLE_SIZE_LIMIT")
+        require(hash_file(path) == ref["sha256"], "ARTIFACT_DIGEST_MISMATCH")
+        files[role] = path
+    inputs = read_json(files["input_snapshot"])
+    required = input_requirements(inputs, manifest)
+    expected = read_json(files["expected_metrics"])
+    strict_fields(expected, {"scope", "versions", "inputSha256", "metrics"}, "EXPECTATION_FIELDS")
+    require(expected["scope"] == manifest["scope"] and expected["versions"] == manifest["versions"]
+            and expected["inputSha256"] == manifest["files"]["input_snapshot"]["sha256"], "EXPECTATION_SCOPE_VERSION_OR_INPUT_MISMATCH")
+    metrics = metric_map(expected["metrics"], True, required)
+    return manifest, metrics, required
+
+def compare(directory, observed_path, candidate):
+    require(isinstance(candidate, str) and COMMIT.fullmatch(candidate), "CANDIDATE_SHA_REQUIRED")
+    manifest, expected, required = intake(directory)
+    observed = read_json(observed_path)
+    strict_fields(observed, {"scope", "versions", "inputSha256", "candidateSha", "runId",
+                             "reportSha256", "reopenedRunId", "metrics"}, "OBSERVATION_FIELDS")
+    require(observed["candidateSha"] == candidate and observed["scope"] == manifest["scope"]
+            and observed["versions"] == manifest["versions"] and
+            observed["inputSha256"] == manifest["files"]["input_snapshot"]["sha256"], "OBSERVATION_BINDING_MISMATCH")
+    require(text(observed["runId"]) and observed["reopenedRunId"] == observed["runId"]
+            and digest(observed["reportSha256"]), "OBSERVATION_RUN_OR_REPORT_IDENTITY_MISSING")
+    actual = metric_map(observed["metrics"], False, required)
+    require(set(actual) == set(expected), "METRIC_SCOPE_MISMATCH")
+    exact, display, differing, metadata = 0, 0, 0, 0
+    for key, e in expected.items():
+        a = actual[key]
+        if any(e[f] != a[f] for f in ("unit", "comparison", "precision", "rounding")):
+            metadata += 1
+            continue
+        if e["comparison"] == "EXACT_DECIMAL":
+            if Decimal(e["value"]) == Decimal(a["value"]):
+                exact += 1
+            else:
+                differing += 1
+        elif e["value"] == a["value"]:
+            display += 1
+        else:
+            differing += 1
+    return {"status": "MECHANICAL_MATCH_ONLY" if not differing and not metadata else "DIFFERENCE",
+            "metricCount": len(expected), "exactMatches": exact, "displayMatches": display,
+            "valueDifferences": differing, "metadataDifferences": metadata}
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    scan = commands.add_parser("inventory")
+    scan.add_argument("database", type=Path)
+    check = commands.add_parser("check")
+    check.add_argument("directory", type=Path)
+    cmp = commands.add_parser("compare")
+    cmp.add_argument("directory", type=Path)
+    cmp.add_argument("observed", type=Path)
+    cmp.add_argument("--candidate", required=True)
+    args = parser.parse_args()
+    try:
+        if args.command == "inventory":
+            result = inventory(args.database)
+        elif args.command == "check":
+            _, metrics, required = intake(args.directory)
+            result = {"status": "MECHANICALLY_COMPLETE_ONLY", "metricCount": len(metrics), "requiredMetricCount": len(required)}
+        else:
+            result = compare(args.directory, args.observed, args.candidate)
+        result.update({"industryAcceptance": False, "calculationAllowed": False, "issueAllowed": False})
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        return 1 if result["status"] == "DIFFERENCE" else 0
+    except Blocked as e:
+        code = str(e)
+        print(json.dumps({"status": "BLOCKED", "code": code, "industryAcceptance": False, "calculationAllowed": False, "issueAllowed": False}))
+        return 1
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        print(json.dumps({"status": "BLOCKED", "code": "INPUT_OR_IO_INVALID", "industryAcceptance": False, "calculationAllowed": False, "issueAllowed": False}))
+        return 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())
