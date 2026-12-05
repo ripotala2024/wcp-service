@@ -1,11 +1,15 @@
 import os,json,hashlib,subprocess,urllib.request,urllib.error,re,uuid,concurrent.futures
+from fixture_lease import acquire_fixture,release_fixture
 BASE="http://127.0.0.1:18081"
 PATH="/api/v1/projects"
 count=0
-def call(path, method="GET", body=None, token=None, tenant=None):
+def call(path, method="GET", body=None, token=None, tenant=None, proof=None):
     h={"Content-Type":"application/json","X-Version":"v3"}
     if token: h["X-Access-Token"]=token
     if tenant is not None: h["X-Tenant-Id"]=str(tenant)
+    if proof is not None:
+        h["X-WCP-Lease-Id"]=proof["leaseId"]
+        h["X-WCP-Lease-Fence"]=proof["fence"]
     req=urllib.request.Request(BASE+path,data=None if body is None else json.dumps(body).encode(),headers=h,method=method)
     try:
         with urllib.request.urlopen(req,timeout=30) as r: status,raw=r.status,r.read()
@@ -52,9 +56,10 @@ st,body=call(PATH,token=a,tenant=91001);assert st==200
 project=next(p for p in body["data"] if p["name"]=="Synthetic browser project")
 section=success("CAPACITY_SECTION",call(PATH+"/"+project["id"]+"/sections","POST",{"name":"Synthetic capacity boundary section","commandId":"capacity-create","configurationId":"SYNTH-COASTAL-BUDGET-01"},a,91001))
 sp="/api/v1/sections/"+section["id"]
+fixture_lease=acquire_fixture(call,sp,a,91001)
 assert section["inputRevision"]=="0"
 def adopt(command,revision):
-    return call(sp+"/items","POST",{"commandId":command,"expectedRevision":str(revision),"quotaId":"SYNTH-ARITH-001"},a,91001)
+    return call(sp+"/items","POST",{"commandId":command,"expectedRevision":str(revision),"quotaId":"SYNTH-ARITH-001"},a,91001,fixture_lease)
 first=None
 for revision in range(99):
     st,body=adopt("capacity-"+str(revision),revision)
@@ -86,3 +91,4 @@ mark("CAPACITY_ALL_300_RESOURCES",st==200 and len(body["data"]["resources"])==30
 st,body=call(sp,token=a,tenant=91001)
 mark("CAPACITY_REVISION_UNCHANGED",st==200 and body["data"]["inputRevision"]=="100",st)
 print("WCP-CAPACITY TOTAL",count,"assertions",flush=True)
+release_fixture(call,sp,a,91001,fixture_lease)
