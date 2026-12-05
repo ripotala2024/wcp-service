@@ -196,10 +196,10 @@ public final class FeeRateBinding {
         }
         return pack(w.bytes());
     }
-    private static void writePins(Writer w,ContextPins p){
+    static void writePins(Writer w,ContextPins p){
         w.fields(p.planSha256(),p.catalogSha256());writeIdentity(w,p.catalogIdentity());w.fields(p.policyVersion(),p.scopeRef());
     }
-    private static ContextPins readPins(Reader r){
+    static ContextPins readPins(Reader r){
         return new ContextPins(r.field(),r.field(),readIdentity(r),r.field(),r.field());
     }
     private static void writeIdentity(Writer w,CatalogIdentity c){
@@ -223,7 +223,7 @@ public final class FeeRateBinding {
     private static void writeMatches(Writer w,List<Match> matches){
         w.number(matches.size());for(Match m:matches)writeMatch(w,m);
     }
-    private static void validatePins(ContextPins p){
+    static void validatePins(ContextPins p){
         require(p!=null&&digest(p.planSha256())&&digest(p.catalogSha256())&&ref(p.policyVersion())&&ref(p.scopeRef()),
             "RATE_PINS_REQUIRED");
         validateIdentity(p.catalogIdentity());

@@ -979,3 +979,7 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 ### 80.1. 首次编译反例保留
 
 固定 0f8d0d573efd078b3de3133e1640e9fd0acba07e [CI 47554951559](https://github.com/ripotala2024/wcp-service/actions/runs/47554951559) attempt1/job145782937923：Maven BUILD SUCCESS 后新增测试类 Binding 两个静态通配类型引用歧义，javac失败，尚未执行断言。修复为显式导入 FeeRateBinding.Binding，并区分陈旧proof输入身份拒绝与伪造选中源行的重新绑定对照拒绝；后续固定候选重新验证，不掩盖失败。
+
+### 81. 固定费率绑定到完整参考计算归档入口（预备，未验证）
+
+新增 RateBoundFeeRun：按独立可信pins 从原私有CAS读取固定PLAN及RATE_CATALOG，明确每个比例槽候选/审阅、完整其他金额输入，校验后实际执行并冻结INPUT/RATE_BINDINGS/RECEIPT；真实文件读回重新绑定/结果对照后最后发布 RATE_BOUND_RUN manifest。manifest固定运行/范围/声明执行器修订及五类依赖artifact、逻辑计划/输入和费率组件身份/策略，内容SHA定位而非可变runId索引；inspect全依赖校验/重新匹配与历史回执读回不重算费用，replay需匹配声明的当前修订并重新执行/全回执比较。失败计算前无新成果写入、归档I/O失败可能留未引用CAS对象且不返回成功定位，不冒充跨文件事务或生产GC。新增真实私有文件/版本变化历史保持/旧选择拒绝/漏依赖/独立JVM重开反例待专项CI。所有参考旗标false，不改变正式宿主依赖、权限、工程/数据库/出具，不关闭实际源与G05阻断。
