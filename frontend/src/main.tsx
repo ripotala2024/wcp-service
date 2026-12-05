@@ -1,12 +1,117 @@
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
+type Project = { id: string; tenantId: string; name: string; stage: string; revision: string; status: string };
+type Login = { token: string };
+type Envelope<T> = { data?: T; result?: T; success?: boolean; error?: { code?: string }; code?: number };
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, init);
+  const result: Envelope<T> = await response.json();
+  if (!response.ok || result.success === false) {
+    throw new Error(result.error?.code ?? ('HTTP_' + response.status));
+  }
+  const data = result.data ?? result.result;
+  if (data == null) throw new Error('INVALID_RESPONSE');
+  return data;
+}
+
 function App() {
-  return (
-    <main>
-      <h1>WCP 水运工程造价</h1>
-      <p>工程基座建设中。尚未接入认证、项目数据和造价计算。</p>
-    </main>
-  );
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [tenant, setTenant] = useState('');
+  const [captcha, setCaptcha] = useState('');
+  const [challenge, setChallenge] = useState('');
+  const [image, setImage] = useState('');
+  const [session, setSession] = useState<{ token: string; tenant: string } | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [name, setName] = useState('');
+  const [command, setCommand] = useState(() => crypto.randomUUID());
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function refreshCaptcha() {
+    const key = crypto.randomUUID().replaceAll('-', '');
+    setChallenge(key);
+    setCaptcha('');
+    setImage('');
+    try {
+      const data = await request<string>('/jeecg-boot/sys/randomImage/' + key);
+      if (!data.startsWith('data:image/')) throw new Error('INVALID_CAPTCHA_IMAGE');
+      setImage(data);
+    } catch { setError('验证码加载失败，请重试。'); }
+  }
+  useEffect(() => { void refreshCaptcha(); }, []);
+
+  function headers(s: { token: string; tenant: string }) {
+    return { 'Content-Type': 'application/json', 'X-Access-Token': s.token, 'X-Tenant-Id': s.tenant, 'X-Version': 'v3' };
+  }
+  async function read(s: { token: string; tenant: string }) {
+    const rows = await request<Project[]>('/api/v1/projects', { headers: headers(s) });
+    setProjects(rows);
+  }
+  async function login() {
+    setBusy(true); setError('');
+    try {
+      if (!/^[1-9][0-9]{0,8}$/.test(tenant)) throw new Error('INVALID_TENANT');
+      const data = await request<Login>('/jeecg-boot/sys/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Version': 'v3' },
+        body: JSON.stringify({ username, password, captcha, checkKey: challenge })
+      });
+      const s = { token: data.token, tenant };
+      // Do not persist credentials or tokens in browser storage.
+      await read(s);
+      setSession(s); setPassword(''); setCaptcha(''); setCommand(crypto.randomUUID());
+    } catch (e) {
+      setError('登录或项目授权失败：' + (e instanceof Error ? e.message : 'UNKNOWN'));
+      await refreshCaptcha();
+    } finally { setBusy(false); }
+  }
+  async function create() {
+    if (!session) return;
+    setBusy(true); setError('');
+    try {
+      await request<Project>('/api/v1/projects', {
+        method: 'POST', headers: headers(session), body: JSON.stringify({ name, commandId: command })
+      });
+      setName(''); setCommand(crypto.randomUUID());
+      await read(session);
+    } catch (e) { setError('操作未确认：' + (e instanceof Error ? e.message : 'UNKNOWN')); }
+    finally { setBusy(false); }
+  }
+
+  return <main style={{ maxWidth: 860, margin: '2rem auto', padding: '1rem', fontFamily: 'sans-serif' }}>
+    <h1>WCP 水运工程造价</h1>
+    <p>工程基座 · 项目写读验证（仅开发环境，尚未接入真实定额及计算）</p>
+    {error && <p role="alert">{error}</p>}
+    {!session ? <form onSubmit={e => { e.preventDefault(); void login(); }}>
+      <h2>登录</h2>
+      <p><label>账号 <input required value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" /></label></p>
+      <p><label>密码 <input required type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" /></label></p>
+      <p><label>企业 ID <input required value={tenant} onChange={e => setTenant(e.target.value)} /></label></p>
+      <p><label>验证码 <input required value={captcha} onChange={e => setCaptcha(e.target.value)} /></label>
+        {image && <img alt="登录验证码" src={image} />}
+        <button type="button" disabled={busy} onClick={() => void refreshCaptcha()}>刷新</button></p>
+      <button disabled={busy || !image}>登录</button>
+    </form> : <>
+      <h2>项目列表</h2>
+      <p>当前企业：{session.tenant} <button disabled={busy} onClick={() => {
+        setSession(null); setProjects([]); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();
+      }}>清除本地会话</button></p>
+      <form onSubmit={e => { e.preventDefault(); void create(); }}>
+        <label>预算项目名称 <input required maxLength={200} value={name} onChange={e => {
+          setName(e.target.value); setCommand(crypto.randomUUID());
+        }} disabled={busy} /></label>
+        <button disabled={busy}>创建项目 / 重试</button>
+      </form>
+      <p><button disabled={busy} onClick={async () => {
+        setBusy(true); setError(''); try { await read(session); } catch { setError('读取失败'); } finally { setBusy(false); }
+      }}>重新读取</button></p>
+      <table><thead><tr><th>项目名称</th><th>阶段</th><th>修订</th><th>状态</th></tr></thead>
+        <tbody>{projects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td></tr>)}</tbody>
+      </table>
+    </>}
+  </main>;
 }
 
 const root = document.getElementById('root');
