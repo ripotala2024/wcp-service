@@ -37,8 +37,8 @@ jobs:
           run_check() {
             local label="$1"; shift
             echo "::group::$label"
-            "$@" > "/tmp/wcp-audit/$label.json" 2>&1
-            local code=$?
+            local code=0
+            "$@" > "/tmp/wcp-audit/$label.json" 2>&1 || code=$?
             cat "/tmp/wcp-audit/$label.json"
             echo "EXIT_CODE $label $code"
             echo "::endgroup::"
