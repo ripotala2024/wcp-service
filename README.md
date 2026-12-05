@@ -22,17 +22,23 @@
 
 已形成[蓝图清单草稿](docs/product/wcp/blueprint-set.json)与[首条沿海预算业务链实施契约](docs/architecture/wcp/mvp-base.md)。契约含输入、接口、保存与计算状态、追踪和候选验收；配套合成算术例子只验证机制，不是行业费率或真实工程金标。
 
-清单与实施契约的原生格式校验结果、来源及剩余事项见[准备收尾记录](docs/architecture/wcp/evidence/preparation-closeout-20261204.md)。整套蓝图校验及必要评审尚未完成，业务代码和真实数据库闭环尚未实现。正文历史“清单未建立”等文字以本节最新状态为准，但不能据此把准备或运行验收标为全通过。
+清单与实施契约的早期校验及来源见[准备收尾记录](docs/architecture/wcp/evidence/preparation-closeout-20261204.md)。该记录为 12 月 4 日历史状态；当前整套蓝图机械校验已通过，开发基线获批，详见下文 D-041。业务代码和真实数据库闭环仍未实现。
 
 ## 蓝图校验收尾（2026-12-05）
 
 [本轮审计记录](docs/architecture/wcp/evidence/blueprint-audit-20261205.md)：[Harness PR #86](https://github.com/ripotala2024/lingmiao-marketplace/pull/86) 已合入主干，蓝图及 MVP 机械门禁固定使用 `lingmiao-marketplace@b7b1f6fb743d6cfbe3339b5046d402001e2c9663`。已执行 [CI 47465592934](https://github.com/ripotala2024/wcp-service/actions/runs/47465592934)，原生 blueprint-contract、blueprint-set（含原型）、architecture-mechanics（13 项决策）、mvp-contract 及历史四文档稳定 ID 校验全部 PASS，原生架构测试 4/4 PASS。旧固定版本失败保留为历史证据。Harness 全量 CI 仍受既有 uniqueItems 规则问题阻塞，不宣称全量工具链通过。
 
-蓝图清单保持 DRAFT，正式下一阶段修正为 dev-mvp。WCP 蓝图机械门禁已闭合，尚需必要独立语义评审和决策者批准；其间仅进行不改变既有架构/业务决定的首链数据与实施准备。当前无 WCP 业务实现、真实数据库闭环或客户试算验收。D-040 的功能优先与复杂权限专项后置不变。
+蓝图机械门禁已闭合；D-041 已明确批准开发基线，清单 READY，正式进入 dev-mvp。独立冷评审因执行渠道不支持仍 NOT_RUN，不能以语义自查代替。当前无 WCP 业务实现、真实数据库闭环或客户试算验收。D-040 的功能优先与复杂权限专项后置不变。
 
 ## 首链语义收敛（2026-12-05）
 
-在不改变 D-040、已有 FR/FEAT/AD 决策的前提下完成本轮语义自查，详见[蓝图审计记录 §6](docs/architecture/wcp/evidence/blueprint-audit-20261205.md#6-语义自查与首链实施准备2026-12-05)。[MVP 实施契约 V0.2](docs/architecture/wcp/mvp-base.md) 明确首链部分覆盖与后续完整需求、补充列表/配置/定额详情读取入口及幂等、历史状态、权限负例。已在固定标准规则 v0 中定位沿海普通子目 10248（75kW 推土机场地平整）及两类普通资源，进行基价静态算术核对；仍非真实工程黄金样例，费率/市场价和适用规则需核定。独立评审、整体批准、运行验证均未完成，不以自查代替。蓝图仍 DRAFT，待正式批准后进入 dev-mvp；开发准备不再扩展总体架构讨论。
+在不改变 D-040、已有 FR/FEAT/AD 决策的前提下完成本轮语义自查，详见[蓝图审计记录 §6](docs/architecture/wcp/evidence/blueprint-audit-20261205.md#6-语义自查与首链实施准备2026-12-05)。[MVP 实施契约 V0.2](docs/architecture/wcp/mvp-base.md) 明确首链部分覆盖与后续完整需求、补充列表/配置/定额详情读取入口及幂等、历史状态、权限负例。已在固定标准规则 v0 中定位沿海普通子目 10248（75kW 推土机场地平整）及两类普通资源，进行基价静态算术核对；仍非真实工程黄金样例，费率/市场价和适用规则需核定。本轮为自查而非独立评审；独立评审及运行验证未执行。D-041 已批准现有开发基线，蓝图 READY，进入 dev-mvp；不再扩展总体架构讨论。
+
+## 当前正式工作入口：dev-mvp（D-041）
+
+2026-12-05 用户在明确询问是否批准现有蓝图为 WCP 开发基线后回复「批准」。批准对象为 PR #1 的 `6cc98f61878edd36e04a6ce1b74483935273616f`，见[决策记录 D-041](docs/product/wcp/discovery-record.md)及[审计记录 §7](docs/architecture/wcp/evidence/blueprint-audit-20261205.md)。[蓝图清单](docs/product/wcp/blueprint-set.json) 已置 READY，仅表示开发准入。
+
+按 [MVP 实施契约 V0.2](docs/architecture/wcp/mvp-base.md) 先收敛候选开发底座的实际依赖与可重复构建版本、建立最小可运行工程，再贯通沿海预算单位工程真实保存、计算及追踪；先以合成夹具和固定标准参考 10248 验证机制，不把未核定费率、市场价及真实规则输出当作已验收业务成果。JEECG 仍是候选开发底座（AD-002 PROPOSED），基本企业和项目隔离不可后置。独立冷评审 NOT_RUN、实际运行及业务验收 NOT_RUN，Harness 全量 CI 的既有 uniqueItems 问题保留，不构成已批准的全量工具链通过。
 
 ## 产品文档
 
@@ -54,7 +60,7 @@
 
 这只验证合成夹具的认证、WCP 显式授权适配、金额写读与八个入口禁用路径，不证明原生角色全量租户隔离、权限缓存/撤权、生产数据、迁移、依赖许可或完整安全。AD-002 仍为 PROPOSED，OQ-14 保持 open，详细执行证据及剩余范围以 [PoC 报告 §6—7](docs/architecture/wcp/evidence/jeecg-backend-poc.md) 为准；其中旧的“下一有效动作”按本文顶部的用户新确认次序调整。旧文档中的“宿主 CI 已触发”是历史观察，不是当前运行中状态。实验夹具未合并进 main。
 
-当前仍在 dev-blueprint 的收敛工作中。清单已经提交，原生校验已经执行，现存阻塞与通过项目以 2026-12-05 蓝图校验收尾记录为准，独立评审尚未完成，dev-debug/v2 完整机械回执也未完成，不宣称全流程 PASS。保留这些准确状态，但区分蓝图交接完整性、业务开发前提和生产验收：不要求先穷尽所有权限及平台专项，才推进首条业务链。
+当前按 D-041 结束开发蓝图收敛，进入 dev-mvp。清单 READY，原生机械校验通过；独立评审及 dev-debug/v2 完整机械回执仍未完成，不宣称所有评审或运行门禁 PASS。保留这些准确状态，但区分蓝图交接完整性、业务开发前提和生产验收：不要求先穷尽所有权限及平台专项，才推进首条业务链。
 
 ## 来源与方法
 

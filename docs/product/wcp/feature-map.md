@@ -1,7 +1,7 @@
 ---
 title: WCP 功能地图
 version: "0.6"
-status: review-draft
+status: development-baseline-approved
 updatedAt: 2026-12-05
 discoveryRef: discovery:wcp
 prototypeVersion: "wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc:index.html#53a8ec81f9bb991b05afc16e5863c369a494d6df"
@@ -215,12 +215,12 @@ flowchart TD
 
 ### 实施交接补充（2026-12-04）
 
-已将 §5 的首链具体化为[实施契约草稿](../../architecture/wcp/mvp-base.md)，包括必要 API、保存/运行状态、追踪版本和候选验收用例；[blueprint-set.json](blueprint-set.json)关联四份主文档与固定原型。2026-12-05 原生整套蓝图与原型关联检查已 PASS；原生架构门禁已 PASS，必要独立语义评审与整套批准仍未闭合，状态不自动升为批准。当前不再新增权限专项工作。
+已将 §5 的首链具体化为[实施契约草稿](../../architecture/wcp/mvp-base.md)，包括必要 API、保存/运行状态、追踪版本和候选验收用例；[blueprint-set.json](blueprint-set.json)关联四份主文档与固定原型。2026-12-05 原生整套蓝图与原型关联检查已 PASS；原生架构门禁已 PASS，D-041 明确批准开发基线；独立冷评审仍 NOT_RUN，不把机械通过或自查当独立评审。当前不再新增权限专项工作。
 
 ## 7. 当前检查与交接
 
 - V0.3 曾记录 17 个唯一 FEAT、27 个 FR、9 个 UJ 及原型 ID 的静态引用自检；这是历史观察，不是本次 Harness 官方校验或语义验收。V0.4 保留这些稳定编号和原型映射，变更重点为准备关系、结果顺序及首条业务链边界。
 - 具体功能分组、数据责任和首条链细化仍为实施建议；用户已确认的是功能优先的推进原则与总体顺序，不能扩写为所有细节已批准。
-- 总体架构文档已存在并有多项已确认方向，不再记为缺失；blueprint-set/v1 manifest 已提交；原生整套校验及稳定 ID 检查已 PASS，原生架构门禁已 PASS（固定 Harness b7b1f6fb），独立语义评审与整套批准待收尾（[审计记录](../../architecture/wcp/evidence/blueprint-audit-20261205.md)），不宣称 dev-blueprint 全流程完成。此处区分蓝图交接完整性与生产验收，不把所有后置验证合并成启动业务工作的门槛。
+- 总体架构文档已存在并有多项已确认方向，不再记为缺失；blueprint-set/v1 manifest 已提交；原生整套校验及稳定 ID 检查已 PASS，原生架构门禁已 PASS（固定 Harness b7b1f6fb），D-041 批准开发交接（[审计记录](../../architecture/wcp/evidence/blueprint-audit-20261205.md)）；独立冷评审 NOT_RUN，保留证据边界，不宣称全部评审及运行门禁通过。此处区分蓝图交接完整性与生产验收，不把所有后置验证合并成启动业务工作的门槛。
 - [未决问题](open-questions.md) 仍为唯一开放问题清单。OQ-02/03/04 影响对应业务结果放行，OQ-05 影响交付可行性；OQ-06/14 的权限专项按产品简报 §4.1 后置，不再占据下一步主线。
 - 下一有效动作：以 §5.2–5.4 为边界，从固定来源中选定首条沿海预算数据链，列明可用输入与待核项，收敛必要实现接口和蓝图交接；在对应 Harness 阶段形成可运行的页面—保存—计算—追踪切片。现阶段仅完成文档规划，不声称业务代码、真实数据库闭环或客户试算已完成。
