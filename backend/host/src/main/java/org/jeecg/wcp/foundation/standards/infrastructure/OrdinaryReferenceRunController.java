@@ -33,6 +33,12 @@ public class OrdinaryReferenceRunController {
         @PathVariable("kind") String kind,@RequestBody String body){
         validate(token,query);return ok(service.create(tenant,kind,body));
     }
+    @PostMapping("/create-source/{kind}")
+    public ResponseEntity<Map<String,Object>> createSource(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("kind") String kind,@RequestBody String body){
+        validate(token,query);return ok(service.createSource(tenant,kind,body));
+    }
     @PostMapping("/{id}/replay")
     public ResponseEntity<Map<String,Object>> replay(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,

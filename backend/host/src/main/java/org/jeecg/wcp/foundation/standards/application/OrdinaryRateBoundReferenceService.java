@@ -71,13 +71,13 @@ public class OrdinaryRateBoundReferenceService {
     private record Prepared(String kind,OrdinaryReferenceService.Preview direct,OrdinaryFeeReference.Input input,
                             OrdinaryFeeDagReference.Prepared graph,Map<String,RateCandidateReference.Key> keys,
                             FeePlanSnapshot.Artifact catalogArtifact,FeeRateBinding.ContextPins pins,
-                            Map<String,FeeExecutionPlan.ExternalValue> nonRates){}
+                            Map<String,FeeExecutionPlan.ExternalValue> nonRates,RateReferenceCatalog.Snapshot rateSource){}
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Candidates candidates(String tenant,String kind,String body){
         Scope scope=access.require(tenant,false);
         try{
-            Prepared p=prepare(tenant,scope,kind,parse(body));
+            Prepared p=prepareLive(tenant,scope,kind,parse(body));
             List<CandidateRow> rows=p.input().rates().stream().map(rate->{
                 String fee=rate.feeCode();
                 var key=p.keys().get(fee);
@@ -91,60 +91,102 @@ public class OrdinaryRateBoundReferenceService {
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Preview preview(String tenant,String kind,String body){
         Scope scope=access.require(tenant,false);
-        try{
-            Map<String,Object> raw=parse(body);
-            if(!raw.keySet().equals(Set.of("scenario","expectedPlanSha256","expectedCatalogSha256","selections"))
-                ||!(raw.get("scenario") instanceof Map<?,?> supplied)||!(raw.get("selections") instanceof List<?> decisions))throw invalid();
-            @SuppressWarnings("unchecked") Map<String,Object> scenario=(Map<String,Object>)supplied;
-            Prepared p=prepare(tenant,scope,kind,scenario);
-            if(!digest(string(raw,"expectedPlanSha256"))||!digest(string(raw,"expectedCatalogSha256")))throw invalid();
-            if(!p.pins().planSha256().equals(raw.get("expectedPlanSha256"))||!p.pins().catalogSha256().equals(raw.get("expectedCatalogSha256")))
-                throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
-            if(decisions.size()!=p.keys().size())throw invalid();
-            List<FeeRateBinding.Selection> selections=new ArrayList<>();
-            Set<String> seen=new HashSet<>();
-            for(Object value:decisions){
-                if(!(value instanceof Map<?,?> row)||!row.keySet().equals(SELECTION))throw invalid();
-                String code=string(row,"feeCode");
-                var key=p.keys().get(code);
-                if(key==null||!seen.add(code))throw invalid();
-                String candidate=string(row,"candidateSha256");
-                if(!digest(candidate))throw invalid();
-                if(!FeeRateBinding.candidates(p.catalogArtifact(),p.pins(),key).candidateSha256().equals(candidate))
-                    throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
-                selections.add(new FeeRateBinding.Selection("rate_"+code,key,string(row,"sourceId"),
-                    FeeRateBinding.Choice.valueOf(string(row,"choice")),string(row,"reviewRef"),candidate));
-            }
-            var binding=FeeRateBinding.bind(p.graph().plan(),p.catalogArtifact(),p.pins(),selections,p.nonRates());
-            var selected=new HashMap<String,FeeRateBinding.BoundRate>();
-            for(var rate:binding.rates())selected.put(rate.requested().feeCode(),rate);
-            List<OrdinaryFeeReference.Rate> rates=p.input().rates().stream().map(rate->{
-                if(rate.state()==OrdinaryFeeReference.RateState.NOT_COUNTED)return rate;
-                var found=selected.get(rate.feeCode());if(found==null)throw invalid();
-                return new OrdinaryFeeReference.Rate(rate.feeCode(),rate.state(),found.selected().percentage());
-            }).toList();
-            var input=p.input();
-            var expected=OrdinaryFeeReference.calculate(new OrdinaryFeeReference.Input(input.effectiveBase(),input.effectiveMarket(),
-                input.rateCoefficient(),input.amountScale(),rates,input.otherRegulatoryAmount(),input.specialTaxAmount(),input.equipmentAmount()));
-            var plan=p.graph().plan();
-            var pa=FeePlanSnapshot.freezePlan(plan);var ia=FeePlanSnapshot.freezeInputs(plan,binding.inputs());
-            String inputSha=FeeExecutionPlan.inputFingerprint(plan,binding.inputs());
-            var execution=FeePlanSnapshot.execute(pa,ia,new FeePlanSnapshot.Pins("preview:"+UUID.randomUUID(),p.pins().scopeRef(),
-                BuildIdentity.ID,plan.sha256(),inputSha,pa.sha256(),ia.sha256()));
-            OrdinaryReferenceRunService.compare(expected,execution.result());
-            var result=new OrdinaryReferenceService.Preview(OrdinaryReferenceService.MODE,false,false,false,
-                p.direct().source(),p.direct().direct(),expected);
-            return new Preview(MODE,false,false,false,kind,p.pins().catalogIdentity().sourcePayloadSha256(),
-                p.pins().catalogIdentity(),p.pins().catalogSha256(),POLICY,binding.proof().sha256(),
-                result,execution.result(),binding.rates());
-        }catch(IllegalArgumentException e){throw invalid();}
+        try{return calculate(bindLive(tenant,scope,kind,parse(body)),"preview:"+UUID.randomUUID(),BuildIdentity.ID).preview();}
+        catch(IllegalArgumentException e){throw invalid();}
     }
 
-    private Prepared prepare(String tenant,Scope scope,String kind,Map<String,Object> raw){
+    record BoundInputs(String kind,OrdinaryReferenceService.Preview direct,OrdinaryFeeReference.Input feeInput,
+                       FeeRateBinding.ContextPins pins,FeePlanSnapshot.Artifact plan,FeePlanSnapshot.Artifact input,
+                       FeePlanSnapshot.Artifact catalog,FeePlanSnapshot.Artifact proof,String inputSha,
+                       List<FeeRateBinding.BoundRate> evidence,String rawPayload){}
+    record Computed(Preview preview,FeePlanSnapshot.Artifact receipt){}
+
+    BoundInputs bindLive(String tenant,Scope scope,String kind,Map<String,Object> raw){
+        return bindRequest(tenant,scope,kind,raw,null,null);
+    }
+    BoundInputs bindFrozen(Scope scope,String kind,Map<String,Object> raw,OrdinaryReferenceService.Preview frozen,
+                           RateReferenceCatalog.Snapshot source){
+        if(frozen==null||source==null||frozen.fee()!=null)throw unavailable();
+        return bindRequest(null,scope,kind,raw,frozen,source);
+    }
+    private BoundInputs bindRequest(String tenant,Scope scope,String kind,Map<String,Object> raw,
+                                    OrdinaryReferenceService.Preview frozen,RateReferenceCatalog.Snapshot rateSource){
+        if(!raw.keySet().equals(Set.of("scenario","expectedPlanSha256","expectedCatalogSha256","selections"))
+            ||!(raw.get("scenario") instanceof Map<?,?> supplied)||!(raw.get("selections") instanceof List<?> decisions))throw invalid();
+        @SuppressWarnings("unchecked") Map<String,Object> scenario=(Map<String,Object>)supplied;
+        Prepared p=frozen==null?prepareLive(tenant,scope,kind,scenario):prepare(scope,kind,scenario,frozen,rateSource);
+        if(!digest(string(raw,"expectedPlanSha256"))||!digest(string(raw,"expectedCatalogSha256")))throw invalid();
+        if(!p.pins().planSha256().equals(raw.get("expectedPlanSha256"))||!p.pins().catalogSha256().equals(raw.get("expectedCatalogSha256")))
+            throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
+        if(decisions.size()!=p.keys().size())throw invalid();
+        List<FeeRateBinding.Selection> selections=new ArrayList<>();
+        Set<String> seen=new HashSet<>();
+        for(Object value:decisions){
+            if(!(value instanceof Map<?,?> row)||!row.keySet().equals(SELECTION))throw invalid();
+            String code=string(row,"feeCode");
+            var key=p.keys().get(code);
+            if(key==null||!seen.add(code))throw invalid();
+            String candidate=string(row,"candidateSha256");
+            if(!digest(candidate))throw invalid();
+            if(!FeeRateBinding.candidates(p.catalogArtifact(),p.pins(),key).candidateSha256().equals(candidate))
+                throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
+            selections.add(new FeeRateBinding.Selection("rate_"+code,key,string(row,"sourceId"),
+                FeeRateBinding.Choice.valueOf(string(row,"choice")),string(row,"reviewRef"),candidate));
+        }
+        var binding=FeeRateBinding.bind(p.graph().plan(),p.catalogArtifact(),p.pins(),selections,p.nonRates());
+        var selected=new HashMap<String,FeeRateBinding.BoundRate>();
+        for(var rate:binding.rates())selected.put(rate.requested().feeCode(),rate);
+        List<OrdinaryFeeReference.Rate> rates=p.input().rates().stream().map(rate->{
+            if(rate.state()==OrdinaryFeeReference.RateState.NOT_COUNTED)return rate;
+            var found=selected.get(rate.feeCode());if(found==null)throw invalid();
+            return new OrdinaryFeeReference.Rate(rate.feeCode(),rate.state(),found.selected().percentage());
+        }).toList();
+        var input=p.input();
+        var selectedInput=new OrdinaryFeeReference.Input(input.effectiveBase(),input.effectiveMarket(),
+            input.rateCoefficient(),input.amountScale(),rates,input.otherRegulatoryAmount(),input.specialTaxAmount(),input.equipmentAmount());
+        var plan=p.graph().plan();
+        return new BoundInputs(kind,p.direct(),selectedInput,p.pins(),FeePlanSnapshot.freezePlan(plan),
+            FeePlanSnapshot.freezeInputs(plan,binding.inputs()),p.catalogArtifact(),binding.proof(),
+            FeeExecutionPlan.inputFingerprint(plan,binding.inputs()),binding.rates(),p.rateSource().rawPayload());
+    }
+    Computed calculate(BoundInputs b,String runId,String revision){
+        var expected=OrdinaryFeeReference.calculate(b.feeInput());
+        var execution=FeePlanSnapshot.execute(b.plan(),b.input(),new FeePlanSnapshot.Pins(runId,b.pins().scopeRef(),
+            revision,b.pins().planSha256(),b.inputSha(),b.plan().sha256(),b.input().sha256()));
+        OrdinaryReferenceRunService.compare(expected,execution.result());
+        var result=new OrdinaryReferenceService.Preview(OrdinaryReferenceService.MODE,false,false,false,
+            b.direct().source(),b.direct().direct(),expected);
+        var preview=new Preview(MODE,false,false,false,b.kind(),b.pins().catalogIdentity().sourcePayloadSha256(),
+            b.pins().catalogIdentity(),b.pins().catalogSha256(),POLICY,b.proof().sha256(),result,execution.result(),b.evidence());
+        return new Computed(preview,execution.receipt());
+    }
+    static OrdinaryReferenceService.Preview frozenDirect(OrdinaryReferenceService.Preview full){
+        return new OrdinaryReferenceService.Preview(full.mode(),full.adoptionAllowed(),full.calculationAllowed(),full.issueAllowed(),
+            full.source(),full.direct(),null);
+    }
+    static OrdinaryReferenceService.Preview replayDirect(Map<String,Object> raw,OrdinaryReferenceService.Preview frozen){
+        if(!(raw.get("scenario") instanceof Map<?,?> scenario))throw invalid();
+        var directRequest=new HashMap<String,Object>();
+        for(String key:DIRECT)directRequest.put(key,scenario.get(key));
+        return OrdinaryReferenceService.evaluate(frozen.source(),directRequest,false);
+    }
+    private Prepared prepareLive(String tenant,Scope scope,String kind,Map<String,Object> raw){
+        if(raw==null||!Set.of("REFERENCE_ONLY","SYNTHETIC_TEST").contains(kind)||!raw.keySet().equals(SCENARIO)
+            ||!digest(string(raw,"expectedRatePayloadSha256")))throw invalid();
+        var source=catalog.find(scope.tenant(),kind).orElseThrow(OrdinaryRateBoundReferenceService::unavailable);
+        if(!source.payloadSha256().equals(raw.get("expectedRatePayloadSha256")))
+            throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
+        var directRequest=new HashMap<String,Object>();
+        for(String key:DIRECT)directRequest.put(key,raw.get(key));
+        var direct=ordinary.preview(tenant,kind,directRequest,false);
+        return prepare(scope,kind,raw,direct,source);
+    }
+
+    private Prepared prepare(Scope scope,String kind,Map<String,Object> raw,OrdinaryReferenceService.Preview direct,
+                             RateReferenceCatalog.Snapshot rateSource){
         if(!Set.of("REFERENCE_ONLY","SYNTHETIC_TEST").contains(kind)||!raw.keySet().equals(SCENARIO)
             ||!digest(string(raw,"expectedRatePayloadSha256"))
             ||!(raw.get("rates") instanceof List<?> rows)||rows.size()!=OrdinaryFeeReference.RATE_CODES.size())throw invalid();
-        var rateSource=catalog.find(scope.tenant(),kind).orElseThrow(OrdinaryRateBoundReferenceService::unavailable);
         if(!rateSource.payloadSha256().equals(raw.get("expectedRatePayloadSha256")))
             throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
         var data=rateSource.data();
@@ -170,9 +212,12 @@ public class OrdinaryRateBoundReferenceService {
         }
         if(!states.keySet().equals(new HashSet<>(OrdinaryFeeReference.RATE_CODES)))throw invalid();
 
-        var directRequest=new HashMap<String,Object>();
-        for(String key:DIRECT)directRequest.put(key,raw.get(key));
-        var direct=ordinary.preview(tenant,kind,directRequest,false);
+        if(direct==null||!OrdinaryReferenceService.MODE.equals(direct.mode())||direct.adoptionAllowed()
+            ||direct.calculationAllowed()||direct.issueAllowed()||direct.fee()!=null||direct.source()==null||direct.direct()==null
+            ||direct.direct().adoptionAllowed()||direct.direct().calculationAllowed()||direct.direct().issueAllowed()
+            ||!OrdinaryReferenceService.validateSource(direct.source().quota(),kind).equals(direct.source())
+            ||!direct.source().viewSha256().equals(raw.get("expectedViewSha256"))
+            ||!direct.source().quota().payloadSha256().equals(raw.get("expectedPayloadSha256")))throw unavailable();
         // Placeholders are used ONLY to build the graph's structural plan.
         // No percentage is evaluated or returned until a source row is chosen.
         List<Map<String,Object>> placeholders=new ArrayList<>();
@@ -197,7 +242,7 @@ public class OrdinaryRateBoundReferenceService {
             if(v.role()!=Role.RATE_RATIO)nonRates.put(id,new FeeExecutionPlan.ExternalValue(v.role(),v.decimal(),v.evidenceRef(),
                 hash(encode(List.of(sourceSha,id,v.role().name(),v.decimal())))));
         });
-        return new Prepared(kind,direct,input,graph,Map.copyOf(keys),catalogArtifact,pins,Map.copyOf(nonRates));
+        return new Prepared(kind,direct,input,graph,Map.copyOf(keys),catalogArtifact,pins,Map.copyOf(nonRates),rateSource);
     }
     private Map<String,Object> parse(String body){
         if(body==null||body.length()>65536||body.getBytes(StandardCharsets.UTF_8).length>65536)throw invalid();

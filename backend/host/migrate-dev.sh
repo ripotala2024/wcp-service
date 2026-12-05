@@ -56,3 +56,6 @@ sql -e "SELECT tenant_id,configuration_id,evidence_kind,source_repository,source
 
 apply V012 migrations/V012__ordinary_reference_run.sql
 sql -e "SELECT tenant_id,user_id,id,command_id,request_sha256,scenario_sha256,plan_sha256,input_sha256,receipt_sha256 FROM wcp_ordinary_reference_run LIMIT 0"
+
+apply V013 migrations/V013__ordinary_source_rate_run.sql
+sql -e "SELECT rate_origin,rate_payload_sha256,rate_catalog_sha256,rate_proof_sha256,rate_payload_bytes,rate_catalog_bytes,rate_proof_bytes FROM wcp_ordinary_reference_run LIMIT 0"

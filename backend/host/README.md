@@ -86,3 +86,7 @@ bash backend/host/verify-dev-runtime.sh /tmp/wcp-jeecg
 ### V011 来源费率驱动普通参考预览（候选）
 
 POST /api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-rate-reference/{kind}/candidates：在已有普通参考请求中增加 expectedRatePayloadSha256，rates 为11个明确状态（NOT_COUNTED只feeCode/state；APPLIED需key含rateProjectId/feeType/feeRateName/distanceBand/regionCode/otherCondition）。禁止传 percentage。服务端读取同租户同kind的V007/V011，精确校验payload/view、项目叶及费码/类别；结构计划的零占位不执行。返回实际双价格、计划/目录指纹及原候选。POST /{kind}/preview 接受 scenario、expectedPlanSha256、expectedCatalogSha256、selections（每个计取feeCode/sourceId/choice/reviewRef/candidateSha256），候选绑定本人scope、来源/计划/策略；重新验证全部候选，不允许自行覆盖比例，费率实际来自固定源行。原JDK-only和QLExpress逐项对拍，返回完整逐项来源及trace；只读，无自动采用/正式核价/归档/出具。歧义明确审阅引用是机械记录非真实专家批准，不建立优先级。当前真实授权目录/审批未执行；CI临时扩展作者V011 fixture并恢复原字节。
+
+### 固定来源费率个人归档（V013，候选）
+
+沿用 V012 个人运行、租户/用户/命令唯一键和统一本人历史，不将固定来源费率伪装为手填场景。V013 增加明确 rate_origin 和固定 V011 原 UTF-8 payload / RATE_CATALOG / RATE_BINDINGS 三组实际字节及 SHA256，旧 V012 行默认手填且保留原 scenario-1/指纹；单行事务完成全部依赖，不发布部分记录。来源留存 POST /api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs/create-source/{kind}，正文 commandId、request（原来源 preview 完整请求）、expectedInputSha256、expectedRateProofSha256（上次完整预览所得）；当前数据/决策不一致409，原命令幂等回读，跨模式命令冲突。共用 GET 列表/详情及 POST replay。历史读取用冻结的 V011 原始字节和原完整场景重新构造候选/决策/计划/输入及核对历史回执，不查询现行目录，不执行费用算术；明确重放才用冻结 V007 来源重算双价格、原JDK核和DAG全回执。回传选中原行及证据指纹，不向页面输出原始整库字节。所有参考flags false，不变更正式工程及出具。真实授权目录、行业费率审阅/专业策略仍待核；每运行完整闭包独立保存的容量、保留/去重策略未批准为生产存储。

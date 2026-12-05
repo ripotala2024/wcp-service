@@ -24,7 +24,8 @@ async function login(user){
 }
 function sql(s){return execFileSync('docker',['exec','-i','-e','MYSQL_PWD','wcp-mvp-mysql','mysql','-uroot','--batch','--skip-column-names','--default-character-set=utf8mb4','jeecg-boot'],
   {input:s,encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:10000}).trim();}
-const counts=()=>sql("SELECT CONCAT((SELECT COUNT(*) FROM wcp_section),':',(SELECT COUNT(*) FROM wcp_section_item),':',(SELECT COUNT(*) FROM wcp_calc_run),':',(SELECT COUNT(*) FROM wcp_section_current_result),':',(SELECT COUNT(*) FROM wcp_ordinary_reference_run));");
+const counts=()=>sql("SELECT CONCAT((SELECT COUNT(*) FROM wcp_section),':',(SELECT COUNT(*) FROM wcp_section_item),':',(SELECT COUNT(*) FROM wcp_calc_run),':',(SELECT COUNT(*) FROM wcp_section_current_result));");
+const runs=()=>Number(sql('SELECT COUNT(*) FROM wcp_ordinary_reference_run;'));
 const codes=['Aqwm','Lssg','Dyjye','Cldy','Sgfz','Sgjtc','Whgctc','Qygl','Lr','ShbxZfgjj','Sj'];
 const applied={Aqwm:'10',Qygl:'10',Lr:'10',ShbxZfgjj:'2',Sj:'9'};
 const key=fee=>({rateProjectId:'ORD-'+fee,feeType:'TEST-CAT',feeRateName:'计',distanceBand:'band-A',regionCode:'north',otherCondition:''});
@@ -41,7 +42,8 @@ const flags=v=>{assert.equal(v.adoptionAllowed,false);assert.equal(v.calculation
 const ok=x=>{assert.equal(x.status,200);assert.equal(x.cache,'no-store');assert.ok(x.json.requestId);flags(x.json.data);return x.json.data;};
 let changed=false;
 try{
-  const [a,view,b]=await Promise.all(['wcp_mvp_a','wcp_mvp_view','wcp_mvp_b'].map(login));
+  const [a,view,b,other]=await Promise.all(['wcp_mvp_a','wcp_mvp_view','wcp_mvp_b','wcp_mvp_other'].map(login));
+  const initialRuns=runs();
   const before=counts();
   assert.equal(sql("SELECT payload_sha256 FROM wcp_rate_reference_snapshot"+where+";"),sha(originalText));
   changed=true;setReport(fixtureText);
@@ -113,7 +115,69 @@ try{
   mark('CHANGED_RATE_SOURCE_REJECTS_OLD_CANDIDATES');
   stage='BROWSER';
   await import('./ordinary-rate-bound-browser-smoke.mjs');
-  assert.equal(counts(),before);mark('READ_ONLY_NO_ENGINE_OR_ARCHIVE_WRITE');
+  assert.equal(counts(),before);assert.equal(runs(),initialRuns);mark('READ_ONLY_NO_ENGINE_OR_ARCHIVE_WRITE');
+  stage='SOURCE_ARCHIVE';
+  const archiveRoot=root+'ordinary-reference-runs',createPath=archiveRoot+'/create-source/SYNTHETIC_TEST';
+  const command={commandId:randomUUID(),request:body,expectedInputSha256:p.trace.inputSha256,expectedRateProofSha256:p.rateProofSha256};
+  const save=(v=command,token=a,tenant='91001')=>req(createPath,token,tenant,'POST',v);
+  const get=(id,token=a,tenant='91001',method='GET')=>req(archiveRoot+(id?'/'+id:''),token,tenant,method);
+  assert.equal((await save(command,view)).status,403);
+  assert.equal((await save({...command,expectedRateProofSha256:'f'.repeat(64)})).status,409);
+  assert.equal((await save({...command,expectedInputSha256:'f'.repeat(64)})).status,409);
+  assert.equal((await save({...command,request:{...body,selections:decisions.slice(1)}})).status,400);
+  assert.equal(runs(),initialRuns);
+  mark('ARCHIVE_REQUIRES_PREVIEW_PINS_AND_WRITE_PERMISSION');
+  const archived=ok(await save()),id=archived.run.id;
+  assert.match(id,/^[0-9a-f-]{36}$/);
+  assert.equal(archived.rateOrigin,'FIXED_SOURCE_SELECTION_ONLY');
+  assert.equal(archived.run.rateOrigin,archived.rateOrigin);
+  assert.deepEqual(archived.preview,p.result);assert.deepEqual(archived.trace,p.trace);
+  assert.equal(archived.sourceEvidence.sourcePayloadSha256,p.sourcePayloadSha256);
+  assert.equal(archived.sourceEvidence.catalogSha256,p.catalogSha256);
+  assert.equal(archived.sourceEvidence.rateProofSha256,p.rateProofSha256);
+  assert.deepEqual(archived.sourceEvidence.rates,p.rateEvidence);
+  assert.equal(sql("SELECT COUNT(*) FROM wcp_ordinary_reference_run WHERE id='"+id+"' AND SHA2(rate_payload_bytes,256)=rate_payload_sha256 AND SHA2(rate_catalog_bytes,256)=rate_catalog_sha256 AND SHA2(rate_proof_bytes,256)=rate_proof_sha256 AND SHA2(receipt_bytes,256)=receipt_sha256;"),'1');
+  assert.equal(runs(),initialRuns+1);
+  assert.deepEqual(ok(await save()),archived);
+  const pair={...command,commandId:randomUUID()};
+  const concurrent=await Promise.all([save(pair),save(pair)]);assert.deepEqual(ok(concurrent[0]),ok(concurrent[1]));
+  assert.equal(runs(),initialRuns+2);
+  assert.equal((await save({...command,expectedInputSha256:'f'.repeat(64)})).status,409);
+  assert.equal((await req(archiveRoot+'/create/SYNTHETIC_TEST',a,'91001','POST',{commandId:command.commandId,scenario:manual})).status,409);
+  mark('SOURCE_ARCHIVE_EXACT_BYTES_AND_CROSS_ORIGIN_IDEMPOTENCE');
+  stage='SOURCE_HISTORY';
+  assert.deepEqual(ok(await get(id)),archived);
+  assert.deepEqual(ok(await get(id+'/replay',a,'91001','POST')),{...archived,replayed:true});
+  assert.equal((await get(id,other)).status,403);assert.equal((await get(id,view)).status,403);
+  assert.equal((await get(id,b,'91002')).status,403);
+  const summaries=ok(await get('')).runs;
+  assert.ok(summaries.some(x=>x.id===id&&x.rateOrigin==='FIXED_SOURCE_SELECTION_ONLY'));
+  assert.ok(summaries.some(x=>x.rateOrigin==='EXPLICIT_SCENARIO_PERCENTAGE_ONLY'));
+  // The new archived result is tied to its original raw V011 bytes even if
+  // both live sources change or the entire source catalog is absent later.
+  setReport(JSON.stringify(next));
+  sql("UPDATE wcp_reference_snapshot SET payload=JSON_SET(payload,'$.resources[0].basePrice','2.1') WHERE tenant_id=91001 AND quota_code='TEST-REF-001';");
+  try{
+    assert.equal((await save({...command,commandId:randomUUID()})).status,409);
+    assert.deepEqual(ok(await save()),archived);
+    assert.deepEqual(ok(await get(id)),archived);
+    assert.deepEqual(ok(await get(id+'/replay',a,'91001','POST')),{...archived,replayed:true});
+  }finally{
+    setReport(fixtureText);
+    sql("UPDATE wcp_reference_snapshot SET payload=JSON_SET(payload,'$.resources[0].basePrice','2') WHERE tenant_id=91001 AND quota_code='TEST-REF-001';");
+  }
+  mark('SOURCE_HISTORY_REBINDS_FROZEN_V011_NOT_LIVE_SOURCES');
+  stage='SOURCE_ARCHIVE_CORRUPTION';
+  for(const col of ['rate_payload_bytes','rate_catalog_bytes','rate_proof_bytes']){
+    const hex=sql("SELECT HEX("+col+") FROM wcp_ordinary_reference_run WHERE id='"+id+"';");
+    assert.match(hex,/^[0-9A-F]+$/);
+    sql("UPDATE wcp_ordinary_reference_run SET "+col+"=X'00' WHERE id='"+id+"';");
+    try{assert.equal((await get(id)).status,422);assert.equal((await save()).status,422);}
+    finally{sql("UPDATE wcp_ordinary_reference_run SET "+col+"=UNHEX('"+hex+"') WHERE id='"+id+"';");}
+  }
+  assert.deepEqual(ok(await get(id)),archived);
+  assert.equal(counts(),before);assert.equal(runs(),initialRuns+2);
+  mark('SOURCE_ARCHIVE_CORRUPTION_AND_NO_OFFICIAL_WRITES');
   console.log('WCP-ORDINARY-RATE-BOUND TOTAL',count,'assertions');
 }catch(e){
   const line=String(e.stack??'').match(/ordinary-rate-bound-smoke\.mjs:(\d+):(\d+)/);
