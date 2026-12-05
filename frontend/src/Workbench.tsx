@@ -84,6 +84,14 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   const serverHeld=section!==null&&serverState.sectionId===section.id&&serverState.phase==='held';
   const offlineDraft=section!==null&&!online&&serverState.sectionId===section.id&&serverState.formerlyHeld;
   const readOnly=localReadOnly||(section!==null&&!serverHeld&&!offlineDraft);
+  // Losing a previously held server lease means another writer may publish.
+  // Keep the journal, but stop treating the earlier view/report as current.
+  useEffect(()=>{
+    if(section&&serverState.sectionId===section.id&&serverState.formerlyHeld&&
+      (serverState.phase==='lost'||serverState.phase==='unavailable')){
+      setNeedsRefresh(true);setReport(null);setAutoHeld(true);
+    }
+  },[serverState,section?.id]);
   const [connectionEpoch,setConnectionEpoch]=useState(0);
   const [composing,setComposing]=useState(false);
   const running=useRef(false);
