@@ -139,7 +139,7 @@ node backend/host/test/browser-smoke.mjs
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project')" = 4
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_grant')" = 4
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_create_receipt')" = 4
-test "$(mysql jeecg-boot -e \"SELECT COUNT(*) FROM wcp_project WHERE tenant_id=91001 AND name='Synthetic browser project'\")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project WHERE tenant_id=91001 AND name='Synthetic browser project'")" = 1
 echo 'WCP-BROWSER DATABASE_COUNT PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
