@@ -1,0 +1,316 @@
+package wcp.expression;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.PriorityQueue;
+import java.util.Set;
+import java.util.TreeMap;
+
+import static wcp.expression.TypedExpressionReference.*;
+import static wcp.expression.ControlledFeeExpression.*;
+
+/**
+ * Isolated fee DAG reference. Explicit reviewed operations, never infer legacy
+ * dispatch from a fee code, source expression, hierarchy or BaseNumType.
+ * Pure in-memory execution: no activation, persistence, or industry approval.
+ */
+public final class FeeExecutionPlan {
+    public static final String VERSION = "WCP-FEE-DAG-1";
+    private static final int MAX_RULES = 64, MAX_INPUTS = 128, MAX_EDGES = 512;
+
+    public record Context(String profile, String sourceRevision, String sourceBlobSha1,
+                          String bindingReviewSha256, String precisionPolicyVersion) {}
+    public record ExternalSpec(String id, Role role, String evidenceRef) {}
+    public record ExternalValue(Role role, String decimal, String evidenceRef, String evidenceSha256) {}
+    public sealed interface Operation permits Formula, ChildrenSum, ExternalAmount {}
+    public record Formula(CompiledRule rule) implements Operation {}
+    // Explicit *direct* fee-tree children; not arbitrary formula dependencies.
+    public record ChildrenSum(List<String> children) implements Operation {}
+    public record ExternalAmount(String inputId) implements Operation {}
+    public sealed interface AmountPolicy permits Exact, Rounded {}
+    public record Exact() implements AmountPolicy {}
+    public record Rounded(int scale, RoundPolicy rounding) implements AmountPolicy {}
+    public record Definition(String id, String sourceId, String feeCode, String baseType,
+                             String reviewRef, Operation operation, AmountPolicy amountPolicy) {}
+
+    public record Dependency(String id, Role role, String decimal, String evidenceRef, String evidenceSha256) {}
+    public record FeeTrace(String id, String sourceId, String feeCode, String baseType, String reviewRef,
+                           String operation, List<Dependency> dependencies, List<Step> expressionSteps,
+                           String unrounded, String amount, Integer scale, String rounding) {}
+    public record Result(String planSha256, String inputSha256, List<FeeTrace> fees,
+                         boolean adoptionAllowed, boolean calculationAllowed, boolean issueAllowed) {}
+
+    public static final class Plan {
+        private final Context context;
+        private final Map<String,ExternalSpec> inputs;
+        private final List<Definition> ordered;
+        private final Map<String,List<String>> dependencies;
+        private final String sha256;
+
+        private Plan(Context context, Map<String,ExternalSpec> inputs, List<Definition> ordered,
+                     Map<String,List<String>> dependencies, String sha256) {
+            this.context = context;
+            this.inputs = Collections.unmodifiableMap(new TreeMap<>(inputs));
+            this.ordered = List.copyOf(ordered);
+            this.dependencies = Map.copyOf(dependencies);
+            this.sha256 = sha256;
+        }
+        public Context context() { return context; }
+        public Map<String,ExternalSpec> inputs() { return inputs; }
+        public List<Definition> ordered() { return ordered; }
+        public Map<String,List<String>> dependencies() { return dependencies; }
+        public String sha256() { return sha256; }
+    }
+
+    private final ControlledFeeExpression engine = new ControlledFeeExpression();
+
+    public static Plan compile(Context context, List<ExternalSpec> declaredInputs, List<Definition> definitions) {
+        require(context != null && context.profile() != null
+                && context.profile().matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,95}")
+                && sha1(context.sourceRevision()) && sha1(context.sourceBlobSha1())
+                && sha(context.bindingReviewSha256()) && ref(context.precisionPolicyVersion()), "INVALID_PLAN_CONTEXT");
+        require(declaredInputs != null && declaredInputs.size() <= MAX_INPUTS
+                && definitions != null && !definitions.isEmpty() && definitions.size() <= MAX_RULES, "GRAPH_BUDGET");
+
+        Map<String,ExternalSpec> inputs = new TreeMap<>();
+        Map<String,Definition> nodes = new TreeMap<>();
+        Set<String> sourceIds = new HashSet<>(), feeCodes = new HashSet<>();
+        for (ExternalSpec s : declaredInputs) {
+            require(s != null && symbol(s.id()) && supported(s.role()) && ref(s.evidenceRef()), "INVALID_EXTERNAL_SPEC");
+            require(inputs.putIfAbsent(s.id(),s) == null, "DUPLICATE_VALUE_ID");
+        }
+        for (Definition d : definitions) {
+            require(d != null && symbol(d.id()) && sourceId(d.sourceId()) && symbol(d.feeCode())
+                    && d.baseType() != null && Set.of("", "-1","0","1","6","7","8","9").contains(d.baseType())
+                    && ref(d.reviewRef()) && d.operation() != null, "INVALID_RULE_IDENTITY");
+            validatePolicy(d.amountPolicy());
+            require(!inputs.containsKey(d.id()) && !nodes.containsKey(d.id()), "DUPLICATE_VALUE_ID");
+            require(sourceIds.add(d.sourceId()) && feeCodes.add(d.feeCode()), "DUPLICATE_SOURCE_RULE");
+            // A rate and a computed amount may have related names, but never
+            // share a value identity. Fee tree child order is snapshotted.
+            Operation op = d.operation();
+            if (op instanceof ChildrenSum s) {
+                require(s.children() != null && !s.children().isEmpty() && s.children().size() <= MAX_RULES, "INVALID_CHILDREN");
+                for (String child : s.children()) require(symbol(child), "INVALID_CHILDREN");
+                op = new ChildrenSum(List.copyOf(s.children()));
+            }
+            nodes.put(d.id(), new Definition(d.id(), d.sourceId(), d.feeCode(), d.baseType(),
+                    d.reviewRef(), op, d.amountPolicy()));
+        }
+
+        Map<String,List<String>> deps = new TreeMap<>();
+        Map<String,String> treeParent = new HashMap<>();
+        Map<String,List<String>> dependents = new HashMap<>();
+        Map<String,Integer> indegree = new HashMap<>();
+        Set<String> usedInputs = new HashSet<>();
+        int edges = 0;
+
+        for (Definition d : nodes.values()) {
+            List<String> dependencies;
+            if (d.operation() instanceof Formula f) {
+                CompiledRule c = f.rule();
+                require(c != null && c.source().profile().equals(context.profile())
+                        && c.source().sourceBlobSha1().equals(context.sourceBlobSha1())
+                        && c.source().sourceId().equals(d.sourceId()) && c.source().feeCode().equals(d.feeCode())
+                        && c.source().baseType().equals(d.baseType()), "FORMULA_SOURCE_MISMATCH");
+                Map<String,Slot> slots = new TreeMap<>(c.slots());
+                List<String> ids = new ArrayList<>();
+                for (Slot s : slots.values()) {
+                    require(knownRole(s.valueId(),inputs,nodes) == s.role(), "DEPENDENCY_ROLE_MISMATCH");
+                    ids.add(s.valueId());
+                }
+                ids.sort(String::compareTo);
+                dependencies = List.copyOf(ids);
+            } else if (d.operation() instanceof ChildrenSum s) {
+                Set<String> unique = new HashSet<>();
+                for (String child : s.children()) {
+                    require(nodes.containsKey(child), "CHILD_MUST_BE_COMPUTED_FEE");
+                    require(unique.add(child), "DUPLICATE_CHILD");
+                    require(treeParent.putIfAbsent(child,d.id()) == null, "MULTIPLE_FEE_TREE_PARENTS");
+                }
+                dependencies = s.children();
+            } else if (d.operation() instanceof ExternalAmount a) {
+                require(a.inputId() != null && inputs.containsKey(a.inputId())
+                        && inputs.get(a.inputId()).role() == Role.FEE_AMOUNT, "MANUAL_AMOUNT_INPUT_REQUIRED");
+                dependencies = List.of(a.inputId());
+            } else {
+                throw new IllegalArgumentException("UNSUPPORTED_OPERATION");
+            }
+            deps.put(d.id(),List.copyOf(dependencies));
+            int degree = 0;
+            for (String dep : dependencies) {
+                require(!dep.equals(d.id()), "SELF_DEPENDENCY");
+                require(++edges <= MAX_EDGES, "GRAPH_EDGE_BUDGET");
+                dependents.computeIfAbsent(dep,k -> new ArrayList<>()).add(d.id());
+                if (nodes.containsKey(dep)) degree++;
+                else usedInputs.add(dep);
+            }
+            indegree.put(d.id(),degree);
+        }
+        require(usedInputs.equals(inputs.keySet()), "UNUSED_EXTERNAL_SPEC");
+
+        // Kahn topological sort with a stable tie break, independent of the
+        // caller's collection order. Not a substitute for legacy recalc policy.
+        PriorityQueue<String> ready = new PriorityQueue<>();
+        indegree.forEach((id,n) -> { if(n == 0) ready.add(id); });
+        List<Definition> order = new ArrayList<>();
+        while (!ready.isEmpty()) {
+            String id = ready.remove();
+            order.add(nodes.get(id));
+            for (String user : dependents.getOrDefault(id,List.of())) {
+                int left = indegree.compute(user,(k,n) -> n - 1);
+                if(left == 0) ready.add(user);
+            }
+        }
+        require(order.size() == nodes.size(), "DEPENDENCY_CYCLE");
+        String fingerprint = planFingerprint(context,inputs,order);
+        return new Plan(context,inputs,order,deps,fingerprint);
+    }
+
+    private static Role knownRole(String id, Map<String,ExternalSpec> inputs, Map<String,Definition> nodes) {
+        if(inputs.containsKey(id)) return inputs.get(id).role();
+        if(nodes.containsKey(id)) return Role.FEE_AMOUNT;
+        throw new IllegalArgumentException("UNKNOWN_DEPENDENCY");
+    }
+
+    public Result evaluate(Plan plan, String expectedPlanSha256, Map<String,ExternalValue> supplied) {
+        verifyPlan(plan,expectedPlanSha256);
+        require(supplied != null && supplied.size() == plan.inputs().size(), "EXTERNAL_INPUT_SET_MISMATCH");
+        Map<String,Dependency> values = new HashMap<>();
+        StringBuilder inputFingerprint = new StringBuilder();
+        frame(inputFingerprint,VERSION); frame(inputFingerprint,plan.sha256());
+        for (ExternalSpec s : plan.inputs().values()) {
+            ExternalValue v = supplied.get(s.id());
+            require(v != null && v.role() == s.role() && s.evidenceRef().equals(v.evidenceRef())
+                    && sha(v.evidenceSha256()), "EXTERNAL_INPUT_IDENTITY_MISMATCH");
+            decimal(v.decimal()); // all external operands checked before execution
+            Dependency entry = new Dependency(s.id(),s.role(),v.decimal(),v.evidenceRef(),v.evidenceSha256());
+            values.put(s.id(),entry);
+            frame(inputFingerprint,s.id()); frame(inputFingerprint,s.role().name());
+            frame(inputFingerprint,v.decimal()); frame(inputFingerprint,v.evidenceRef()); frame(inputFingerprint,v.evidenceSha256());
+        }
+
+        List<FeeTrace> trace = new ArrayList<>();
+        for (Definition d : plan.ordered()) {
+            List<Dependency> operands = plan.dependencies().get(d.id()).stream().map(values::get).toList();
+            BigDecimal raw;
+            List<Step> expressionSteps = List.of();
+            String kind;
+            if (d.operation() instanceof Formula f) {
+                Map<String,Binding> bindings = new HashMap<>();
+                for (Dependency v : operands) bindings.put(v.id(),new Binding(v.role(),v.decimal()));
+                Evaluation evaluated = engine.evaluate(f.rule(),f.rule().planSha256(),bindings);
+                raw = decimal(evaluated.exactAmount());
+                expressionSteps = evaluated.steps();
+                kind = "FORMULA";
+            } else if (d.operation() instanceof ChildrenSum) {
+                raw = BigDecimal.ZERO;
+                for (Dependency v : operands) raw = bound(raw.add(decimal(v.decimal())));
+                kind = "CHILDREN_SUM";
+            } else {
+                raw = decimal(operands.get(0).decimal());
+                kind = "EXTERNAL_AMOUNT";
+            }
+            BigDecimal result = raw;
+            Integer scale = null;
+            String rounding = "EXACT";
+            if (d.amountPolicy() instanceof Rounded r) {
+                scale = r.scale();
+                rounding = r.rounding().name();
+                result = bound(raw.setScale(scale,RoundingMode.valueOf(rounding)));
+            }
+            String value = result.toPlainString();
+            FeeTrace row = new FeeTrace(d.id(),d.sourceId(),d.feeCode(),d.baseType(),d.reviewRef(),kind,
+                    List.copyOf(operands),expressionSteps,raw.toPlainString(),value,scale,rounding);
+            trace.add(row);
+            values.put(d.id(),new Dependency(d.id(),Role.FEE_AMOUNT,value,"PLAN_NODE:"+d.id(),plan.sha256()));
+        }
+        return new Result(plan.sha256(),hash(inputFingerprint.toString()),List.copyOf(trace),false,false,false);
+    }
+
+    /** Conservative dependency impact only. Execution still reevaluates the full graph. */
+    public static List<String> affectedBy(Plan plan, String expectedPlanSha256, Set<String> changed) {
+        verifyPlan(plan,expectedPlanSha256);
+        require(changed != null && changed.size() <= MAX_RULES+MAX_INPUTS, "INVALID_CHANGED_SET");
+        Set<String> affected = new HashSet<>();
+        for(String id : changed) {
+            require(id != null && (plan.inputs().containsKey(id) || plan.dependencies().containsKey(id)), "UNKNOWN_CHANGED_VALUE");
+            affected.add(id);
+        }
+        List<String> result = new ArrayList<>();
+        for(Definition d : plan.ordered()) {
+            if(affected.contains(d.id()) || plan.dependencies().get(d.id()).stream().anyMatch(affected::contains)) {
+                affected.add(d.id());
+                result.add(d.id());
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static String planFingerprint(Context c,Map<String,ExternalSpec> inputs,List<Definition> nodes) {
+        StringBuilder s = new StringBuilder();
+        for (String v : List.of(VERSION,COMPILER,"QLEXPRESS_4_1_4",c.profile(),c.sourceRevision(),
+                c.sourceBlobSha1(),c.bindingReviewSha256(),c.precisionPolicyVersion())) frame(s,v);
+        frame(s,Integer.toString(inputs.size()));
+        for (ExternalSpec i : inputs.values()) {
+            frame(s,i.id()); frame(s,i.role().name()); frame(s,i.evidenceRef());
+        }
+        frame(s,Integer.toString(nodes.size()));
+        for(Definition d : nodes) {
+            for(String v : List.of(d.id(),d.sourceId(),d.feeCode(),d.baseType(),d.reviewRef())) frame(s,v);
+            if(d.operation() instanceof Formula f) {
+                frame(s,"FORMULA"); frame(s,f.rule().planSha256());
+            } else if(d.operation() instanceof ChildrenSum a) {
+                frame(s,"CHILDREN_SUM"); frame(s,Integer.toString(a.children().size()));
+                a.children().forEach(id -> frame(s,id));
+            } else if(d.operation() instanceof ExternalAmount a) {
+                frame(s,"EXTERNAL_AMOUNT"); frame(s,a.inputId());
+            } else throw new IllegalArgumentException("UNSUPPORTED_OPERATION");
+            if(d.amountPolicy() instanceof Rounded r) {
+                frame(s,"ROUND"); frame(s,Integer.toString(r.scale())); frame(s,r.rounding().name());
+            } else frame(s,"EXACT");
+        }
+        return hash(s.toString());
+    }
+    private static void frame(StringBuilder s,String v) { s.append(v.length()).append(':').append(v); }
+    private static void verifyPlan(Plan p,String hash) {
+        require(p != null && p.sha256().equals(hash),"PLAN_FINGERPRINT_MISMATCH");
+    }
+    private static void validatePolicy(AmountPolicy p) {
+        require(p instanceof Exact || p instanceof Rounded r && r.scale() >= 0 && r.scale() <= 8
+                && r.rounding() != null,"EXPLICIT_AMOUNT_POLICY_REQUIRED");
+    }
+    private static BigDecimal decimal(String v) {
+        require(v != null && v.matches("-?(?:0|[1-9][0-9]{0,63})(?:\\.[0-9]{1,48})?"),"DECIMAL_TEXT_REQUIRED");
+        return bound(new BigDecimal(v));
+    }
+    private static BigDecimal bound(BigDecimal v) {
+        require(v.precision() <= 112 && v.scale() >= -64 && v.scale() <= 48
+                && (long)v.precision()-v.scale() <= 64,"DECIMAL_RESULT_BUDGET");
+        return v;
+    }
+    private static boolean supported(Role r) {
+        return r == Role.BASE_AMOUNT || r == Role.MARKET_AMOUNT || r == Role.RATE_RATIO || r == Role.FEE_AMOUNT;
+    }
+    private static boolean symbol(String s) { return s != null && s.matches("[A-Za-z][A-Za-z0-9_]{0,63}"); }
+    private static boolean sourceId(String s) { return s != null && s.matches("[0-9]{1,18}"); }
+    private static boolean sha(String s) { return s != null && s.matches("[0-9a-f]{64}"); }
+    private static boolean sha1(String s) { return s != null && s.matches("[0-9a-f]{40}"); }
+    private static boolean ref(String s) { return s != null && s.matches("[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}"); }
+    private static String hash(String s) {
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8))); }
+        catch(NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+    private static void require(boolean ok,String code) { if(!ok) throw new IllegalArgumentException(code); }
+}
