@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import {closeWorkbench,expireOpenedLease} from './browser-lease-fixture.mjs';
 
 // Test-only pinned Playwright installed outside the application lockfile.
 const require = createRequire(import.meta.url);
@@ -101,23 +102,30 @@ try{
   pass('AUTO_INVALID_DRAFT_NOT_SENT');
   step('CONFLICT');
   peerContext=await browser.newContext();const peer=await peerContext.newPage();peer.setDefaultTimeout(20000);
-  await signIn(peer,'wcp_mvp_a','91001');assert.equal(await open(peer,true),sectionId);
   await context.setOffline(true);await qty(page,1).fill('15');
+  // A suspended browser's server lease expires while its local journal survives.
+  await expireOpenedLease(page);
+  await signIn(peer,'wcp_mvp_a','91001');assert.equal(await open(peer,true),sectionId);
   await qty(peer,1).fill('16');await peer.getByRole('button',{name:'保存输入',exact:true}).click();await status(peer,'已保存');
-  await peer.getByText('修订 104',{exact:true}).waitFor();
+  await peer.getByText('修订 104',{exact:true}).waitFor();await closeWorkbench(peer);
   await context.setOffline(false);
+  await page.getByRole('alert').filter({hasText:'服务端编辑资格未确认'}).waitFor();
+  await page.waitForTimeout(1800);assert.equal(requests.length,4);
+  assert.equal(await qty(page,1).isDisabled(),true);
+  pass('AUTO_EXPIRED_LEASE_RECONNECT_PAUSES');
+  await page.getByRole('button',{name:'从数据库重新读取'}).click();
   await page.getByRole('heading',{name:'草稿修订冲突'}).waitFor();
   assert.equal(await qty(page,1).inputValue(),'16');const conflict=await journal(page);
   assert.equal(conflict.revision,'103');assert.equal(conflict.commandId,null);assert.equal(conflict.changes[0].value,'15');
-  await page.waitForTimeout(1800);assert.equal(requests.length,5);assert.equal(await page.getByRole('button',{name:'执行计算'}).isDisabled(),true);
+  await page.waitForTimeout(1800);assert.equal(requests.length,4);assert.equal(await page.getByRole('button',{name:'执行计算'}).isDisabled(),true);
   pass('AUTO_CONFLICT_NO_OVERWRITE_OR_LOOP');
   step('REAPPLY_HOLD');
   await page.getByRole('button',{name:'核对后重新应用草稿',exact:true}).click();
   await page.getByRole('dialog',{name:'确认重新应用草稿',exact:true}).getByRole('button',{name:'确认重新应用',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="autosave-state"]')?.textContent?.includes('自动保存暂停'));
-  await page.waitForTimeout(1800);assert.equal(requests.length,5);assert.equal(await qty(page,1).inputValue(),'15');
+  await page.waitForTimeout(1800);assert.equal(requests.length,4);assert.equal(await qty(page,1).inputValue(),'15');
   await page.getByRole('button',{name:'保存输入',exact:true}).click();await waitClean(page,'105');
-  assert.equal(requests.length,6);assert.equal(await qty(page,1).inputValue(),'15');
+  assert.equal(requests.length,5);assert.equal(await qty(page,1).inputValue(),'15');
   pass('AUTO_REAPPLIED_DRAFT_REQUIRES_EXPLICIT_SAVE');
   step('SIBLING_JOURNAL_PRESERVE');
   // Same-origin sibling writes a replacement journal while a real confirmed
@@ -131,7 +139,7 @@ try{
   assert.equal(draftBefore.revision,'105');
   const storageKey=await page.evaluate(()=>Object.keys(localStorage).find(k=>k.startsWith('wcp:draft:v1:')));
   // Restore the last real command into the journal, then reopen to replay it.
-  const last=requests[5];
+  const last=requests[4];
   const replay={revision:last.expectedRevision,changes:last.changes,commandId:last.commandId};
   await sibling.evaluate(({key,entry})=>localStorage.setItem(key,JSON.stringify(entry)),{key:storageKey,entry:replay});
   await page.getByRole('button',{name:'从数据库重新读取'}).click();
@@ -151,7 +159,7 @@ try{
   await page.unroute(pattern,swap);
   assert.deepEqual(await journal(page),replacement);
   assert.equal(await qty(page,1).inputValue(),'16');
-  assert.equal(requests.length,7);
+  assert.equal(requests.length,6);
   assert.equal(await page.getByRole('button',{name:'执行计算'}).isDisabled(),true);
   await sibling.close();
   pass('CONFIRMED_REPLAY_PRESERVES_REPLACEMENT_JOURNAL');
@@ -169,14 +177,14 @@ try{
   assert.equal(await otherTab.getByLabel('自动保存',{exact:true}).isDisabled(),true);
   assert.deepEqual(await journal(otherTab),replacement);
   pass('SIBLING_TAB_READ_ONLY_JOURNAL_UNCHANGED');
-  await page.close();
+  await closeWorkbench(page);await page.close();
   await otherTab.waitForFunction(async()=>!(await navigator.locks.query()).held.some(v=>v.name.startsWith('wcp:journal-lease:')));
   await otherTab.getByRole('button',{name:'从数据库重新读取'}).click();
   await otherTab.waitForFunction(()=>!document.querySelector('input[aria-label="工程量 1"]')?.disabled);
   assert.equal(await qty(otherTab,1).inputValue(),'16');
   assert.deepEqual(await journal(otherTab),replacement);
   assert.equal(otherWrites,0);
-  await otherTab.close();
+  await closeWorkbench(otherTab);await otherTab.close();
   pass('TAB_CLOSE_RELEASE_AND_EXPLICIT_DRAFT_RECOVERY');
   console.log('WCP-AUTOSAVE TOTAL',count,'assertions');
 }catch(e){
