@@ -94,9 +94,28 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   },[serverState,section?.id]);
   const [connectionEpoch,setConnectionEpoch]=useState(0);
   const [composing,setComposing]=useState(false);
+  const compositionTarget=useRef<HTMLElement|null>(null);
   const running=useRef(false);
   const lastSaveAttempt=useRef(0);
   const workbenchRoot=useRef<HTMLElement>(null);
+  function endComposition(target:EventTarget|null,interrupted=false){
+    if(!compositionTarget.current||compositionTarget.current!==target)return;
+    compositionTarget.current=null;setComposing(false);
+    // An interrupted editor may have journaled a partial value. Keep it for
+    // review, but do not automatically publish it as a completed edit.
+    if(interrupted)setAutoHeld(true);
+  }
+  useEffect(()=>{
+    if(!composing||!workbenchRoot.current)return;
+    const root=workbenchRoot.current;
+    const check=()=>{
+      const target=compositionTarget.current;
+      if(target&&!root.contains(target))endComposition(target,true);
+    };
+    const observer=new MutationObserver(check);
+    observer.observe(root,{childList:true,subtree:true});check();
+    return()=>observer.disconnect();
+  },[composing]);
   useEffect(()=>{
     const down=()=>setOnline(false);
     const up=()=>{setOnline(true);void serverLease.renew().then(ok=>{if(ok)setConnectionEpoch(v=>v+1);});};
@@ -352,7 +371,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   }
   function resultSection(path:string) { return path.split('/')[4]; }
   function command(kind:string,path:string,method:string,body:Record<string,unknown>) {
-    if(running.current||pending||conflict||needsRefresh||confirmation.isOpen||(section&&(readOnly||!lease.owns(key(section.id)))))return;
+    if(running.current||pending||conflict||needsRefresh||confirmation.isOpen||compositionTarget.current||(section&&(readOnly||!lease.owns(key(section.id)))))return;
     if(kind!=='create'&&section&&!serverLease.proof(section.id)&&!(kind==='save'&&!navigator.onLine&&offlineDraft)){setMessage('编辑资格未确认，请重新读取');return;}
     const commandId=crypto.randomUUID();
     if(kind==='save'&&section) {
@@ -369,7 +388,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   const draftSignature=JSON.stringify(delta);
   const automaticAction=useRef<()=>void>(()=>{});
   automaticAction.current=()=>{
-    if(!autoEnabled||!online||!navigator.onLine||running.current||busy||confirmation.isOpen||composing||!section||!lease.owns(key(section.id))||!serverLease.proof(section.id)||storageWarning||needsRefresh)return;
+    if(!autoEnabled||!online||!navigator.onLine||running.current||busy||confirmation.isOpen||composing||compositionTarget.current||!section||!lease.owns(key(section.id))||!serverLease.proof(section.id)||storageWarning||needsRefresh)return;
     if(pending?.kind==='save'){
       if(connectionEpoch<=lastSaveAttempt.current)return;
       // A reconnect can retry a single original request, even when a
@@ -438,7 +457,8 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     setAutoHeld(false);setDraft(next);return true;
   }
   return <section ref={workbenchRoot} className="workbench" aria-label="项目工作台"
-    onCompositionStartCapture={()=>setComposing(true)} onCompositionEndCapture={()=>setComposing(false)}>
+    onCompositionStartCapture={e=>{if(e.target instanceof HTMLElement){compositionTarget.current=e.target;setComposing(true);}}}
+    onCompositionEndCapture={e=>endComposition(e.target)} onBlurCapture={e=>endComposition(e.target,true)}>
     {confirmation.element}
     <header className="wb-header"><div><h2>{project.name}</h2><small>单位工程 / 沿海预算 · 合成数据</small></div><button disabled={busy} onClick={()=>leave(()=>closeWorkbench(onClose))}>关闭工作台</button></header>
     {message&&<p role="status" className="message">{message}</p>}
@@ -462,12 +482,12 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     </div>
     {section&&inputs&&draft&&<>
       <div className="toolbar"><strong>{section.name}</strong><span>修订 {section.inputRevision}</span><span data-testid="calc-state">{dirty||pending||conflict||needsRefresh?'未同步 · 结果不可作为当前':section.calculationState}</span>
-        <button disabled={blocked||!dirty||(!serverHeld&&!offlineDraft)} onClick={()=>command('save',sp+'/inputs','PATCH',{expectedRevision:section.inputRevision,changes:changes()})}>保存输入</button>
-        <span className="autosave-state" data-testid="autosave-state">{readOnly?'只读 · 自动保存暂停':!autoEnabled?'手动保存模式':!online?'离线 · 本地保留':pending?'待确认 · 保留原命令':conflict?'修订冲突 · 自动保存暂停':storageWarning?'本地存储失败 · 自动保存暂停':needsRefresh?'等待重新读取':autoHeld?'自动保存暂停 · 可手动保存':dirty&&!canAuto?'输入未通过校验或超过100条变更 · 自动保存暂停':dirty?'待自动保存':busy?'同步中':'自动保存已开启'}</span>
-        <button disabled={blocked||dirty||!online||!serverHeld} onClick={()=>command('calculate',sp+'/calculations','POST',{expectedRevision:section.inputRevision})}>执行计算</button>
+        <button disabled={blocked||composing||!dirty||(!serverHeld&&!offlineDraft)} onClick={()=>command('save',sp+'/inputs','PATCH',{expectedRevision:section.inputRevision,changes:changes()})}>保存输入</button>
+        <span className="autosave-state" data-testid="autosave-state" aria-live="polite">{composing?'输入法编辑中 · 暂停保存':readOnly?'只读 · 自动保存暂停':!autoEnabled?'手动保存模式':!online?'离线 · 本地保留':pending?'待确认 · 保留原命令':conflict?'修订冲突 · 自动保存暂停':storageWarning?'本地存储失败 · 自动保存暂停':needsRefresh?'等待重新读取':autoHeld?'自动保存暂停 · 可手动保存':dirty&&!canAuto?'输入未通过校验或超过100条变更 · 自动保存暂停':dirty?'待自动保存':busy?'同步中':'自动保存已开启'}</span>
+        <button disabled={blocked||composing||dirty||!online||!serverHeld} onClick={()=>command('calculate',sp+'/calculations','POST',{expectedRevision:section.inputRevision})}>执行计算</button>
         <button disabled={busy||(!!pending&&pending.kind!=='save')||storageWarning&&dirty} onClick={()=>void guarded(async()=>{await load(section.id);})}>从数据库重新读取</button>
       </div>
-      <nav className="tabs">{[['book','造价书'],['glj','工料机单价'],['fee','施工取费'],['report','单位工程报表'],['history','计算历史']].map(([id,label])=><button key={id} aria-pressed={tab===id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
+      <nav className="tabs" aria-label="单位工程功能">{[['book','造价书'],['glj','工料机单价'],['fee','施工取费'],['report','单位工程报表'],['history','计算历史']].map(([id,label])=><button key={id} aria-pressed={tab===id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
       <div className="workspace-grid">
         <div className="sheet">
           {tab==='book'&&<><div className="sheet-heading"><h3>造价书</h3><span>第一部分 · 工程费用 · {items.length} 条定额</span><div className="grid-mode"><button aria-pressed={bookMode==='accessible'} onClick={()=>setBookMode('accessible')}>可访问表格</button><button aria-pressed={bookMode==='professional'} onClick={()=>setBookMode('professional')}>专业表格</button><button aria-pressed={bookMode==='tree'} onClick={()=>setBookMode('tree')}>工程树表</button></div></div>
@@ -503,7 +523,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
           </section>}
           {tab==='history'&&<><h3>计算历史</h3><table><thead><tr><th>修订</th><th>运行状态</th><th>有效性</th><th>金额</th><th>操作</th></tr></thead><tbody>{runs.map(v=><tr key={v.run.runId}><td>{v.run.inputRevision}</td><td>{v.run.status}</td><td>{v.current&&!dirty&&!pending&&!conflict&&!needsRefresh?'当前':'历史'}</td><td>{v.run.total??'—'}</td><td><button disabled={busy} onClick={()=>void guarded(async()=>setTrace(await api<Trace>('/api/v1/calculations/'+v.run.runId+'/trace')))}>查看修订 {v.run.inputRevision} 过程</button></td></tr>)}</tbody></table></>}
         </div>
-        <aside className="quota-library"><h3>标准定额库</h3><form onSubmit={ev=>{ev.preventDefault();void guarded(async()=>setLibraryMatches(await api<Quota[]>('/api/v1/standards/'+section.configurationId+'/quotas?q='+encodeURIComponent(search))));}}><label>查额 <input value={search} onChange={ev=>setSearch(ev.target.value)}/></label><button disabled={busy||!online}>搜索</button></form>{libraryMatches.length===0&&<p className="empty-grid">没有匹配的定额</p>}{libraryMatches.map(q=><article key={q.id}><strong>{q.id}</strong><p>{q.name} · {q.basis} {q.unit}</p><small>{q.sourceRef}</small><p><button disabled={blocked||dirty||!online||!serverHeld} onClick={()=>command('adopt',sp+'/items','POST',{quotaId:q.id,expectedRevision:section.inputRevision})}>套用定额 {q.id}</button></p></article>)}</aside>
+        <aside className="quota-library"><h3>标准定额库</h3><form onSubmit={ev=>{ev.preventDefault();void guarded(async()=>setLibraryMatches(await api<Quota[]>('/api/v1/standards/'+section.configurationId+'/quotas?q='+encodeURIComponent(search))));}}><label>查额 <input value={search} onChange={ev=>setSearch(ev.target.value)}/></label><button disabled={busy||!online}>搜索</button></form>{libraryMatches.length===0&&<p className="empty-grid">没有匹配的定额</p>}{libraryMatches.map(q=><article key={q.id}><strong>{q.id}</strong><p>{q.name} · {q.basis} {q.unit}</p><small>{q.sourceRef}</small><p><button disabled={blocked||composing||dirty||!online||!serverHeld} onClick={()=>command('adopt',sp+'/items','POST',{quotaId:q.id,expectedRevision:section.inputRevision})}>套用定额 {q.id}</button></p></article>)}</aside>
       </div>
       {tab==='book'&&<section className="item-drawer" aria-label="当前定额子目详情">
         <div className="drawer-heading"><strong>子目明细</strong><span data-testid="selected-item">{selectedItem?selectedItem.quotaId+' · '+(selectedQuota?.name??'—'):'请选择定额子目'}</span>{selectedQuota&&<small>{selectedQuota.sourceRef}</small>}</div>
