@@ -70,7 +70,14 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   const localReadOnly=section!==null&&ownedJournalKey!==key(section.id);
   const [serverState,setServerState]=useState<ServerLeaseState>({sectionId:null,phase:'none',formerlyHeld:false});
   const [serverLease]=useState(()=>createServerEditLease(headers,setServerState));
-  useEffect(()=>{const close=()=>serverLease.dispose();window.addEventListener('pagehide',close);return()=>{window.removeEventListener('pagehide',close);serverLease.dispose();};},[serverLease]);
+  useEffect(()=>{
+    const close=()=>serverLease.dispose();
+    // A restored BFCache page has already discarded its edit proof. Do not
+    // revive the old in-memory authenticated workbench without a fresh login.
+    const restore=(event:PageTransitionEvent)=>{if(event.persisted)window.location.reload();};
+    window.addEventListener('pagehide',close);window.addEventListener('pageshow',restore);
+    return()=>{window.removeEventListener('pagehide',close);window.removeEventListener('pageshow',restore);serverLease.dispose();};
+  },[serverLease]);
   const [autoEnabled,setAutoEnabled]=useState(true);
   const [autoHeld,setAutoHeld]=useState(false);
   const [online,setOnline]=useState(navigator.onLine);
