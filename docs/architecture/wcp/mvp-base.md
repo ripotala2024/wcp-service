@@ -305,3 +305,10 @@ AC-01 同时验证工程列表和可用配置查询、定额详情来源可读�
 复现命令及限制见 [候选宿主 README](../../../backend/host/README.md)，实际运行由 `.github/workflows/mvp-01-foundation.yml` 触发，首轮运行候选 SHA `0c52a4b46641a6725baec9495ba29182c53a0ccf`，[CI 47473077152](https://github.com/ripotala2024/wcp-service/actions/runs/47473077152) 发起，记录时 core/frontend PASS、宿主 runtime 尚未完成，不能提前记为 PASS。后续原始日志与复测结果按实际 SHA 追加。
 
 未闭合：真实认证、集中租户/项目授权、幂等创建/读取、完整健康 readiness 200、默认拒绝入口、业务持久化、独立内核接线、浏览器及首链 AC-01—AC-15 整体验收；原生 MVP 契约复验和独立冷评审 NOT_RUN。AD-002 不变，不复制真实工程或受保护标准包。当前仍处于 dev-mvp，不进入 dev-verify 或 feature 放行。
+
+
+### 本轮实际运行结果
+
+SHA `0c52a4b46641a6725baec9495ba29182c53a0ccf` 的 [CI 47473077152](https://github.com/ripotala2024/wcp-service/actions/runs/47473077152) 三 job completed/success。宿主 job 145526039073 原始日志已读取：03:25:34Z Maven BUILD SUCCESS；实际 MySQL 8.4.13、Redis 7.4.12；03:26:22Z live 200 UP、ready 503 MIGRATION_REQUIRED；03:26:23Z V001 applied / already applied（SHA-256 a038a826b3409b48378a85d871253ff1b4c730d24c16e49ae90d0a97230e7448），重复迁移及空项目表检查 PASS。迁移后重新启动，ready 503 FOUNDATION_INCOMPLETE；停止 MySQL 时 live 200、ready 503 MYSQL_UNAVAILABLE，恢复后 FOUNDATION_INCOMPLETE；停止 Redis 时 live 200、ready 503 REDIS_UNAVAILABLE，恢复后 FOUNDATION_INCOMPLETE；03:27:01Z STOP_CONFIRMED PASS / LIMITED_RUNTIME_PASS。此为有限运行门禁证据，不宣称 AC-15 整体 PASS 或 readiness 200。
+
+随后 75ed305、22d8c29 分别限制清理为本次新建容器及拒绝对无 disposable 标签容器执行 root 迁移。它们的复测 [push 47473259136](https://github.com/ripotala2024/wcp-service/actions/runs/47473259136)、[PR 47473298413](https://github.com/ripotala2024/wcp-service/actions/runs/47473298413) 在记录时 core/frontend PASS、候选宿主运行尚未结束，不能把旧 SHA 的 PASS 直接外推。Draft [PR #2](https://github.com/ripotala2024/wcp-service/pull/2) 已创建，未合并；主干仍为 c3583e4。下一步关闭复测后，推进真实身份、集中授权、MOD-02 项目端口与幂等创建/读取；不增加空脚手架。
