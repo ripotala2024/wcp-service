@@ -1,0 +1,89 @@
+name: WCP MVP-01 foundation
+on:
+  push:
+    branches: [impl/mvp-01-foundation]
+    paths: ['backend/**','frontend/**','.github/workflows/mvp-01-foundation.yml']
+  pull_request:
+    branches: [main]
+    paths: ['backend/**','frontend/**','.github/workflows/mvp-01-foundation.yml']
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile and test independent core
+        run: |
+          java -version
+          bash backend/calculation-core/check.sh
+          git diff --check HEAD^ HEAD
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Resolve initial lock if absent (not yet a reproducibility pass)
+        run: |
+          set -euo pipefail
+          node -v
+          npm -v
+          test "$(npm -v)" = 10.9.2
+          if ! test -f package-lock.json; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+          sha256sum package-lock.json
+      - name: Clean install and build
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          test -f dist/index.html
+      - name: Upload resolved lock for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-resolved-lock
+          path: frontend/package-lock.json
+          if-no-files-found: error
+      - name: Require committed lock for foundation gate
+        run: |
+          git ls-files --error-unmatch package-lock.json
+          git diff --exit-code -- package-lock.json
+  candidate-host-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: jeecgboot/JeecgBoot
+          ref: 49c29032e18df784f1a75123d90647bc8f74cedb
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile candidate host (upstream unit tests not run)
+        run: bash backend/host/build.sh upstream
+      - name: Inspect candidate artifact
+        run: |
+          set -euo pipefail
+          jar=$(find upstream/jeecg-boot/jeecg-module-system/jeecg-system-start/target -maxdepth 1 -name '*.jar' ! -name '*sources*' ! -name '*javadoc*' | head -n1)
+          test -n "$jar"
+          jar tf "$jar" > /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/HealthController.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/application-wcp-foundation.yml' /tmp/wcp-jar-entries.txt
+          sha256sum "$jar"
+          echo "Candidate host compile only; no runtime, migration, or production acceptance."
