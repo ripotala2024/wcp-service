@@ -44,7 +44,7 @@ export function rowsFromFeeSource(csv,ctx){
     const row={id:r['来源ID'],feeId:r['费用标识'],parentFeeId:r['上级费用标识'],feeCode:r['费用代号'],
       baseType:r['基数类型'],calculate:r['是否计算'],editable:r['是否可编辑'],recalc:r['重算顺序'],
       expression:r['表达式'],expressionSha256:sha(r['表达式']),rowSha256:sha(JSON.stringify(fields.map(f=>r[f])))};
-    require(valid(row.id,ID)&&valid(row.feeId,TREE_ID)&&row.feeId!=='0'&&
+    require(valid(row.id,ID)&&valid(row.feeId,TREE_ID)&&(row.feeId!=='0'||root(row.parentFeeId))&&
       (root(row.parentFeeId)||valid(row.parentFeeId,TREE_ID))&&valid(row.feeCode,SYMBOL)&&BASE_TYPES.has(row.baseType)
       &&/^[01]$/.test(row.calculate)&&/^[01]$/.test(row.editable)&&/^(?:[0-9]{1,9})?$/.test(row.recalc)
       &&row.expression.length<=1024&&r['发布状态']==='可发布'&&!ids.has(row.id)&&!codes.has(row.feeCode)&&!feeIds.has(row.feeId),
@@ -150,7 +150,9 @@ export function prepareGraph(rows,graphText,bindingText,ctx){
       require(args.length===0,'GRAPH_DIRECT_HAS_OVERRIDE');
       tail=encodedExpression(row.expression,[String(bindingReview.slots.length/3),...bindingReview.slots]);
     }else if(op==='TREE_SUM'){
-      const children=[...declared.values()].filter(x=>x.row.parentFeeId===row.feeId&&x.op!=='EXCLUDED');
+      // The legacy root sentinel '0' is not a parent edge even when a
+      // distinct source fee row itself has feeId '0'.
+      const children=[...declared.values()].filter(x=>!root(x.row.parentFeeId)&&x.row.parentFeeId===row.feeId&&x.op!=='EXCLUDED');
       require(children.length>0&&children.every(x=>COMPUTED.has(x.op)),'GRAPH_TREE_CHILD_MUST_COMPUTE');
       const expected=new Set(children.map(x=>x.row.id));
       require(args.length===expected.size&&new Set(args).size===args.length&&args.every(x=>expected.has(x)),

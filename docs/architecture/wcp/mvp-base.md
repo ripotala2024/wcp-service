@@ -921,3 +921,7 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 ### 75. 全26费用行的显式范围与源绑定图编译（预备，未验证）
 
 实际固定源元数据统计：26费行，计算标志0:1/1:25，可编辑0:23/1:3，4行非空重算序1–4，其余22空；原17非空公式、9空。仅观测不推断执行/排序。新增独立授权本地 review-fee-graph：模板绑定全部26行源ID、原字段及行SHA、源树；默认UNREVIEWED，明确范围、精度策略及行审阅引用，独立INPUT，逐行EXCLUDED/EXTERNAL_VALUE/MANUAL_AMOUNT/TREE_SUM/DIRECT_FORMULA/RATE_ON_BASIS。直式必须复用原17行绑定审阅结果，非直式原表达式需显式非直式审阅；树汇总仅明确完整未排除直接计算子项，不推断缺项0或按flag/旧顺序执行。双TSV精确摘要、源指纹进入计划；有界stdin原生 Java 仅编译全图、角色/闭环/树/指纹/预算检验，返回聚合和计划SHA，不实际计算或输出原数据。任何待审非零，机械编译并非审批、实际专业精度或重算策略核定。作者6行原生桥接反例待CI，NOT_RUN，真实授权目录与审阅清单未取得。独立预备不接正式宿主。
+
+### 75.1. 真实源形态复核发现根哨兵冲突及修复（2026-12-06）
+
+固定 0b90d5dc784f9f17c47374eecd8eb511dad5f201 [CI 47552656790](https://github.com/ripotala2024/wcp-service/actions/runs/47552656790) job145775639739 attempt1 Maven Central HTTP429，未到Java/Node；保留失败。另对固定真实费用 blob 执行原样 V8 CSV/行校验纯函数，初版 GRAPH_SOURCE_ROW_IDENTITY 拒绝；诊断确认26源行中1个实际 feeId=0 根行（非空表达式、基数类型0），10行 parent=0、1行 parent空，其他身份/字段形态与唯一性检查无异常。沿用 §67 已有0/空父根哨兵的结构解释，允许实际0号根身份、禁止将 parent=0 当成0号行的子边，TREE_SUM无明确非根直接子项拒绝。新增作者0号根反例；不擅自决定实际0号费项的执行语义。修复候选待实际专用CI与真实源纯函数复核。

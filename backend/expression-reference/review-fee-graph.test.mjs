@@ -6,7 +6,7 @@ import {template as bindingTemplate} from './review-bindings.mjs';
 
 const ctx={revision:'a'.repeat(40),blob:'b'.repeat(40),profile:'SYNTHETIC.BUDGET',feeCount:6,expressionCount:3};
 const csv='依据标识,费用标识,上级费用标识,费用代号,表达式,基数类型,是否计算,是否可编辑,重算顺序,来源ID,发布状态\n'
-  +'SYNTHETIC.BUDGET,1,0,Base,,-1,0,0,,1,可发布\n'
+  +'SYNTHETIC.BUDGET,0,0,Base,,-1,0,0,,1,可发布\n'
   +'SYNTHETIC.BUDGET,2,0,Other,Child,0,1,0,,2,可发布\n'
   +'SYNTHETIC.BUDGET,2.1,2,Child,Base*Child,1,1,0,,3,可发布\n'
   +'SYNTHETIC.BUDGET,2.2,2,Manual,,-1,1,1,,4,可发布\n'
@@ -80,6 +80,14 @@ test('tree membership and graph operation review are explicit',()=>{
   const graph=makeGraph(b);
   assert.throws(()=>prepareGraph(rows,graph.replace('MANUAL_AMOUNT\tmanual','MANUAL_AMOUNT\tbase'),b,ctx),/GRAPH_OUTPUT_IDENTITY/);
   assert.throws(()=>prepareGraph(rows,graph.replace('APPLIED\trateTax','NOT_COUNTED\trateTax'),b,ctx),/GRAPH_RATE_RATIO_BINDING/);
+});
+test('feeId zero is a real root row, parent zero remains a root sentinel',()=>{
+  assert.equal(rows.filter(r=>r.feeId==='0').length,1);
+  const b=makeBindings(),g=makeGraph(b);
+  const misread=g.replace('EXTERNAL_VALUE\tbase\treview:base\t-',
+    'TREE_SUM\tbaseComputed\treview:base\tROUND:2:HALF_UP\t2\t5');
+  assert.throws(()=>prepareGraph(rows,misread,b,ctx),/GRAPH_TREE_CHILD_MUST_COMPUTE/);
+  assert.throws(()=>rowsFromFeeSource(csv.replace('0,0,Base','0,2,Base'),ctx),/GRAPH_SOURCE_ROW_IDENTITY/);
 });
 test('actual Java graph compilation and review fingerprint binding',()=>{
   const cp=process.env.WCP_EXPRESSION_CLASSPATH;
