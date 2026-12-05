@@ -19,8 +19,9 @@ public class ItemService {
     private final QuotaCatalog quotas;
     private final ConfigurationCatalog configurations;
     private final ReferenceCatalog references;
-    public ItemService(ProjectAccess access,SectionStore sections,ItemStore store,QuotaCatalog quotas,ConfigurationCatalog configurations,ReferenceCatalog references) {
-        this.access=access; this.sections=sections; this.store=store; this.quotas=quotas; this.configurations=configurations; this.references=references;
+    private final SectionEditLeaseStore leases;
+    public ItemService(ProjectAccess access,SectionStore sections,ItemStore store,QuotaCatalog quotas,ConfigurationCatalog configurations,ReferenceCatalog references,SectionEditLeaseStore leases) {
+        this.access=access; this.sections=sections; this.store=store; this.quotas=quotas; this.configurations=configurations; this.references=references; this.leases=leases;
     }
     @Transactional(readOnly=true)
     public List<?> quotas(String tenant,String config,String query) {
@@ -46,7 +47,7 @@ public class ItemService {
         return store.list(scope.tenant(),scope.user(),sectionId);
     }
     @Transactional
-    public ItemStore.Adoption adopt(String tenant,String sectionId,String command,String revision,String quota) {
+    public ItemStore.Adoption adopt(String tenant,String sectionId,String command,String revision,String quota,SectionEditLeaseStore.Proof proof) {
         var scope=access.require(tenant,true);
         sectionId=id(sectionId); key(quota);
         if(command==null||!command.matches("[A-Za-z0-9_-]{1,80}")||
@@ -54,6 +55,8 @@ public class ItemService {
         var locked=store.lock(scope.tenant(),scope.user(),sectionId);
         var prior=store.replay(scope.tenant(),scope.user(),sectionId,command,revision,quota);
         if(prior.isPresent()) return prior.get();
+        // A receipt replay is read-only; every new mutation requires the current lease.
+        leases.requireCurrent(scope,sectionId,proof);
         if(!locked.revision().equals(revision)) throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
         checkConfig(locked.configurationId());
         if(quotas.find(locked.configurationId(),quota).isEmpty()) throw unavailable();
