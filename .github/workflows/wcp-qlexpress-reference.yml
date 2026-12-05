@@ -1,7 +1,7 @@
 name: WCP typed QLExpress reference probe
 on:
   push:
-    branches: [prep/mvp-01-qlexpress-adapter, impl/mvp-01-foundation]
+    branches: [prep/mvp-01-qlexpress-adapter, prep/mvp-01-fee-snapshot, impl/mvp-01-foundation]
     paths:
       - 'backend/expression-reference/**'
       - 'backend/calculation-core/src/main/java/wcp/calculation/OrdinaryFeeReference.java'

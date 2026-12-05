@@ -949,3 +949,7 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 ### 76. 独立表达式与规则图参考模块纳入实施候选（待验证）
 
 本轮将已经固定专项验证的 e2f1197aa3249036c901a1819171710674d4530e 的 backend/expression-reference 17个文件按原Git blob SHA纳入实施分支；核对其3个既有依赖 OrdinaryFeeReference.java、reference-import.mjs、coastal-fee-source-audit.mjs 在父实施候选与预备候选 blob完全一致。保留独立Maven/JDK21探针、固定QLExpress 4.1.4、默认通用数字预算及显式普通参考宽中间值预算、真实授权双清单离线编译入口。增加独立路径触发CI覆盖实施Push/PR，Maven依赖缓存减少反复限流，不改变原foundation三job/业务内核/JDK-only边界、JEECG宿主依赖、API、DB、UI、采用或正式出具能力；不提交实际源数据、已审阅清单或跨库CI凭据。新组合候选必须重新核对其自身的foundation与expression参考CI；不继承专项预备PASS。真实行业规则适用性、费率选择、精度、旧重算/专业分派、完整G05独立黄金、真实源原生验证、完整视觉/辅助技术、正式独立审查、分支保护与生产信任仍阻塞。D-041、AD-002 PROPOSED、Draft保持；不批准正式dev-verify/ship。
+
+### 77. 规则计划、外部输入及运行追踪的可恢复不可变快照（预备，未验证）
+
+依据 data-model §10 已确认的完整可还原输入/依赖闭包、版本固定、原始文本/顺序/精度及历史保护要求。新增独立 FeePlanSnapshot：WCP-FEE-SNAPSHOT-1 有界规范二进制（非Java对象反序列化），PLAN 保留原式/槽/精度/节点和确定依赖，INPUT 保留实际外部值及来源、RECEIPT 保留声明运行/范围/执行器版本、确切两类快照与逻辑指纹、所有逐节点/逐表达式追踪。恢复使用外部期望 artifact/逻辑摘要、重新受控编译/校验/规范字节对照；输入冻结与实际执行共享逻辑指纹校验，保留原始数值文本。inspect 仅历史回读，replay 实际新引擎重算逐字节对照全部回执，不能用旧总额伪装重算；固定未知版本拒绝、默认预算不扩张。摘要不是授权/真实构建证明，pins 必须来自独立可信记录。作者反例覆盖篡改/陈旧/非规范/大小/精度/计0与不计、当前新输入不影响旧记录，真实临时文件+独立JVM重开探针待专项CI，NOT_RUN。暂留 prep/mvp-01-fee-snapshot，未修改正式 JDK-only/宿主/数据库/用户运行状态，真实行业绑定、源回读与G05仍阻塞。

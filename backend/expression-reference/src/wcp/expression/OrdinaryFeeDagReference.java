@@ -33,6 +33,7 @@ public final class OrdinaryFeeDagReference {
         hash(VERSION+":author-bindings"),"REFERENCE.HALF_UP.0-8.WIDE-1");
 
     public record Prepared(Plan plan,Map<String,ExternalValue> values) {}
+    static boolean ownsContext(Context context) { return CONTEXT.equals(context); }
     private final FeeExecutionPlan engine=new FeeExecutionPlan(NumericEnvelope.ORDINARY_REFERENCE);
 
     public FeeExecutionPlan.Result calculate(Input input) {

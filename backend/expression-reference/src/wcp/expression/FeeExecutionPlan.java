@@ -223,20 +223,8 @@ public final class FeeExecutionPlan {
     public Result evaluate(Plan plan, String expectedPlanSha256, Map<String,ExternalValue> supplied) {
         verifyPlan(plan,expectedPlanSha256);
         require(plan.envelope==envelope,"NUMERIC_ENVELOPE_MISMATCH");
-        require(supplied != null && supplied.size() == plan.inputs().size(), "EXTERNAL_INPUT_SET_MISMATCH");
-        Map<String,Dependency> values = new HashMap<>();
-        StringBuilder inputFingerprint = new StringBuilder();
-        frame(inputFingerprint,VERSION); frame(inputFingerprint,plan.sha256());
-        for (ExternalSpec s : plan.inputs().values()) {
-            ExternalValue v = supplied.get(s.id());
-            require(v != null && v.role() == s.role() && s.evidenceRef().equals(v.evidenceRef())
-                    && sha(v.evidenceSha256()), "EXTERNAL_INPUT_IDENTITY_MISMATCH");
-            decimal(v.decimal()); // all external operands checked before execution
-            Dependency entry = new Dependency(s.id(),s.role(),v.decimal(),v.evidenceRef(),v.evidenceSha256());
-            values.put(s.id(),entry);
-            frame(inputFingerprint,s.id()); frame(inputFingerprint,s.role().name());
-            frame(inputFingerprint,v.decimal()); frame(inputFingerprint,v.evidenceRef()); frame(inputFingerprint,v.evidenceSha256());
-        }
+        BoundInputs boundInputs = bindInputs(plan,supplied);
+        Map<String,Dependency> values = new HashMap<>(boundInputs.values());
 
         List<FeeTrace> trace = new ArrayList<>();
         for (Definition d : plan.ordered()) {
@@ -293,7 +281,33 @@ public final class FeeExecutionPlan {
             trace.add(row);
             values.put(d.id(),new Dependency(d.id(),Role.FEE_AMOUNT,value,"PLAN_NODE:"+d.id(),plan.sha256()));
         }
-        return new Result(plan.sha256(),hash(inputFingerprint.toString()),List.copyOf(trace),false,false,false);
+        return new Result(plan.sha256(),boundInputs.sha256(),List.copyOf(trace),false,false,false);
+    }
+
+    private record BoundInputs(Map<String,Dependency> values,String sha256) {}
+    private static BoundInputs bindInputs(Plan plan, Map<String,ExternalValue> supplied) {
+        require(plan!=null,"PLAN_REQUIRED");
+        require(supplied != null && supplied.size() == plan.inputs().size(), "EXTERNAL_INPUT_SET_MISMATCH");
+        Map<String,Dependency> values = new HashMap<>();
+        StringBuilder inputFingerprint = new StringBuilder();
+        frame(inputFingerprint,VERSION); frame(inputFingerprint,plan.sha256());
+        for (ExternalSpec s : plan.inputs().values()) {
+            ExternalValue v = supplied.get(s.id());
+            require(v != null && v.role() == s.role() && s.evidenceRef().equals(v.evidenceRef())
+                    && sha(v.evidenceSha256()), "EXTERNAL_INPUT_IDENTITY_MISMATCH");
+            plan.envelope.decimal(v.decimal()); // all external operands checked before execution
+            Dependency entry = new Dependency(s.id(),s.role(),v.decimal(),v.evidenceRef(),v.evidenceSha256());
+            values.put(s.id(),entry);
+            frame(inputFingerprint,s.id()); frame(inputFingerprint,s.role().name());
+            frame(inputFingerprint,v.decimal()); frame(inputFingerprint,v.evidenceRef()); frame(inputFingerprint,v.evidenceSha256());
+        }
+        return new BoundInputs(Map.copyOf(values),hash(inputFingerprint.toString()));
+    }
+
+    // Same exact validation and fingerprint used by execution and snapshot
+    // rehydration; no arithmetic execution while freezing inputs.
+    static String inputFingerprint(Plan plan, Map<String,ExternalValue> supplied) {
+        return bindInputs(plan,supplied).sha256();
     }
 
     /** Conservative dependency impact only. Execution still reevaluates the full graph. */

@@ -39,16 +39,22 @@ public final class ControlledFeeExpression {
         private final Map<String, Slot> slots;
         private final String planSha256;
         private final Node ast;
+        // Exact reviewed source text is needed for bounded, local snapshot
+        // re-compilation; it is not sent directly to QLExpress or logged.
+        private final String originalExpression;
 
-        private CompiledRule(SourceRule source, Map<String, Slot> slots, String planSha256, Node ast) {
+        private CompiledRule(SourceRule source, Map<String, Slot> slots, String planSha256, Node ast,
+                             String originalExpression) {
             this.source = source;
             this.slots = Map.copyOf(slots);
             this.planSha256 = planSha256;
             this.ast = ast;
+            this.originalExpression = originalExpression;
         }
         public SourceRule source() { return source; }
         public Map<String, Slot> slots() { return slots; }
         public String planSha256() { return planSha256; }
+        String originalExpression() { return originalExpression; }
     }
 
     public record Evaluation(SourceRule source, String planSha256, String exactAmount,
@@ -94,7 +100,7 @@ public final class ControlledFeeExpression {
                 .append(source.baseType()).append('\n').append(source.expressionSha256()).append('\n');
         slots.forEach((key, slot) -> canonical.append(key).append('=').append(slot.valueId())
                 .append(':').append(slot.role().name()).append('\n'));
-        return new CompiledRule(source, slots, sha256(canonical.toString()), typed.node());
+        return new CompiledRule(source, slots, sha256(canonical.toString()), typed.node(), rawExpression);
     }
 
     public Evaluation evaluate(CompiledRule compiled, String expectedPlanSha256, Map<String, Binding> values) {
