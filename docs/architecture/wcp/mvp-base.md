@@ -866,3 +866,7 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 新增离线 g05-intake.py：inventory 仅限授权冻结 SQLite 副本，拒绝 journal/WAL/链接，mode=ro/query_only/trusted_schema OFF，前后文件SHA256；固定沿海依据/旧阶段1/专业2/非二三部分，统计单位工程、已存子目、资源及唯一沿海费用行、上下文与费率文件存在性；只输出聚合，不推断普通规则/可用黄金。check 与 compare 为窄范围普通子目 G05 采集候选协议，严格授权/独立期望/批准引用、作用域及版本、七类本地证据文件指纹、精确输入/费率/中间值/输出/报表字段，按独立期望对照指定候选 SHA 的观察值，不使用容差、缺项补零、显示一致替代原值；输出仅机械齐全/匹配/差异，所有行业批准旗标false。声明的授权/批准必须由真实权利方与专家另外核实，机械完整不是事实或验收真实性证明。普通CI仅运行作者构造反例，真实授权DB、G05采集/比较仍NOT_RUN。详见 [G-05采集操作说明](g05-intake.md)。
 
 补充实际本地生成报表及独立重开 JSON SHA256、候选/输入/运行身份、全部非报表指标精确读回比较；SQLite连接显式关闭、30秒查询进度预算、读后复查journal；严格日期解析。任何机械一致仍非报告字段提取/独立审批真实性/真实运行证明。新增相应合成反例，实际CI待执行。
+
+### 71.1. G-05 采集工具合成双轮闭合（2026-12-06）
+
+固定候选 `a05babe5efe98fc957c07a9a89770feecb086de4`：Push [47548275207](https://github.com/ripotala2024/wcp-service/actions/runs/47548275207) / PR [47548280066](https://github.com/ripotala2024/wcp-service/actions/runs/47548280066)，head精确匹配，attempt 1 各三 job completed/success；原始 core 145761800606 / 145761815358 确认253 JDK-only、5+6 native Node 合成测试和10项 Python G05采集/比对合成测试通过。原始 host 145761800976 / 145761815490 各717 HTTP/集成、141 Chromium，V011首次/重复迁移、既有回归、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS、DISPOSABLE_STORAGE_REMOVED。归档 [verification-a05babe.json](evidence/verification-a05babe.json)，加入固定 Harness 历史证据有效性/阻断/过期回归。日志明确真实定额存储/HTTP、真实费率存储/HTTP、真实来源到普通费用参考三项均 NOT_RUN（需授权源目录）；真实冻结 SQLite 盘点及 G05独立采集/对账亦 NOT_RUN。仅合成机制闭合，不批准行业规则、正式核价或交付。D-041、AD-002 PROPOSED、PR Draft 保持。
