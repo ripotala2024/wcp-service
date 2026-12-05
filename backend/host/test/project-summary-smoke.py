@@ -1,0 +1,136 @@
+import os,json,hashlib,subprocess,urllib.request,urllib.error,re,uuid,concurrent.futures
+BASE="http://127.0.0.1:18081"
+PATH="/api/v1/projects"
+count=0
+def call(path, method="GET", body=None, token=None, tenant=None, proof=None):
+    h={"Content-Type":"application/json","X-Version":"v3"}
+    if token: h["X-Access-Token"]=token
+    if tenant is not None: h["X-Tenant-Id"]=str(tenant)
+    if proof is not None:
+        h["X-WCP-Lease-Id"]=proof["leaseId"]
+        h["X-WCP-Lease-Fence"]=proof["fence"]
+    req=urllib.request.Request(BASE+path,data=None if body is None else json.dumps(body).encode(),headers=h,method=method)
+    try:
+        with urllib.request.urlopen(req,timeout=30) as r: status,raw=r.status,r.read()
+    except urllib.error.HTTPError as e: status,raw=e.code,e.read()
+    try: data=json.loads(raw)
+    except ValueError: data={}
+    return status,data
+def mark(label,ok,actual=""):
+    global count
+    if not ok: raise AssertionError(label+" "+str(actual))
+    count+=1
+    print("WCP-PROJECT",label,"PASS",actual,flush=True)
+def login(user):
+    key=uuid.uuid4().hex
+    st,b=call("/jeecg-boot/sys/randomImage/"+key)
+    mark("CAPTCHA_"+user,st==200 and b.get("success") is True,st)
+    prefix=hashlib.md5((key+os.environ["WCP_SIGNATURE_SECRET"]).encode()).hexdigest()
+    keys=subprocess.check_output(["docker","exec","wcp-mvp-redis","redis-cli","--scan","--pattern",prefix+"*"],text=True).splitlines()
+    assert len(keys)==1
+    code=keys[0][len(prefix):]
+    assert re.fullmatch("[a-z0-9]{4}",code)
+    st,b=call("/jeecg-boot/sys/login","POST",{"username":user,"password":os.environ["WCP_PROBE_PASSWORD"],"captcha":code,"checkKey":key})
+    mark("LOGIN_"+user,st==200 and b.get("success") is True and bool((b.get("result") or {}).get("token")),st)
+    return b["result"]["token"]
+
+# Isolated synthetic project, after prior fixtures and their DB assertions.
+from fixture_lease import acquire_fixture,release_fixture
+assert subprocess.check_output(["docker","inspect","--format",'{{index .Config.Labels "wcp.disposable"}}',"wcp-mvp-mysql"],text=True).strip()=="true"
+def sql(statement):
+    return subprocess.check_output(["docker","exec","-i","-e","MYSQL_PWD","wcp-mvp-mysql","mysql","-uroot","--batch","--skip-column-names","jeecg-boot"],input=statement,text=True,timeout=10,stderr=subprocess.DEVNULL).strip()
+def ok(label,response):
+    st,b=response
+    mark(label,st==200 and isinstance(b.get("data"),dict),st)
+    return b["data"]
+def reject(label,response,status,code=None):
+    st,b=response
+    mark(label,st==status and (code is None or b.get("error",{}).get("code")==code),st)
+    assert "data" not in b
+a=login("wcp_mvp_a")
+other=login("wcp_mvp_other")
+viewer=login("wcp_mvp_view")
+foreign=login("wcp_mvp_b")
+project=ok("SUMMARY_PROJECT",call(PATH,"POST",{"commandId":"summary-project","name":"Synthetic explicit summary project"},a,91001))
+pid=str(uuid.UUID(project["id"]))
+pp=PATH+"/"+pid
+endpoint=pp+"/summary-preview"
+def create(name):
+    data=ok("SUMMARY_CREATE_SECTION",call(pp+"/sections","POST",{"commandId":"summary-"+name,"name":"Synthetic summary "+name,"configurationId":"SYNTH-COASTAL-BUDGET-01"},a,91001))
+    return str(uuid.UUID(data["id"]))
+def prepare(sid,quantity):
+    sp="/api/v1/sections/"+sid
+    lease=acquire_fixture(call,sp,a,91001)
+    try:
+        adopted=ok("SUMMARY_ADOPT",call(sp+"/items","POST",{"commandId":"summary-adopt","expectedRevision":"0","quotaId":"SYNTH-ARITH-001"},a,91001,lease))
+        inputs=ok("SUMMARY_INPUTS",call(sp+"/inputs",token=a,tenant=91001))
+        changes=[{"type":"SET_QUANTITY","itemId":adopted["itemId"],"unit":"m3","value":quantity},
+          *[{"type":"SET_PRICE","resourceInstanceId":r["id"],"value":r["basePrice"]} for r in inputs["resources"]],
+          {"type":"SET_RATE","feeCode":"FEE-DEMO","state":"ENABLED","value":"0.1"}]
+        saved=ok("SUMMARY_SAVE",call(sp+"/inputs","PATCH",{"commandId":"summary-save","expectedRevision":"1","changes":changes},a,91001,lease))
+        run=ok("SUMMARY_CALCULATE",call(sp+"/calculations","POST",{"commandId":"summary-calculate","expectedRevision":saved["inputRevision"]},a,91001,lease))
+        return adopted["itemId"],run
+    finally:release_fixture(call,sp,a,91001,lease)
+s1,s2,s3=create("A"),create("B"),create("Pending")
+item1,r1=prepare(s1,"250")
+item2,r2=prepare(s2,"500")
+mark("SUMMARY_FROZEN_SOURCE_AMOUNTS",r1["total"]=="385.00" and r2["total"]=="770.00")
+def candidates(token=a,tenant=91001,path=endpoint):
+    return call(path,token=token,tenant=tenant)
+def member(section,run):
+    return {"sectionId":section,"runId":run["runId"]}
+def preview(members,token=a,tenant=91001,path=endpoint):
+    return call(path,"POST",{"members":members},token,tenant)
+m1,m2=member(s1,r1),member(s2,r2)
+def db_counts():
+    return sql("SELECT CONCAT((SELECT COUNT(*) FROM wcp_calc_run r JOIN wcp_section s ON s.id=r.section_id WHERE s.project_id='"+pid+"'),':',(SELECT COUNT(*) FROM wcp_input_save_receipt r JOIN wcp_section s ON s.id=r.section_id WHERE s.project_id='"+pid+"'),':',(SELECT SUM(input_revision) FROM wcp_section WHERE project_id='"+pid+"'));")
+before=db_counts()
+data=ok("SUMMARY_CANDIDATES",candidates())
+rows={r["sectionId"]:r for r in data["sections"]}
+mark("SUMMARY_NO_IMPLICIT_TOTAL",data["issueAllowed"] is False and data["mode"]=="SYNTHETIC_PREVIEW_ONLY" and set(rows)=={s1,s2,s3} and "selectedSectionTotal" not in data)
+mark("SUMMARY_VALID_AND_PENDING_DISTINCT",rows[s1]["runId"]==r1["runId"] and rows[s2]["runId"]==r2["runId"] and rows[s3]["availability"]=="NOT_CALCULATED" and rows[s3]["total"] is None and rows[s3]["runId"] is None)
+one=ok("SUMMARY_EXPLICIT_ONE",preview([m1]))
+mark("SUMMARY_ONE_ONLY",one["selectedCount"]==1 and one["unselectedCount"]==2 and one["selectedSectionTotal"]=="385.00" and [x["runId"] for x in one["members"]]==[r1["runId"]])
+both=ok("SUMMARY_EXPLICIT_TWO",preview([m2,m1]))
+mark("SUMMARY_TWO_EXACT_ORDER",both["selectedSectionTotal"]=="1155.00" and both["selectedCount"]==2 and both["unselectedCount"]==1 and [x["runId"] for x in both["members"]]==[r2["runId"],r1["runId"]] and both["issueAllowed"] is False)
+reject("SUMMARY_EMPTY_REJECTED",preview([]),400,"INVALID_INPUT")
+reject("SUMMARY_DUPLICATE_REJECTED",preview([m1,m1]),400,"INVALID_INPUT")
+reject("SUMMARY_TOO_MANY_REJECTED",preview([m1]*101),400,"INVALID_INPUT")
+reject("SUMMARY_CLIENT_AMOUNT_REJECTED",preview([{**m1,"total":"0.00"}]),400,"INVALID_INPUT")
+reject("SUMMARY_PENDING_BLOCKS_WHOLE_PREVIEW",preview([m1,{"sectionId":s3,"runId":str(uuid.uuid4())}]),422,"CONFIGURATION_UNAVAILABLE")
+reject("SUMMARY_OTHER_SECTION_RUN_REJECTED",preview([{"sectionId":s1,"runId":r2["runId"]}]),409,"REVISION_CONFLICT")
+reject("SUMMARY_UNGRANTED",candidates(other),403,"FORBIDDEN")
+reject("SUMMARY_FOREIGN",candidates(foreign,91002),403,"FORBIDDEN")
+reject("SUMMARY_UNGRANTED_POST",preview([m1],other),403,"FORBIDDEN")
+reject("SUMMARY_QUERY_TAMPER",candidates(path=endpoint+"?tenantId=91002"),400,"INVALID_INPUT")
+reject("SUMMARY_EDGE_PATCH_REJECTED",call(endpoint,"PATCH",{},a,91001),403)
+st,_=call(endpoint,tenant=91001)
+mark("SUMMARY_NO_TOKEN",st in (401,403),st)
+st,payload=call(PATH,token=a,tenant=91001);assert st==200
+foreign_project=next(p for p in payload["data"] if p["name"]=="Synthetic A project")
+st,payload=call(PATH+"/"+foreign_project["id"]+"/sections",token=a,tenant=91001);assert st==200
+foreign_section=next(iter(payload["data"]))["id"]
+reject("SUMMARY_OTHER_PROJECT_MEMBER_REJECTED",preview([{"sectionId":foreign_section,"runId":r1["runId"]}]),403,"FORBIDDEN")
+sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+pid+"','wcp_mvp_view');")
+mark("SUMMARY_AUTHORIZED_VIEWER_READ_ONLY",ok("SUMMARY_VIEWER_PREVIEW",preview([m1,m2],viewer))["selectedSectionTotal"]=="1155.00")
+mark("SUMMARY_PREVIEW_HAS_NO_DB_SIDE_EFFECT",db_counts()==before)
+sp="/api/v1/sections/"+s1
+lease=acquire_fixture(call,sp,a,91001)
+try:
+    rerun=ok("SUMMARY_RERUN_SAME_REVISION",call(sp+"/calculations","POST",{"commandId":"summary-rerun","expectedRevision":r1["inputRevision"]},a,91001,lease))
+    assert rerun["runId"]!=r1["runId"] and rerun["total"]==r1["total"]
+    reject("SUMMARY_OLD_CURRENT_POINTER_REJECTED",preview([m1,m2]),409,"REVISION_CONFLICT")
+    current=member(s1,rerun)
+    mark("SUMMARY_NEW_CURRENT_POINTER_ACCEPTED",ok("SUMMARY_REFRESHED_PREVIEW",preview([current,m2]))["selectedSectionTotal"]=="1155.00")
+    changes=[{"type":"SET_QUANTITY","itemId":item1,"unit":"m3","value":"251"}]
+    updated=ok("SUMMARY_INPUT_CHANGED",call(sp+"/inputs","PATCH",{"commandId":"summary-change","expectedRevision":rerun["inputRevision"],"changes":changes},a,91001,lease))
+    stale={r["sectionId"]:r for r in ok("SUMMARY_STALE_CANDIDATES",candidates())["sections"]}[s1]
+    mark("SUMMARY_STALE_AMOUNT_HIDDEN",stale["availability"]=="STALE" and stale["total"] is None and stale["runId"] is None)
+    reject("SUMMARY_STALE_BLOCKS_WHOLE_PREVIEW",preview([current,m2]),422,"CONFIGURATION_UNAVAILABLE")
+    mark("SUMMARY_EXPLICIT_OTHER_SECTION_STILL_VALID",ok("SUMMARY_OTHER_ONLY",preview([m2]))["selectedSectionTotal"]=="770.00")
+    restored=ok("SUMMARY_RESTORE_INPUT",call(sp+"/inputs","PATCH",{"commandId":"summary-restore","expectedRevision":updated["inputRevision"],"changes":[{**changes[0],"value":"250"}]},a,91001,lease))
+    final=ok("SUMMARY_RECALCULATE",call(sp+"/calculations","POST",{"commandId":"summary-final","expectedRevision":restored["inputRevision"]},a,91001,lease))
+    mark("SUMMARY_RECALCULATED_EXACT",ok("SUMMARY_RESTORED_PREVIEW",preview([member(s1,final),m2]))["selectedSectionTotal"]=="1155.00")
+finally:release_fixture(call,sp,a,91001,lease)
+mark("SUMMARY_EXACT_DB_COUNTS",db_counts()=="4:4:6")
+print("WCP-PROJECT-SUMMARY TOTAL",count,"assertions",flush=True)
