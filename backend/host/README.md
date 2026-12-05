@@ -121,3 +121,5 @@ node backend/host/tools/source-reference-evidence.mjs verify /authorized/evidenc
 ### 个人参考历史明细 XLSX（候选）
 
 已留存的 V012/V013 本人历史记录支持 GET `/api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs/{id}/reference-report.xlsx`。固定版本 WCP-ORDINARY-REFERENCE-XLSX-1，七个表含冻结运行/指纹、资源与明确排除伪行、16费项、实际选择来源、节点/依赖/表达式。只读冻结记录，不重算、不查现行源、不正式出具；金额/数量/百分数/标识均精确文本，避免Excel公式和二进制数值转换。客户端核对运行及回执、实际文件SHA256/格式版本；文件名明确reference-only。行业单价、正式报表及独立专项/设备输出未提供。普通CI以独立Python实际OOXML全量回读与授权测试验证，不构成Excel/Office完整视觉或G05验收。
+
+工作台下载在本人历史区执行，验证实际报表SHA256/长度/运行/回执/版本后才保存。授权来源验证可将实际下载工作簿加入私有证据 WCP-SOURCE-REFERENCE-EVIDENCE-2（原版本1仍可读取）；离线重验调用独立Python解析实际OOXML并与原冻结记录全行匹配，明确 referenceReportCaptured 与 officialReportProduced=false。真实证据不上传普通CI，正式 G05 报表仍缺。

@@ -233,7 +233,11 @@ try{
     const dir=realpathSync(mkdtempSync(join(tmpdir(),'wcp-source-evidence-')));chmodSync(dir,0o700);
     try{
       const candidateSha=checkoutRevision(),bundle=captureEvidence({kind:'SYNTHETIC_TEST',candidateSha,authorizedScenario:null,
-        created,reopened,replayed,artifacts:readDisposableArchive(fullId)});
+        created,reopened,replayed,artifacts:readDisposableArchive(fullId),referenceReport:fullReport});
+      assert.equal(bundle.schemaVersion,'WCP-SOURCE-REFERENCE-EVIDENCE-2');
+      const legacy=captureEvidence({kind:'SYNTHETIC_TEST',candidateSha,authorizedScenario:null,created,reopened,replayed,artifacts:bundle.artifacts});
+      assert.equal(legacy.schemaVersion,'WCP-SOURCE-REFERENCE-EVIDENCE-1');
+      assert.equal(legacy.referenceReport,undefined);
       const retained=publishEvidence(dir,bundle,candidateSha),path=join(dir,retained.sha256+'.json');
       assert.equal(retained.disposition,'STORED');
       assert.equal(statSync(path).mode&0o777,0o400);
@@ -245,6 +249,9 @@ try{
       const offline=JSON.parse(execFileSync('node',['backend/host/tools/source-reference-evidence.mjs','verify',path,retained.sha256,candidateSha],
         {encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000,env:{PATH:process.env.PATH}}));
       assert.equal(offline.status,'REFERENCE_EVIDENCE_VALID_ONLY');assert.equal(offline.evidenceKind,'SYNTHETIC_TEST');
+      assert.equal(offline.referenceReportCaptured,true);assert.ok(offline.referenceReportRows>0);
+      const wrongReport=structuredClone(bundle);wrongReport.referenceReport.receiptSha256='f'.repeat(64);
+      assert.throws(()=>publishEvidence(dir,wrongReport,candidateSha),/EVIDENCE_REFERENCE_REPORT_IDENTITY/);
       assert.throws(()=>verifyEvidenceFile(path,'f'.repeat(64),candidateSha),/EVIDENCE_PACKAGE_DIGEST/);
       assert.throws(()=>verifyEvidenceFile(path,retained.sha256,'f'.repeat(40)),/EVIDENCE_FORMAT/);
       assert.throws(()=>captureEvidence({kind:'SYNTHETIC_TEST',candidateSha,authorizedScenario:null,created,reopened:created,replayed,

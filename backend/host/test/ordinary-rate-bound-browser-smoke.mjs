@@ -87,5 +87,14 @@ try{
   assert.equal(await page.getByTestId('ordinary-history-total').innerText(),'32.05');
   assert.match(await page.getByTestId('ordinary-history-source-evidence').innerText(),/ord-Aqwm/);
   mark('SOURCE_HISTORY_REOPEN_AND_EXPLICIT_REPLAY');
+  const reportDownload=page.waitForEvent('download');
+  const reportResponse=page.waitForResponse(r=>r.url().includes('/'+savedId+'/reference-report.xlsx')&&r.status()===200);
+  await button('下载冻结参考明细（XLSX）').click();
+  const reportHttp=await reportResponse,download=await reportDownload;
+  assert.equal(download.suggestedFilename(),'wcp-reference-only-'+savedId+'.xlsx');
+  assert.equal(await download.failure(),null);
+  assert.equal(reportHttp.headers()['x-wcp-reference-run-id'],savedId);
+  assert.match(reportHttp.headers()['x-wcp-reference-report-sha256'],/^[0-9a-f]{64}$/);
+  mark('SOURCE_FROZEN_REPORT_DOWNLOAD');
   console.log('WCP-ORDINARY-RATE-BOUND-BROWSER TOTAL',count,'assertions');
 }finally{await browser.close();}

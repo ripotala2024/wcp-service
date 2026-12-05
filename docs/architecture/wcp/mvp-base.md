@@ -1103,3 +1103,7 @@ Git compare 54f7a37e72fbf5fc0699f7de7ab258dab79443f8 相对 07285c8915ffca5c0f90
 前实施6d04603 Push 47562526628 与Expression Push/PR均成功，Foundation PR47562530814 attempt1 host145806862323 Maven Central 429（maven-resources-plugin 3.3.1），未到宿主，已请求同SHA failed-job重试；预备9e32f0e [47562334198](https://github.com/ripotala2024/wcp-service/actions/runs/47562334198) 三job完整通过、原生私有证据与独立离线进程验证PASS。未用失败CI放行。
 
 新增 GET /api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs/{id}/reference-report.xlsx，严格本人当前租户授权/冻结V012/V013全闭包验证/不重算、不查现行来源、不新建运行或工程结果。固定 WCP-ORDINARY-REFERENCE-XLSX-1 七个工作表：运行概览、资源明细（伪行单列排除）、费用明细、已选费率来源、节点/实际依赖/表达式追踪；只投影实际历史字段，精确十进制均inline text，无公式/外链、不输出整库原值。明确非正式出具、行业单价及独立专项/设备/正式报表缺项，不推导缺输出、不声称标准报表。返回文件/运行/回执/格式摘要header，精确白名单GET/no-store及尺寸上限。新增独立Python ZIP/XML逐行全量回读及真实HTTP授权、方法/路径、历史数据变化/当前源不可用、归档损坏拒绝、重复字节/新记录区分、无正式写入探针。输出格式版本不等于正式行业模板或G05；不同未来writer/ZIP实现的字节一致性仍须固定版本验证。待候选CI。
+
+### 98. 历史参考明细下载与实际报表证据（预备，未验证）
+
+本人历史区明确「下载冻结参考明细（XLSX）」，客户端按当前选定历史ID/回执/固定格式/Content-Disposition/no-store及有界实际字节SHA256验证成功才触发下载，失败不输出文件，不采用当前输入/费率；手填及来源浏览器分别下载探针。授权真实来源脚本在明确归档/历史重放后调用同一参考报表端点，独立Python逐表/逐行回读，重复字节及跨租户拒绝；真实授权证据若启用，升级WCP-SOURCE-REFERENCE-EVIDENCE-2增加实际referenceReport，明确运行/回执/格式/文件SHA与完整字节，离线校验重新执行同独立Python行核对。旧版1格式保持可读取且referenceReportCaptured=false，新的合成1428单元验证保留原7 DB/3 HTTP闭包并额外报告实际下载、旧版兼容、错报表回执拒绝。仍无正式行业模板/单价或G05 report观察；不把参考工作簿当正式出具。原真实授权及独立行业期望缺失，待专项原生CI。

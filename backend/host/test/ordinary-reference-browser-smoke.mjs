@@ -131,6 +131,15 @@ try{
   assert.equal(await page.getByTestId('ordinary-history-total').innerText(),'32.05');
   assert.equal(await page.getByTestId('ordinary-reference-source').count(),0);
   pass('ORDINARY_REFERENCE_BROWSER_HISTORY_REOPEN_AND_REPLAY');
+  const reportDownload=page.waitForEvent('download');
+  const reportResponse=page.waitForResponse(r=>r.url().includes('/'+archivedId+'/reference-report.xlsx')&&r.status()===200);
+  await button('下载冻结参考明细（XLSX）').click();
+  const reportHttp=await reportResponse,download=await reportDownload;
+  assert.equal(download.suggestedFilename(),'wcp-reference-only-'+archivedId+'.xlsx');
+  assert.equal(await download.failure(),null);
+  assert.equal(reportHttp.headers()['x-wcp-reference-run-id'],archivedId);
+  assert.match(reportHttp.headers()['x-wcp-reference-report-sha256'],/^[0-9a-f]{64}$/);
+  pass('ORDINARY_REFERENCE_BROWSER_FROZEN_REPORT_DOWNLOAD');
   console.log('WCP-ORDINARY-REFERENCE-BROWSER TOTAL',count,'assertions');
 }catch(e){
   const line=String(e.stack??'').match(/ordinary-reference-browser-smoke\.mjs:(\d+):(\d+)/);

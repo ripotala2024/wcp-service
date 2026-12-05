@@ -7,6 +7,7 @@ import {importPinned} from '../tools/reference-import.mjs';
 import {importPinnedRateReference} from '../tools/coastal-rate-reference-store.mjs';
 import {readScenario,validateScenario} from '../tools/authorized-source-rate-scenario.mjs';
 import {captureEvidence,readHttpResponse,readDisposableArchive,publishEvidence,checkoutRevision} from '../tools/source-reference-evidence.mjs';
+import {requestReferenceReport,checkReferenceReport} from './ordinary-reference-report-helper.mjs';
 
 const root='/api/v1/standards/REF-COASTAL-BUDGET-01/',tenant='91001',base='http://127.0.0.1:18081';
 let stage='ARGUMENTS',count=0;
@@ -100,11 +101,17 @@ try{
   assert.equal((await req(ar+'/'+id,view)).status,403);
   assert.equal(runs(),initial+1);assert.equal(counts(),before);
   mark('ACTUAL_SOURCE_ARCHIVE_REOPEN_REPLAY_AND_ISOLATION');
+  stage='REFERENCE_REPORT';
+  const referenceReport=await requestReferenceReport(id,a,tenant);
+  checkReferenceReport(referenceReport,saved);
+  assert.equal((await requestReferenceReport(id,b,'91002')).status,403);
+  assert.deepEqual((await requestReferenceReport(id,a,tenant)).raw,referenceReport.raw);
+  mark('ACTUAL_REFERENCE_REPORT_ROWS_AND_SCOPE');
   stage='EVIDENCE_CAPTURE';
   if(process.env.WCP_AUTHORIZED_RATE_EVIDENCE_DIR){
     const candidateSha=checkoutRevision();
     const bundle=captureEvidence({kind:'REFERENCE_ONLY',candidateSha,authorizedScenario:manifest.raw,
-      created,reopened,replayed,artifacts:readDisposableArchive(id)});
+      created,reopened,replayed,artifacts:readDisposableArchive(id),referenceReport});
     const retained=publishEvidence(process.env.WCP_AUTHORIZED_RATE_EVIDENCE_DIR,bundle,candidateSha);
     console.log('WCP-AUTHORIZED-SOURCE-RATE-RUN EVIDENCE_SHA256',retained.sha256);
     mark('EXACT_PRIVATE_EVIDENCE_RETAINED_BEFORE_DISPOSAL');

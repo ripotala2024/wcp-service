@@ -194,6 +194,41 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
       setHistorical(v);
     },undefined,archiveEndpoint,replay?'POST':'GET');
   }
+  async function downloadReferenceReport(){
+    const selected=historical;
+    if(!selected||busy||running.current)return;
+    const controller=new AbortController();running.current=controller;setBusy(true);setMessage('');
+    try{
+      const id=selected.run.id,filename='wcp-reference-only-'+id+'.xlsx';
+      const mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      const response=await fetch(archiveEndpoint+'/'+id+'/reference-report.xlsx',
+        {headers,cache:'no-store',signal:controller.signal});
+      const expected=response.headers.get('x-wcp-reference-report-sha256')??'';
+      const length=Number(response.headers.get('content-length'));
+      if(!response.ok||response.headers.get('content-type')!==mime||response.headers.get('cache-control')!=='no-store'||
+        response.headers.get('x-wcp-reference-report-version')!=='WCP-ORDINARY-REFERENCE-XLSX-1'||
+        response.headers.get('x-wcp-reference-run-id')!==id||response.headers.get('x-wcp-reference-receipt-sha256')!==selected.run.receiptSha256||
+        response.headers.get('content-disposition')!=='attachment; filename="'+filename+'"'||!digest(expected)||
+        !Number.isInteger(length)||length<1||length>524288||!response.body)throw new Error('REFERENCE_REPORT_IDENTITY_MISMATCH');
+      const reader=response.body.getReader(),bytes=new Uint8Array(length);let position=0;
+      try{
+        for(;;){
+          const part=await reader.read();if(part.done)break;
+          if(position+part.value.length>length)throw new Error('REFERENCE_REPORT_SIZE_MISMATCH');
+          bytes.set(part.value,position);position+=part.value.length;
+        }
+      }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+      if(position!==length||bytes[0]!==0x50||bytes[1]!==0x4b)throw new Error('REFERENCE_REPORT_SIZE_OR_FORMAT');
+      const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+      if(actual!==expected)throw new Error('REFERENCE_REPORT_DIGEST_MISMATCH');
+      if(!controller.signal.aborted){
+        const url=URL.createObjectURL(new Blob([bytes],{type:mime}));
+        try{const a=document.createElement('a');a.href=url;a.download=filename;a.click();}
+        finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      }
+    }catch(e){if(!controller.signal.aborted)setMessage('参考明细下载未完成：'+(e instanceof Error?e.message:'UNKNOWN')+'。未输出未校验文件。');}
+    finally{if(running.current===controller){running.current=null;setBusy(false);}}
+  }
   const d=result?.direct,fee=result?.fee;
   return <section className="workbench project-summary" aria-label="普通定额双价格与取费参考">
     <header className="wb-header"><div><h2>普通定额双价格与取费参考</h2><small>固定来源 · 普通资源 · 不可出具</small></div><button type="button" onClick={onClose}>关闭普通取费参考</button></header>
@@ -298,6 +333,7 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
               {f.expressionSteps.map((s,i)=><p key={i}>{s.executor} · {s.operation} ({s.operands.join(', ')}) = {s.result}</p>)}
             </details></td><td>{f.basis??'—'}</td><td>{f.ratio??'—'}</td><td>{f.unrounded}</td><td>{f.amount}</td></tr>)}
         </tbody></table></div>
+        <button type="button" disabled={busy} onClick={()=>void downloadReferenceReport()}>下载冻结参考明细（XLSX）</button>
         <button type="button" disabled={busy} onClick={()=>readRun(historical.run.id,true)}>重放冻结参考运行</button>
         <button type="button" disabled={busy} onClick={()=>setHistorical(null)}>关闭历史详情</button>
       </section>}

@@ -9,6 +9,8 @@ import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 
 export const VERSION='WCP-SOURCE-REFERENCE-EVIDENCE-1';
+export const REPORT_EVIDENCE_VERSION='WCP-SOURCE-REFERENCE-EVIDENCE-2';
+const REPORT_VERSION='WCP-ORDINARY-REFERENCE-XLSX-1',REPORT_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const ROOT=fileURLToPath(new URL('../../../',import.meta.url));
 const SHA=/^[0-9a-f]{64}$/,REV=/^[0-9a-f]{40}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -105,17 +107,43 @@ export function readDisposableArchive(id){
     const a=artifact(Buffer.from(hex,'hex'),max);need(a.sha256===h,'EVIDENCE_DB_DIGEST');return [name,a];
   }));
 }
-export function captureEvidence({kind,candidateSha,authorizedScenario,created,reopened,replayed,artifacts}){
-  const bundle={schemaVersion:VERSION,evidenceKind:kind,candidateSha,
+function checkReportEvidence(report,d){
+  need(exact(report,['version','runId','receiptSha256','artifact'])&&report.version===REPORT_VERSION
+    &&report.runId===d.run.id&&report.receiptSha256===d.run.receiptSha256,'EVIDENCE_REFERENCE_REPORT_IDENTITY');
+  const bytes=decode(report.artifact,524288);
+  const input=JSON.stringify({base64:bytes.toString('base64'),sha256:report.artifact.sha256,detail:d});
+  let output;
+  try{
+    output=execFileSync('python3',[fileURLToPath(new URL('./ordinary-reference-report-check.py',import.meta.url))],
+      {input,encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:15000,maxBuffer:65536,env:{PATH:process.env.PATH}});
+  }catch{throw new Error('EVIDENCE_REFERENCE_REPORT_ROWS');}
+  const r=json(Buffer.from(output,'utf8'));
+  need(r.status==='REFERENCE_REPORT_ROWS_MATCH_ONLY'&&r.sheetCount===7&&r.industryAcceptance===false
+    &&r.officialReportProduced===false,'EVIDENCE_REFERENCE_REPORT_ROWS');
+  return r.rowCount;
+}
+export function captureEvidence({kind,candidateSha,authorizedScenario,created,reopened,replayed,artifacts,referenceReport}){
+  const bundle={schemaVersion:referenceReport?REPORT_EVIDENCE_VERSION:VERSION,evidenceKind:kind,candidateSha,
     authorizedScenario:authorizedScenario?artifact(authorizedScenario,32768):null,
     responses:{created:captureResponse(created),reopened:captureResponse(reopened),replayed:captureResponse(replayed)},artifacts,
     referenceOnly:true,industryAcceptance:false,officialReportProduced:false};
+  if(referenceReport){
+    const d=created.json.data,h=referenceReport.headers;
+    const a=artifact(referenceReport.raw,524288);
+    need(referenceReport.status===200&&h.get('content-type')===REPORT_MIME&&h.get('cache-control')==='no-store'
+      &&h.get('x-wcp-reference-report-version')===REPORT_VERSION&&h.get('x-wcp-reference-run-id')===d.run.id
+      &&h.get('x-wcp-reference-receipt-sha256')===d.run.receiptSha256&&h.get('x-wcp-reference-report-sha256')===a.sha256,
+      'EVIDENCE_REFERENCE_REPORT_HTTP');
+    bundle.referenceReport={version:REPORT_VERSION,runId:d.run.id,receiptSha256:d.run.receiptSha256,artifact:a};
+  }
   validateEvidence(bundle,candidateSha);
   return bundle;
 }
 export function validateEvidence(bundle,expectedCandidate){
-  need(exact(bundle,['schemaVersion','evidenceKind','candidateSha','authorizedScenario','responses','artifacts',
-    'referenceOnly','industryAcceptance','officialReportProduced'])&&bundle.schemaVersion===VERSION&&REV.test(expectedCandidate)
+  const hasReport=bundle?.schemaVersion===REPORT_EVIDENCE_VERSION;
+  const fields=['schemaVersion','evidenceKind','candidateSha','authorizedScenario','responses','artifacts',
+    'referenceOnly','industryAcceptance','officialReportProduced',...(hasReport?['referenceReport']:[])];
+  need(exact(bundle,fields)&&(hasReport||bundle.schemaVersion===VERSION)&&REV.test(expectedCandidate)
     &&bundle.candidateSha===expectedCandidate&&bundle.referenceOnly===true&&bundle.industryAcceptance===false
     &&bundle.officialReportProduced===false&&['REFERENCE_ONLY','SYNTHETIC_TEST'].includes(bundle.evidenceKind),'EVIDENCE_FORMAT');
   need(exact(bundle.responses,['created','reopened','replayed'])&&exact(bundle.artifacts,ARTIFACTS.map(a=>a[0])),'EVIDENCE_CLOSURE');
@@ -187,8 +215,9 @@ export function validateEvidence(bundle,expectedCandidate){
       }else need(row.state==='NOT_COUNTED','EVIDENCE_AUTHORIZED_RATE_STATE');
     }
   }else need(bundle.authorizedScenario===null,'EVIDENCE_FIXTURE_CANNOT_CLAIM_AUTHORIZATION');
+  const reportRows=hasReport?checkReportEvidence(bundle.referenceReport,d):null;
   return {status:'REFERENCE_EVIDENCE_VALID_ONLY',evidenceKind:bundle.evidenceKind,artifactCount:ARTIFACTS.length,
-    responseCount:3,referenceOnly:true,industryAcceptance:false,officialReportProduced:false};
+    responseCount:3,referenceReportCaptured:hasReport,referenceReportRows:reportRows,referenceOnly:true,industryAcceptance:false,officialReportProduced:false};
 }
 function dirInfo(dir){
   need(typeof dir==='string'&&isAbsolute(dir)&&resolve(dir)===dir&&realpathSync(dir)===dir,'EVIDENCE_CANONICAL_DIRECTORY');
