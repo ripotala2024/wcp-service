@@ -15,7 +15,16 @@ test ! -e "$start/src/main/resources/application-wcp-foundation.yml"
 mkdir -p "$start/src/main/java/org/jeecg/wcp"
 cp -R "$root/backend/host/src/main/java/org/jeecg/wcp/foundation" "$start/src/main/java/org/jeecg/wcp/"
 cp "$root/backend/host/src/main/resources/application-wcp-foundation.yml" "$start/src/main/resources/"
-# No business API is exposed in this increment. Tenant-switch and auth integration
-# must accompany the first real module, not be simulated by a hardcoded user.
+# Use the fixed PoC's compile-time tenant control switch. Business authorization
+# still explicitly checks current membership and tenant-scoped grants.
+python3 - "$upstream" <<'PY'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])/"jeecg-boot/jeecg-boot-base-core/src/main/java/org/jeecg/config/mybatis/MybatisPlusSaasConfig.java"
+s=p.read_text()
+old="OPEN_SYSTEM_TENANT_CONTROL = false;"
+assert s.count(old)==1
+p.write_text(s.replace(old,"OPEN_SYSTEM_TENANT_CONTROL = true;"))
+PY
 cd "$upstream/jeecg-boot"
 mvn -B -ntp -Pdocker -pl jeecg-module-system/jeecg-system-start -am -DskipTests -Dmaven.test.skip=true package
