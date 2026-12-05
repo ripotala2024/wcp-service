@@ -95,7 +95,16 @@ both=ok("SUMMARY_EXPLICIT_TWO",preview([m2,m1]))
 mark("SUMMARY_TWO_EXACT_ORDER",both["selectedSectionTotal"]=="1155.00" and both["selectedCount"]==2 and both["unselectedCount"]==1 and [x["runId"] for x in both["members"]]==[r2["runId"],r1["runId"]] and both["issueAllowed"] is False)
 reject("SUMMARY_EMPTY_REJECTED",preview([]),400,"INVALID_INPUT")
 reject("SUMMARY_DUPLICATE_REJECTED",preview([m1,m1]),400,"INVALID_INPUT")
-reject("SUMMARY_TOO_MANY_REJECTED",preview([m1]*101),400,"INVALID_INPUT")
+oversize=[m1]*101
+assert len(json.dumps({"members":oversize}).encode())>8192
+reject("SUMMARY_TOO_MANY_REJECTED",preview(oversize),400,"INVALID_INPUT")
+# Exercise the same spill path with distinct UUIDs so duplicates cannot mask
+# the size boundary. Exactly 100 reaches scope validation; 101 does not.
+boundary=[m1]+[{"sectionId":str(uuid.uuid4()),"runId":str(uuid.uuid4())} for _ in range(100)]
+assert len(json.dumps({"members":boundary[:100]}).encode())>8192
+reject("SUMMARY_MAX_DISTINCT_SCOPE_REACHES_AUTHORIZATION",preview(boundary[:100]),403,"FORBIDDEN")
+reject("SUMMARY_TOO_MANY_DISTINCT_REJECTED",preview(boundary),400,"INVALID_INPUT")
+reject("SUMMARY_TOO_MANY_REPEAT_REJECTED",preview(oversize),400,"INVALID_INPUT")
 reject("SUMMARY_CLIENT_AMOUNT_REJECTED",preview([{**m1,"total":"0.00"}]),400,"INVALID_INPUT")
 reject("SUMMARY_PENDING_BLOCKS_WHOLE_PREVIEW",preview([m1,{"sectionId":s3,"runId":str(uuid.uuid4())}]),422,"CONFIGURATION_UNAVAILABLE")
 reject("SUMMARY_OTHER_SECTION_RUN_REJECTED",preview([{"sectionId":s1,"runId":r2["runId"]}]),409,"REVISION_CONFLICT")
