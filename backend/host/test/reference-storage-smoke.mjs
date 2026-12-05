@@ -35,4 +35,3 @@ for(const expression of [
   assert.match(result.stderr,/ERROR 3819[^\n]*ck_wcp_reference_payload/);
 }
 console.log('WCP-REFERENCE-STORAGE DB_CHECK_NEGATIVES PASS');
-

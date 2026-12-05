@@ -211,6 +211,12 @@ test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_resource')" = 3
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE profile_version_id='REF-COASTAL-BUDGET-01'")" = 0
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item WHERE quota_id='TEST-REF-001'")" = 0
 echo 'WCP-REFERENCE DATABASE_ISOLATION_AND_NO_ADOPTION PASS'
+python3 backend/host/test/calculation-lock-race.py
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE name='Synthetic browser coastal section' AND input_revision=14 AND calculation_state='VALID'")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run r JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic browser coastal section'")" = 11
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_current_result c JOIN wcp_calc_run r ON r.id=c.run_id AND r.section_id=c.section_id JOIN wcp_section s ON s.id=c.section_id WHERE s.name='Synthetic browser coastal section' AND r.input_revision=s.input_revision AND r.input_revision=14 AND r.status='SUCCESS' AND r.total_amount='1425.60'")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run WHERE command_id='lock-stale-calc'")" = 0
+echo 'WCP-LOCK-RACE DATABASE_AND_CURRENT_POINTER PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15
