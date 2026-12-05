@@ -268,12 +268,12 @@ public final class FeePlanSnapshot {
         // reference context. It is not a way to import a wider industry plan.
         require(envelope==NumericEnvelope.DEFAULT||OrdinaryFeeDagReference.ownsContext(context),"SNAPSHOT_WIDE_CONTEXT_FORBIDDEN");
     }
-    private static Writer header(String kind) {
+    static Writer header(String kind) {
         Writer w=new Writer();
         w.fields(FORMAT,kind,FeeExecutionPlan.VERSION,COMPILER,"QLEXPRESS_4_1_4");
         return w;
     }
-    private static Reader reader(byte[] bytes,String kind) {
+    static Reader reader(byte[] bytes,String kind) {
         Reader r=new Reader(bytes);
         require(FORMAT.equals(r.field())&&kind.equals(r.field())&&FeeExecutionPlan.VERSION.equals(r.field())
             &&COMPILER.equals(r.field())&&"QLEXPRESS_4_1_4".equals(r.field()),"SNAPSHOT_VERSION_OR_KIND");
@@ -300,7 +300,7 @@ public final class FeePlanSnapshot {
         require(hash(raw).equals(expectedSha256),"SNAPSHOT_DIGEST_MISMATCH");
         return raw;
     }
-    private static Artifact pack(byte[] bytes) {
+    static Artifact pack(byte[] bytes) {
         require(bytes.length>0&&bytes.length<=MAX_BYTES,"SNAPSHOT_SIZE");
         return new Artifact(hash(bytes),Base64.getEncoder().encodeToString(bytes));
     }
@@ -316,7 +316,7 @@ public final class FeePlanSnapshot {
     private static void require(boolean ok,String code){if(!ok)throw fail(code);}
     private static IllegalArgumentException fail(String code){return new IllegalArgumentException(code);}
 
-    private static final class Writer {
+    static final class Writer {
         final ByteArrayOutputStream bytes=new ByteArrayOutputStream();
         final DataOutputStream out=new DataOutputStream(bytes);
         void number(int n) {
@@ -337,7 +337,7 @@ public final class FeePlanSnapshot {
         byte[] bytes(){return bytes.toByteArray();}
     }
 
-    private static final class Reader {
+    static final class Reader {
         final ByteArrayInputStream bytes;
         final DataInputStream in;
         Reader(byte[] b){bytes=new ByteArrayInputStream(b);in=new DataInputStream(bytes);}

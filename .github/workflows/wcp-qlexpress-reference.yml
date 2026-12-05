@@ -1,10 +1,11 @@
 name: WCP typed QLExpress reference probe
 on:
   push:
-    branches: [prep/mvp-01-qlexpress-adapter, prep/mvp-01-fee-snapshot, impl/mvp-01-foundation]
+    branches: [prep/mvp-01-qlexpress-adapter, prep/mvp-01-fee-snapshot, prep/mvp-01-fee-rate-binding, impl/mvp-01-foundation]
     paths:
       - 'backend/expression-reference/**'
       - 'backend/calculation-core/src/main/java/wcp/calculation/OrdinaryFeeReference.java'
+      - 'backend/calculation-core/src/main/java/wcp/calculation/RateCandidateReference.java'
       - 'backend/host/tools/reference-import.mjs'
       - 'backend/host/tools/coastal-fee-source-audit.mjs'
       - '.github/workflows/wcp-qlexpress-reference.yml'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'backend/expression-reference/**'
       - 'backend/calculation-core/src/main/java/wcp/calculation/OrdinaryFeeReference.java'
+      - 'backend/calculation-core/src/main/java/wcp/calculation/RateCandidateReference.java'
       - 'backend/host/tools/reference-import.mjs'
       - 'backend/host/tools/coastal-fee-source-audit.mjs'
       - '.github/workflows/wcp-qlexpress-reference.yml'
