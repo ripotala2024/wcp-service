@@ -93,7 +93,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     const down=()=>setOnline(false);
     const up=()=>{setOnline(true);void serverLease.renew().then(ok=>{if(ok)setConnectionEpoch(v=>v+1);});};
     window.addEventListener('offline',down);window.addEventListener('online',up);
-    const timer=window.setInterval(()=>{if(navigator.onLine&&!running.current)void serverLease.renew();},30000);
+    const timer=window.setInterval(()=>{if(navigator.onLine&&!running.current)void serverLease.renew(false);},30000);
     return()=>{window.removeEventListener('offline',down);window.removeEventListener('online',up);window.clearInterval(timer);};
   },[serverLease]);
   const pp='/api/v1/projects/'+project.id+'/sections';
