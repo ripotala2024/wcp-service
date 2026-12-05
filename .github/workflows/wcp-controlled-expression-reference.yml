@@ -1,0 +1,27 @@
+name: WCP controlled expression reference candidate
+on:
+  push:
+    branches: [prep/mvp-01-qlexpress-reference]
+    paths: ['backend/expression-reference/**', '.github/workflows/wcp-controlled-expression-reference.yml']
+permissions:
+  contents: read
+jobs:
+  controlled-expression-reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Resolve fixed candidate and verify controlled adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd backend/expression-reference
+          mvn -B -ntp -f pom.xml org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath -Dmdep.outputFile="$RUNNER_TEMP/wcp-controlled-cp"
+          cp="$(cat "$RUNNER_TEMP/wcp-controlled-cp")"
+          mkdir -p "$RUNNER_TEMP/wcp-controlled-classes"
+          javac --release 17 -encoding UTF-8 -cp "$cp" -d "$RUNNER_TEMP/wcp-controlled-classes" src/main/java/wcp/expression/ControlledExpressionReference.java src/test/java/wcp/expression/ControlledExpressionReferenceTest.java
+          java -cp "$RUNNER_TEMP/wcp-controlled-classes:$cp" wcp.expression.ControlledExpressionReferenceTest
