@@ -1,7 +1,7 @@
 // Explicitly authorized local scenario for a real-source *reference* run.
 // Neither this parser nor matching/replay proves an approval or G05 golden.
 import {createHash} from 'node:crypto';
-import {openSync,closeSync,fstatSync,lstatSync,readFileSync,realpathSync,constants} from 'node:fs';
+import {openSync,closeSync,fstatSync,lstatSync,readSync,realpathSync,constants} from 'node:fs';
 import {resolve,relative,isAbsolute,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {SOURCE_REVISION} from './reference-import.mjs';
@@ -53,7 +53,6 @@ export function readScenario(path){
   require(JSON.stringify(value)===text.trimEnd(),'AUTHORIZED_SCENARIO_CANONICAL_JSON');
   return {value,sha256:sha(raw)};
 }
-import {readSync} from 'node:fs';
 function readSyncBound(fd,buffer,offset,length){return readSync(fd,buffer,offset,length,null);}
 
 export function validateScenario(data,quota,rate){

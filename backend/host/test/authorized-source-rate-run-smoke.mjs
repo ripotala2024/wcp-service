@@ -39,7 +39,7 @@ try{
   // No synthetic report, no automatic selection and no user-configurable host.
   const quota=importPinned(args[0]),rate=importPinnedRateReference(args[0]),manifest=readScenario(args[1]);
   const prepared=validateScenario(manifest.value,quota,rate);
-  assert.equal(quota.evidenceKind,'REFERENCE_ONLY');assert.equal(rate.evidenceKind,'REFERENCE_ONLY');
+  assert.equal(quota.status,'REFERENCE_ONLY');assert.equal(rate.evidenceKind,'REFERENCE_ONLY');
   mark('AUTHORIZED_SCENARIO_EXACT_SOURCE_PINS');
   stage='LOGIN';
   const [a,b,view]=await Promise.all(['wcp_mvp_a','wcp_mvp_b','wcp_mvp_view'].map(login));
