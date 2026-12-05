@@ -53,7 +53,7 @@ export function ProjectSummaryPanel({project,headers,onClose}:{project:{id:strin
   function toggle(id:string,checked:boolean){
     if(running.current)return;
     setPreview(null);setMessage('');
-    setSelected(old=>checked?[...old,id]:old.filter(v=>v!==id));
+    setSelected(old=>checked?(old.includes(id)?old:[...old,id]):old.filter(v=>v!==id));
   }
   function calculate(){
     if(!snapshot||!selected.length||running.current)return;
@@ -70,7 +70,7 @@ export function ProjectSummaryPanel({project,headers,onClose}:{project:{id:strin
   }
   return <section className="workbench project-summary" aria-label="项目工程费汇总">
     <header className="wb-header"><div><h2>{project.name}</h2><small>项目级 / 第一部分工程费 · 合成预览</small></div><button onClick={onClose}>关闭项目汇总</button></header>
-    <p className="warning">仅汇总明确纳入的单位工程当前有效合成结果；不包含二三部分费用、专项或完整项目总造价，不可正式出具。</p>
+    <p className="warning">仅汇总明确纳入的单位工程当前有效合成结果；不包含二三部分费用、专项或完整项目总造价；互斥方案尚未建模，不可正式出具。</p>
     {message&&<p role="alert" className="warning">{message}</p>}
     <div className="toolbar"><strong>明确纳入范围</strong><button disabled={busy} onClick={load}>重新读取汇总范围</button>
       <button disabled={busy||!selected.length||!snapshot} onClick={calculate}>预览所选工程费</button>
