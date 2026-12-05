@@ -1,0 +1,32 @@
+# Development only: use docker,wcp-foundation profiles and a disposable database.
+# No public ingress; the host still includes upstream public/demo endpoints.
+server:
+  address: 127.0.0.1
+  shutdown: graceful
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  flyway:
+    enabled: false # independent WCP migrations not implemented yet
+  quartz:
+    auto-startup: false
+  mail:
+    timeJobSend: false
+  datasource:
+    druid:
+      stat-view-servlet:
+        enabled: false
+jeecg:
+  xxljob:
+    enabled: false
+  ai-chat:
+    enabled: false
+  firewall:
+    lowCodeMode: prod
+    dataSourceSafe: true
+  jmreport:
+    firewall:
+      lowCodeMode: prod
+      dataSourceSafe: true
+  shiro:
+    excludeUrls: /health/live,/health/ready
