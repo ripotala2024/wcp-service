@@ -56,18 +56,27 @@ class G05Test(unittest.TestCase):
         self.write_json(path, {"scope": self.scope, "versions": self.versions, "inputSha256": input_sha, "metrics": self.metrics})
         self.manifest["files"]["expected_metrics"] = {"name": path.name, "sha256": g.hash_file(path)}
         self.write_json(self.root / "manifest.json", self.manifest)
+        self.report_path = self.root / "generated.test"
+        self.report_path.write_bytes(b"author fixture output; not a real report")
+        self.reopened_path = self.root / "reopened.json"
         self.observed = {"scope": self.scope, "versions": self.versions, "inputSha256": input_sha, "candidateSha": CANDIDATE,
-                         "runId": "TEST-run", "reopenedRunId": "TEST-run", "reportSha256": "2" * 64,
+                         "runId": "TEST-run", "reopenedRunId": "TEST-run", "reportSha256": g.hash_file(self.report_path),
                          "metrics": [{k:v for k,v in row.items() if k != "sourceLocation"} for row in self.metrics]}
+        self.reopened = {k: self.observed[k] for k in ("scope", "versions", "inputSha256", "candidateSha", "runId")}
+        self.reopened["metrics"] = [copy.deepcopy(row) for row in self.observed["metrics"] if row["kind"] != "report"]
+        self.write_json(self.reopened_path, self.reopened)
+        self.observed["reopenedSha256"] = g.hash_file(self.reopened_path)
         self.observed_path = self.root / "observed.json"
         self.write_json(self.observed_path, self.observed)
+    def compare(self, candidate=CANDIDATE):
+        return g.compare(self.root, self.observed_path, candidate, self.report_path, self.reopened_path)
     def rejects(self, fn, code):
         with self.assertRaisesRegex(g.Blocked, "^" + code + "$"):
             fn()
     def test_complete_is_only_mechanical(self):
         _, rows, required = g.intake(self.root)
         self.assertEqual(set(rows), required)
-        result = g.compare(self.root, self.observed_path, CANDIDATE)
+        result = self.compare()
         self.assertEqual(result["status"], "MECHANICAL_MATCH_ONLY")
         self.assertEqual(result["exactMatches"] + result["displayMatches"], len(rows))
     def test_missing_approval_and_wrong_stage(self):
@@ -95,16 +104,35 @@ class G05Test(unittest.TestCase):
         self.write_bundle()
         self.rejects(lambda:g.intake(self.root), "REQUIRED_METRIC_MISSING")
     def test_binding_and_no_tolerance(self):
-        self.rejects(lambda:g.compare(self.root, self.observed_path, "3"*40), "OBSERVATION_BINDING_MISMATCH")
+        self.rejects(lambda:self.compare("3"*40), "OBSERVATION_BINDING_MISMATCH")
         self.observed["metrics"][0]["value"] = "0.01"
         self.write_json(self.observed_path, self.observed)
-        result = g.compare(self.root, self.observed_path, CANDIDATE)
+        result = self.compare()
         self.assertEqual(result["status"], "DIFFERENCE")
         self.assertEqual(result["valueDifferences"], 1)
     def test_metadata_not_silent(self):
         self.observed["metrics"][0]["rounding"] = "OTHER"
         self.write_json(self.observed_path, self.observed)
-        self.assertEqual(g.compare(self.root, self.observed_path, CANDIDATE)["metadataDifferences"], 1)
+        self.assertEqual(self.compare()["metadataDifferences"], 1)
+    def test_actual_artifact_binding(self):
+        self.report_path.write_bytes(b"changed report")
+        self.rejects(self.compare, "OBSERVED_REPORT_DIGEST_MISMATCH")
+        self.write_bundle()
+        self.reopened_path.write_text("{}")
+        self.rejects(self.compare, "REOPENED_DIGEST_MISMATCH")
+    def test_reopened_comparison(self):
+        self.reopened["metrics"][0]["value"] = "0.01"
+        self.write_json(self.reopened_path, self.reopened)
+        self.observed["reopenedSha256"] = g.hash_file(self.reopened_path)
+        self.write_json(self.observed_path, self.observed)
+        result = self.compare()
+        self.assertEqual(result["status"], "DIFFERENCE")
+        self.assertEqual(result["reopenedDifferences"], 1)
+        self.reopened["runId"] = "other-run"
+        self.write_json(self.reopened_path, self.reopened)
+        self.observed["reopenedSha256"] = g.hash_file(self.reopened_path)
+        self.write_json(self.observed_path, self.observed)
+        self.rejects(self.compare, "REOPENED_BINDING_MISMATCH")
     def test_duplicate_json_rejected(self):
         (self.root / "manifest.json").write_text('{"schemaVersion":"a","schemaVersion":"b"}')
         self.rejects(lambda:g.intake(self.root), "DUPLICATE_JSON_KEY")

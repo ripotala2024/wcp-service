@@ -11,6 +11,9 @@ import re
 import sqlite3
 import stat
 from decimal import Decimal
+from contextlib import closing
+from datetime import datetime
+from time import monotonic
 from pathlib import Path
 
 RULE = "CN.19Water.Coastal.JJB"
@@ -109,7 +112,9 @@ def inventory(db):
     before = hash_file(db)
     uri = db.resolve().as_uri() + "?mode=ro&immutable=1"
     try:
-        with sqlite3.connect(uri, uri=True) as con:
+        with closing(sqlite3.connect(uri, uri=True)) as con:
+            deadline = monotonic() + 30
+            con.set_progress_handler(lambda: 1 if monotonic() > deadline else 0, 10000)
             con.execute("PRAGMA query_only=ON")
             con.execute("PRAGMA trusted_schema=OFF")
             required = {
@@ -169,6 +174,7 @@ def inventory(db):
                 """, (RULE,)).fetchone()
     except sqlite3.Error:
         raise Blocked("LEGACY_DATABASE_READ_FAILED")
+    require(not any(Path(str(db) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")), "DATABASE_NOT_FROZEN")
     require(before == hash_file(db), "DATABASE_CHANGED_DURING_READ")
     return {"status": "INVENTORY_ONLY", "fileSha256": before, **counts}
 
@@ -266,6 +272,10 @@ def intake(directory):
     require(all(text(v) for v in source.values()) and source["referenceKind"] in ("LEGACY_RERUN", "INDEPENDENT_NORMATIVE_REVIEW"),
             "SOURCE_AUTHORIZATION_OR_INDEPENDENT_EVIDENCE_MISSING")
     require(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})", source["capturedAt"]), "CAPTURE_TIME_FORMAT")
+    try:
+        datetime.fromisoformat(source["capturedAt"].replace("Z", "+00:00"))
+    except ValueError:
+        raise Blocked("CAPTURE_TIME_FORMAT")
     strict_fields(manifest["files"], ROLES, "ARTIFACT_ROLES")
     files, sizes, seen = {}, 0, set()
     for role, ref in manifest["files"].items():
@@ -288,19 +298,37 @@ def intake(directory):
     metrics = metric_map(expected["metrics"], True, required)
     return manifest, metrics, required
 
-def compare(directory, observed_path, candidate):
+def compare(directory, observed_path, candidate, report_path, reopened_path):
     require(isinstance(candidate, str) and COMMIT.fullmatch(candidate), "CANDIDATE_SHA_REQUIRED")
     manifest, expected, required = intake(directory)
     observed = read_json(observed_path)
     strict_fields(observed, {"scope", "versions", "inputSha256", "candidateSha", "runId",
-                             "reportSha256", "reopenedRunId", "metrics"}, "OBSERVATION_FIELDS")
+                             "reportSha256", "reopenedRunId", "reopenedSha256", "metrics"}, "OBSERVATION_FIELDS")
     require(observed["candidateSha"] == candidate and observed["scope"] == manifest["scope"]
             and observed["versions"] == manifest["versions"] and
             observed["inputSha256"] == manifest["files"]["input_snapshot"]["sha256"], "OBSERVATION_BINDING_MISMATCH")
     require(text(observed["runId"]) and observed["reopenedRunId"] == observed["runId"]
-            and digest(observed["reportSha256"]), "OBSERVATION_RUN_OR_REPORT_IDENTITY_MISSING")
+            and digest(observed["reportSha256"]) and digest(observed["reopenedSha256"]), "OBSERVATION_RUN_OR_REPORT_IDENTITY_MISSING")
+    # Hash actual local output bytes, not just the claimed digests in JSON.
+    require(hash_file(report_path) == observed["reportSha256"], "OBSERVED_REPORT_DIGEST_MISMATCH")
+    require(hash_file(reopened_path) == observed["reopenedSha256"], "REOPENED_DIGEST_MISMATCH")
+    require(len({observed_path.resolve(), report_path.resolve(), reopened_path.resolve()}) == 3,
+            "OBSERVED_ARTIFACTS_NOT_DISTINCT")
+    reopened = read_json(reopened_path)
+    strict_fields(reopened, {"scope", "versions", "inputSha256", "candidateSha", "runId", "metrics"}, "REOPENED_FIELDS")
+    require(all(reopened[k] == observed[k] for k in ("scope", "versions", "inputSha256", "candidateSha", "runId")),
+            "REOPENED_BINDING_MISMATCH")
     actual = metric_map(observed["metrics"], False, required)
     require(set(actual) == set(expected), "METRIC_SCOPE_MISMATCH")
+    saved = {k: v for k, v in actual.items() if k[0] != "report"}
+    readback = metric_map(reopened["metrics"], False, set(saved))
+    require(set(readback) == set(saved), "REOPENED_METRIC_SCOPE_MISMATCH")
+    reopened_differences = sum(
+        any(row[f] != readback[k][f] for f in ("unit", "comparison", "precision", "rounding"))
+        or (Decimal(row["value"]) != Decimal(readback[k]["value"]) if row["comparison"] == "EXACT_DECIMAL"
+            else row["value"] != readback[k]["value"])
+        for k, row in saved.items()
+    )
     exact, display, differing, metadata = 0, 0, 0, 0
     for key, e in expected.items():
         a = actual[key]
@@ -316,9 +344,10 @@ def compare(directory, observed_path, candidate):
             display += 1
         else:
             differing += 1
-    return {"status": "MECHANICAL_MATCH_ONLY" if not differing and not metadata else "DIFFERENCE",
+    return {"status": "MECHANICAL_MATCH_ONLY" if not differing and not metadata and not reopened_differences else "DIFFERENCE",
             "metricCount": len(expected), "exactMatches": exact, "displayMatches": display,
-            "valueDifferences": differing, "metadataDifferences": metadata}
+            "valueDifferences": differing, "metadataDifferences": metadata,
+            "reopenedMetricCount": len(saved), "reopenedDifferences": reopened_differences}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -331,6 +360,8 @@ def main():
     cmp.add_argument("directory", type=Path)
     cmp.add_argument("observed", type=Path)
     cmp.add_argument("--candidate", required=True)
+    cmp.add_argument("--report", type=Path, required=True)
+    cmp.add_argument("--reopened", type=Path, required=True)
     args = parser.parse_args()
     try:
         if args.command == "inventory":
@@ -339,7 +370,7 @@ def main():
             _, metrics, required = intake(args.directory)
             result = {"status": "MECHANICALLY_COMPLETE_ONLY", "metricCount": len(metrics), "requiredMetricCount": len(required)}
         else:
-            result = compare(args.directory, args.observed, args.candidate)
+            result = compare(args.directory, args.observed, args.candidate, args.report, args.reopened)
         result.update({"industryAcceptance": False, "calculationAllowed": False, "issueAllowed": False})
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 1 if result["status"] == "DIFFERENCE" else 0

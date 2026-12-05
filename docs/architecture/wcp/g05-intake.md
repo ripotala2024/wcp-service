@@ -38,10 +38,10 @@ python3 backend/host/tools/g05-intake.py check /authorized/g05-bundle
 
 ## 3. 未来真实执行后逐项比较
 
-独立于期望值，真实执行器/报表回读采集 observed JSON：scope、versions、inputSha256、candidateSha、runId、reopenedRunId、reportSha256、metrics（同上但无 sourceLocation）。observed 必须来自确实运行的候选及重开、报表验证，不能手工复制期望假装执行；当前还没有已批准真实沿海预算执行器，本步骤尚未执行。观察记录的版本、报告指纹及运行ID还必须由独立审查核实。调用：
+独立于期望值，真实执行器/报表回读采集 observed JSON：scope、versions、inputSha256、candidateSha、runId、reopenedRunId、reportSha256、reopenedSha256、metrics（同上但无 sourceLocation）。observed 必须来自确实运行的候选及重开、报表验证，不能手工复制期望假装执行；当前还没有已批准真实沿海预算执行器，本步骤尚未执行。观察记录的版本、报告指纹及运行ID还必须由独立审查核实。调用：
 
 ```sh
-python3 backend/host/tools/g05-intake.py compare /authorized/g05-bundle /authorized/observed.json --candidate <40位实际代码SHA>
+python3 backend/host/tools/g05-intake.py compare /authorized/g05-bundle /authorized/observed.json --candidate <40位实际代码SHA> --report /authorized/generated.xlsx --reopened /authorized/reopened.json
 ````
 
-比较机械验证绑定、指标完整、单位/精度/舍入元数据及精确十进制或显示文本，不使用浮点容差。默认仅输出计数，不打印工程身份、费率、金额、原文件路径。MECHANICALLY_COMPLETE_ONLY 或 MECHANICAL_MATCH_ONLY 都不代表旧软件正确、授权真实、完整运行或 AC-14通过。差异必须保留独立期望并依据专家裁决解释；不修改期望凑通过。原生源回读仍按现有 WCP_VERIFY_PINNED_REFERENCE=1 与授权目录命令执行。普通CI仅作者构造机制反例。
+重开 JSON 由独立授权读取获得，字段严格为 scope、versions、inputSha256、candidateSha、runId、metrics（全部非 report 指标）。机械检查实际生成报表文件和实际重开 JSON 的 SHA256，分别核对候选、输入、运行身份及所有非报表指标；不从声明的编号推定重开成功。实际报表字段提取仍须独立验证，不能仅凭哈希证明其内容正确。比较机械验证绑定、指标完整、单位/精度/舍入元数据及精确十进制或显示文本，不使用浮点容差。默认仅输出计数，不打印工程身份、费率、金额、原文件路径。MECHANICALLY_COMPLETE_ONLY 或 MECHANICAL_MATCH_ONLY 都不代表旧软件正确、授权真实、完整运行或 AC-14通过。差异必须保留独立期望并依据专家裁决解释；不修改期望凑通过。原生源回读仍按现有 WCP_VERIFY_PINNED_REFERENCE=1 与授权目录命令执行。普通CI仅作者构造机制反例。
