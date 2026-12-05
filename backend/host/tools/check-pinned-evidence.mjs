@@ -6,15 +6,20 @@ import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
 const repo=fileURLToPath(new URL('../../../',import.meta.url));
-const candidate='9225db65b72a4dd242ccc9129c9bff45525402d9';
+const candidates=[
+  '9225db65b72a4dd242ccc9129c9bff45525402d9',
+  'ff4ebc3040003786be4b861d1b1de76f029ce721'
+];
 const plugin=resolve(repo,'backend/host/tools/harness-pinned');
-const index=resolve(repo,'docs/architecture/wcp/evidence/verification-9225db6.json');
 const cli=resolve(plugin,'contracts/evidence/validate-evidence.mjs');
 const pinned=spawnSync(process.execPath,[resolve(repo,'backend/host/tools/verify-pinned-harness.mjs')],{encoding:'utf8',timeout:30000});
 assert.equal(pinned.status,0);
 process.stdout.write(pinned.stdout);
-const value=JSON.parse(readFileSync(index,'utf8'));
 const native=await import(new URL('./harness-pinned/contracts/evidence/validate-evidence.mjs',import.meta.url));
+for(const candidate of candidates){
+const index=resolve(repo,`docs/architecture/wcp/evidence/verification-${candidate.slice(0,7)}.json`);
+const value=JSON.parse(readFileSync(index,'utf8'));
+console.log('WCP-HARNESS RETAINED_CANDIDATE '+candidate);
 assert.deepEqual(native.validateEvidenceIndex(value,{candidate}),[]);
 console.log('WCP-HARNESS RETAINED_EVIDENCE_RECORD_VALIDITY PASS (not handoff readiness)');
 const result=spawnSync(process.execPath,[cli,'--file',index,'--candidate',candidate],{encoding:'utf8',timeout:30000,maxBuffer:1024*1024});
@@ -30,3 +35,4 @@ const staleResult=JSON.parse(stale.stdout);
 assert.equal(staleResult.status,'BLOCKED');
 assert.ok(staleResult.errors.some(v=>v.includes('evidence is stale for the candidate')));
 console.log('WCP-HARNESS STALE_EVIDENCE_REJECTED PASS');
+}
