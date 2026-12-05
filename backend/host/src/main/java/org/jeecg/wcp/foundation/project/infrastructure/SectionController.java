@@ -8,6 +8,8 @@ import org.jeecg.wcp.foundation.project.application.ProjectFailure;
 import org.jeecg.wcp.foundation.project.application.SectionService;
 import org.jeecg.wcp.foundation.project.application.ItemService;
 import org.jeecg.wcp.foundation.project.application.InputService;
+import org.jeecg.wcp.foundation.project.application.SectionEditLeaseService;
+import org.jeecg.wcp.foundation.project.application.SectionEditLeaseStore;
 import org.jeecg.wcp.foundation.calculation.application.CalculationService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
@@ -23,7 +25,43 @@ public class SectionController {
     private final ItemService items;
     private final InputService inputs;
     private final CalculationService calculations;
-    public SectionController(SectionService service,ItemService items,InputService inputs,CalculationService calculations) { this.service=service; this.items=items; this.inputs=inputs; this.calculations=calculations; }
+    private final SectionEditLeaseService leases;
+    public SectionController(SectionService service,ItemService items,InputService inputs,CalculationService calculations,SectionEditLeaseService leases) {
+        this.service=service; this.items=items; this.inputs=inputs; this.calculations=calculations; this.leases=leases;
+    }
+    @PostMapping("/sections/{sectionId}/edit-lease/acquire")
+    public ResponseEntity<Map<String,Object>> acquireLease(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("sectionId") String section,@RequestBody Map<String,Object> body) {
+        validate(token,query);
+        if(!body.keySet().equals(Set.of("clientId"))||!(body.get("clientId") instanceof String client)) throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        return leaseResponse(leases.acquire(tenant,section,client));
+    }
+    @PostMapping("/sections/{sectionId}/edit-lease/renew")
+    public ResponseEntity<Map<String,Object>> renewLease(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("sectionId") String section,@RequestBody Map<String,Object> body) {
+        validate(token,query); return leaseResponse(leases.renew(tenant,section,leaseBody(body)));
+    }
+    @PostMapping("/sections/{sectionId}/edit-lease/release")
+    public ResponseEntity<Map<String,Object>> releaseLease(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("sectionId") String section,@RequestBody Map<String,Object> body) {
+        validate(token,query); return leaseResponse(Map.of("released",leases.release(tenant,section,leaseBody(body))));
+    }
+    private static SectionEditLeaseStore.Proof leaseBody(Map<String,Object> body) {
+        if(!body.keySet().equals(Set.of("leaseId","fence"))||!(body.get("leaseId") instanceof String id)||
+            !(body.get("fence") instanceof String fence)) throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        return new SectionEditLeaseStore.Proof(id,fence);
+    }
+    private static ResponseEntity<Map<String,Object>> leaseResponse(Object value) {
+        return ResponseEntity.ok().header("Cache-Control","no-store").body(response(value));
+    }
+    private static SectionEditLeaseStore.Proof proof(String id,String fence) {
+        if(id==null&&fence==null)return null;
+        if(id==null||fence==null)throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        return new SectionEditLeaseStore.Proof(id,fence);
+    }
     @GetMapping("/session")
     public Map<String,Object> session(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query) {
@@ -76,12 +114,13 @@ public class SectionController {
     @PostMapping("/sections/{sectionId}/items")
     public Map<String,Object> adopt(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String section,
-        @RequestBody Map<String,Object> body) {
+        @RequestHeader(name="X-WCP-Lease-Id",required=false) String leaseId,
+        @RequestHeader(name="X-WCP-Lease-Fence",required=false) String fence,@RequestBody Map<String,Object> body) {
         validate(token,query);
         if(!body.keySet().equals(Set.of("commandId","expectedRevision","quotaId"))||
             !(body.get("commandId") instanceof String command)||!(body.get("expectedRevision") instanceof String revision)||
             !(body.get("quotaId") instanceof String quota)) throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
-        return response(items.adopt(tenant,section,command,revision,quota));
+        return response(items.adopt(tenant,section,command,revision,quota,proof(leaseId,fence)));
     }
     @GetMapping("/sections/{sectionId}/inputs")
     public Map<String,Object> inputs(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
@@ -91,12 +130,13 @@ public class SectionController {
     @PatchMapping("/sections/{sectionId}/inputs")
     public Map<String,Object> save(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String section,
-        @RequestBody Map<String,Object> body) {
+        @RequestHeader(name="X-WCP-Lease-Id",required=false) String leaseId,
+        @RequestHeader(name="X-WCP-Lease-Fence",required=false) String fence,@RequestBody Map<String,Object> body) {
         validate(token,query);
         if(!body.keySet().equals(Set.of("commandId","expectedRevision","changes"))||
             !(body.get("commandId") instanceof String command)||!(body.get("expectedRevision") instanceof String revision))
             throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
-        return response(inputs.save(tenant,section,command,revision,body.get("changes")));
+        return response(inputs.save(tenant,section,command,revision,body.get("changes"),proof(leaseId,fence)));
     }
     @GetMapping("/sections/{sectionId}/calculations")
     public Map<String,Object> calculations(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
@@ -106,12 +146,13 @@ public class SectionController {
     @PostMapping("/sections/{sectionId}/calculations")
     public ResponseEntity<Map<String,Object>> calculate(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String section,
-        @RequestBody Map<String,Object> body) {
+        @RequestHeader(name="X-WCP-Lease-Id",required=false) String leaseId,
+        @RequestHeader(name="X-WCP-Lease-Fence",required=false) String fence,@RequestBody Map<String,Object> body) {
         validate(token,query);
         if(!body.keySet().equals(Set.of("commandId","expectedRevision"))||
             !(body.get("commandId") instanceof String command)||!(body.get("expectedRevision") instanceof String revision))
             throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
-        var run=calculations.calculate(tenant,section,command,revision);
+        var run=calculations.calculate(tenant,section,command,revision,proof(leaseId,fence));
         if("FAILED".equals(run.status())) return ResponseEntity.status(422).body(Map.of("error",Map.of("code","CALCULATION_FAILED","runId",run.runId()),"data",run,"requestId",UUID.randomUUID().toString()));
         return ResponseEntity.ok(response(run));
     }
@@ -153,6 +194,10 @@ public class SectionController {
             case COMMAND_CONFLICT, REVISION_CONFLICT -> 409; case CONFIGURATION_UNAVAILABLE, CALCULATION_LIMIT -> 422;
         };
         return error(status,e.kind().name());
+    }
+    @ExceptionHandler(SectionEditLeaseStore.Conflict.class)
+    public ResponseEntity<Map<String,Object>> leaseConflict(SectionEditLeaseStore.Conflict e) {
+        return error(409,e.reason()==SectionEditLeaseStore.Reason.OCCUPIED?"EDIT_LEASE_OCCUPIED":"EDIT_LEASE_LOST");
     }
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String,Object>> malformed() { return error(400,"INVALID_INPUT"); }
