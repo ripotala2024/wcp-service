@@ -26,15 +26,19 @@ import static wcp.expression.ControlledFeeExpression.*;
  * Pure in-memory execution: no activation, persistence, or industry approval.
  */
 public final class FeeExecutionPlan {
-    public static final String VERSION = "WCP-FEE-DAG-1";
+    public static final String VERSION = "WCP-FEE-DAG-2";
     private static final int MAX_RULES = 64, MAX_INPUTS = 128, MAX_EDGES = 512;
 
     public record Context(String profile, String sourceRevision, String sourceBlobSha1,
                           String bindingReviewSha256, String precisionPolicyVersion) {}
     public record ExternalSpec(String id, Role role, String evidenceRef) {}
     public record ExternalValue(Role role, String decimal, String evidenceRef, String evidenceSha256) {}
-    public sealed interface Operation permits Formula, ChildrenSum, ExternalAmount {}
+    public sealed interface Operation permits Formula, ChildrenSum, ExternalAmount, RateOnBasis {}
     public record Formula(CompiledRule rule) implements Operation {}
+    public enum RateDisposition { APPLIED, NOT_COUNTED }
+    // The basis is a separately reviewed/constructed amount expression,
+    // never extracted heuristically from a legacy raw formula.
+    public record RateOnBasis(CompiledRule basis, RateDisposition disposition, String ratioInputId) implements Operation {}
     // Explicit *direct* fee-tree children; not arbitrary formula dependencies.
     public record ChildrenSum(List<String> children) implements Operation {}
     public record ExternalAmount(String inputId) implements Operation {}
@@ -47,6 +51,7 @@ public final class FeeExecutionPlan {
     public record Dependency(String id, Role role, String decimal, String evidenceRef, String evidenceSha256) {}
     public record FeeTrace(String id, String sourceId, String feeCode, String baseType, String reviewRef,
                            String operation, List<Dependency> dependencies, List<Step> expressionSteps,
+                           String rateDisposition, String basis, String ratio,
                            String unrounded, String amount, Integer scale, String rounding) {}
     public record Result(String planSha256, String inputSha256, List<FeeTrace> fees,
                          boolean adoptionAllowed, boolean calculationAllowed, boolean issueAllowed) {}
@@ -74,6 +79,7 @@ public final class FeeExecutionPlan {
     }
 
     private final ControlledFeeExpression engine = new ControlledFeeExpression();
+    private final TypedExpressionReference arithmetic = new TypedExpressionReference();
 
     public static Plan compile(Context context, List<ExternalSpec> declaredInputs, List<Definition> definitions) {
         require(context != null && context.profile() != null
@@ -119,17 +125,16 @@ public final class FeeExecutionPlan {
         for (Definition d : nodes.values()) {
             List<String> dependencies;
             if (d.operation() instanceof Formula f) {
-                CompiledRule c = f.rule();
-                require(c != null && c.source().profile().equals(context.profile())
-                        && c.source().sourceBlobSha1().equals(context.sourceBlobSha1())
-                        && c.source().sourceId().equals(d.sourceId()) && c.source().feeCode().equals(d.feeCode())
-                        && c.source().baseType().equals(d.baseType()), "FORMULA_SOURCE_MISMATCH");
-                Map<String,Slot> slots = new TreeMap<>(c.slots());
-                List<String> ids = new ArrayList<>();
-                for (Slot s : slots.values()) {
-                    require(knownRole(s.valueId(),inputs,nodes) == s.role(), "DEPENDENCY_ROLE_MISMATCH");
-                    ids.add(s.valueId());
-                }
+                dependencies = expressionDependencies(context,d,f.rule(),inputs,nodes,false);
+            } else if (d.operation() instanceof RateOnBasis rate) {
+                List<String> ids = new ArrayList<>(expressionDependencies(context,d,rate.basis(),inputs,nodes,true));
+                require(rate.disposition() != null,"RATE_DISPOSITION_REQUIRED");
+                if(rate.disposition() == RateDisposition.APPLIED) {
+                    String id=rate.ratioInputId();
+                    require(id != null && inputs.containsKey(id) && inputs.get(id).role() == Role.RATE_RATIO,
+                            "RATE_RATIO_INPUT_REQUIRED");
+                    ids.add(id);
+                } else require(rate.ratioInputId() == null,"NOT_COUNTED_RATIO_FORBIDDEN");
                 ids.sort(String::compareTo);
                 dependencies = List.copyOf(ids);
             } else if (d.operation() instanceof ChildrenSum s) {
@@ -178,6 +183,22 @@ public final class FeeExecutionPlan {
         return new Plan(context,inputs,order,deps,fingerprint);
     }
 
+    private static List<String> expressionDependencies(Context context,Definition d,CompiledRule c,
+            Map<String,ExternalSpec> inputs,Map<String,Definition> nodes,boolean basisOnly) {
+        require(c != null && c.source().profile().equals(context.profile())
+                && c.source().sourceBlobSha1().equals(context.sourceBlobSha1())
+                && c.source().sourceId().equals(d.sourceId()) && c.source().feeCode().equals(d.feeCode())
+                && c.source().baseType().equals(d.baseType()), "FORMULA_SOURCE_MISMATCH");
+        List<String> ids = new ArrayList<>();
+        for(Slot s : c.slots().values()) {
+            require(knownRole(s.valueId(),inputs,nodes) == s.role(),"DEPENDENCY_ROLE_MISMATCH");
+            require(!basisOnly || s.role() != Role.RATE_RATIO,"BASIS_MUST_BE_AMOUNT_ONLY");
+            ids.add(s.valueId());
+        }
+        ids.sort(String::compareTo);
+        return List.copyOf(ids);
+    }
+
     private static Role knownRole(String id, Map<String,ExternalSpec> inputs, Map<String,Definition> nodes) {
         if(inputs.containsKey(id)) return inputs.get(id).role();
         if(nodes.containsKey(id)) return Role.FEE_AMOUNT;
@@ -206,7 +227,7 @@ public final class FeeExecutionPlan {
             List<Dependency> operands = plan.dependencies().get(d.id()).stream().map(values::get).toList();
             BigDecimal raw;
             List<Step> expressionSteps = List.of();
-            String kind;
+            String kind, rateDisposition=null, basis=null, ratio=null;
             if (d.operation() instanceof Formula f) {
                 Map<String,Binding> bindings = new HashMap<>();
                 for (Dependency v : operands) bindings.put(v.id(),new Binding(v.role(),v.decimal()));
@@ -214,14 +235,32 @@ public final class FeeExecutionPlan {
                 raw = decimal(evaluated.exactAmount());
                 expressionSteps = evaluated.steps();
                 kind = "FORMULA";
+            } else if (d.operation() instanceof RateOnBasis rate) {
+                Map<String,Binding> bindings = new HashMap<>();
+                for(Dependency v : operands)
+                    if(v.role() != Role.RATE_RATIO) bindings.put(v.id(),new Binding(v.role(),v.decimal()));
+                Evaluation evaluated = engine.evaluate(rate.basis(),rate.basis().planSha256(),bindings);
+                basis = evaluated.exactAmount();
+                List<Step> steps = new ArrayList<>(evaluated.steps());
+                rateDisposition = rate.disposition().name();
+                if(rate.disposition() == RateDisposition.APPLIED) {
+                    ratio = values.get(rate.ratioInputId()).decimal();
+                    TypedExpressionReference.Result multiplied = arithmetic.evaluate(
+                        new Binary(Operator.MULTIPLY,new Ref("basis",Role.FEE_AMOUNT),new Ref("ratio",Role.RATE_RATIO)),
+                        Map.of("basis",new Binding(Role.FEE_AMOUNT,basis),"ratio",new Binding(Role.RATE_RATIO,ratio)));
+                    raw = decimal(multiplied.value());
+                    steps.addAll(multiplied.steps());
+                } else raw = BigDecimal.ZERO;
+                expressionSteps = List.copyOf(steps);
+                kind = "RATE_ON_BASIS";
             } else if (d.operation() instanceof ChildrenSum) {
                 raw = BigDecimal.ZERO;
                 for (Dependency v : operands) raw = bound(raw.add(decimal(v.decimal())));
                 kind = "CHILDREN_SUM";
-            } else {
+            } else if (d.operation() instanceof ExternalAmount) {
                 raw = decimal(operands.get(0).decimal());
                 kind = "EXTERNAL_AMOUNT";
-            }
+            } else throw new IllegalArgumentException("UNSUPPORTED_OPERATION");
             BigDecimal result = raw;
             Integer scale = null;
             String rounding = "EXACT";
@@ -232,7 +271,7 @@ public final class FeeExecutionPlan {
             }
             String value = result.toPlainString();
             FeeTrace row = new FeeTrace(d.id(),d.sourceId(),d.feeCode(),d.baseType(),d.reviewRef(),kind,
-                    List.copyOf(operands),expressionSteps,raw.toPlainString(),value,scale,rounding);
+                    List.copyOf(operands),expressionSteps,rateDisposition,basis,ratio,raw.toPlainString(),value,scale,rounding);
             trace.add(row);
             values.put(d.id(),new Dependency(d.id(),Role.FEE_AMOUNT,value,"PLAN_NODE:"+d.id(),plan.sha256()));
         }
@@ -271,6 +310,9 @@ public final class FeeExecutionPlan {
             for(String v : List.of(d.id(),d.sourceId(),d.feeCode(),d.baseType(),d.reviewRef())) frame(s,v);
             if(d.operation() instanceof Formula f) {
                 frame(s,"FORMULA"); frame(s,f.rule().planSha256());
+            } else if(d.operation() instanceof RateOnBasis r) {
+                frame(s,"RATE_ON_BASIS"); frame(s,r.basis().planSha256()); frame(s,r.disposition().name());
+                frame(s,r.ratioInputId()==null?"":r.ratioInputId());
             } else if(d.operation() instanceof ChildrenSum a) {
                 frame(s,"CHILDREN_SUM"); frame(s,Integer.toString(a.children().size()));
                 a.children().forEach(id -> frame(s,id));
