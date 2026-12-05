@@ -1,0 +1,155 @@
+import {useEffect,useRef,useState} from 'react';
+type Kind='REFERENCE_ONLY'|'SYNTHETIC_TEST';
+type Flags={mode:string;adoptionAllowed:boolean;calculationAllowed:boolean;issueAllowed:boolean};
+type Source={file:string;sourceId:string};
+type Resource={resourceLibrary:string;resourceCode:string;name:string;unit:string;typeCode:string;typeName:string;consumptionPerBasis:string|null;basePrice:string|null;reason:string|null;reportedSubtotal:string|null;
+  resourceSource:Source;consumptionSource:Source;typeSource:Source};
+type Quota={id:string;name:string;chapter:string;library:string;unit:string;basis:string;reportedBasePrice:string;configurationId:string;evidenceKind:Kind;
+  adoptionAllowed:boolean;calculationAllowed:boolean;sourceRepository:string;sourceRevision:string;payloadSha256:string;sourceRef:Source;resources:Resource[];excludedRows:Resource[]};
+type View=Flags&{viewSha256:string;quota:Quota};
+type Direct=Flags&{unit:string;basis:string;quantity:string;factor:string;standardBaseExact:string;reportedBaseSubtotal:string;standardBaseDifference:string;
+  standardBaseReferenceDisplay:string;effectiveBaseExact:string;effectiveMarketExact:string;
+  lines:{sourceId:string;kind:string;consumptionPerBasis:string;basePrice:string;marketPrice:string;amountQuantity:string;baseAmount:string;marketAmount:string}[]};
+type Step={feeCode:string;operation:string;dependencies:string[];base:string|null;rateState:string|null;percentage:string|null;ratio:string|null;unrounded:string;amount:string;amountScale:number;rounding:string};
+type Fee=Flags&{rule:string;effectiveBase:string;effectiveMarket:string;otherDirect:string;management:string;profit:string;socialInsurance:string;regulatory:string;preTax:string;vat:string;total:string;steps:Step[]};
+type Preview=Flags&{source:View;direct:Direct;fee:Fee|null};
+const endpoint='/api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference/';
+const labels={Aqwm:'安全文明施工费',Lssg:'临时设施费',Dyjye:'冬雨夜间施工费',Cldy:'材料倒运费',Sgfz:'施工辅助费',Sgjtc:'施工进退场费',Whgctc:'外海工程拖船费',
+  Qygl:'企业管理费',Lr:'利润',ShbxZfgjj:'社会保险及住房公积金',Sj:'增值税'} as const;
+type Code=keyof typeof labels;
+const codes=Object.keys(labels) as Code[];
+type Rate={state:''|'APPLIED'|'NOT_COUNTED';percentage:string};
+const emptyRates=()=>Object.fromEntries(codes.map(code=>[code,{state:'',percentage:''}])) as Record<Code,Rate>;
+const decimal=/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/;
+const zero=/^0(?:\.0{1,8})?$/;
+const one=/^1(?:\.0{1,8})?$/;
+const canon=(s:string)=>s.includes('.')?s.replace(/0+$/,'').replace(/\.$/,''):s;
+const flags=(v:Flags,mode:string)=>v.mode===mode&&v.adoptionAllowed===false&&v.calculationAllowed===false&&v.issueAllowed===false;
+function validView(v:View,kind:Kind){
+  const q=v.quota;
+  return flags(v,'ORDINARY_QUOTA_FEE_REFERENCE_ONLY')&&/^[0-9a-f]{64}$/.test(v.viewSha256)&&
+    q.configurationId==='REF-COASTAL-BUDGET-01'&&q.evidenceKind===kind&&q.adoptionAllowed===false&&q.calculationAllowed===false&&
+    /^[0-9a-f]{64}$/.test(q.payloadSha256)&&q.unit==='m²'&&q.basis==='100'&&decimal.test(q.reportedBasePrice)&&
+    (kind==='REFERENCE_ONLY'?q.id==='10248'&&q.sourceRepository==='ripotala2024/wcp-docs'&&q.sourceRevision==='d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc':
+      q.id==='TEST-REF-001'&&q.sourceRepository==='synthetic-test'&&q.sourceRevision==='fixture-v1')&&
+    Array.isArray(q.resources)&&q.resources.length===2&&new Set(q.resources.map(r=>r.consumptionSource.sourceId)).size===2&&
+    q.resources.every(r=>r.consumptionPerBasis!==null&&decimal.test(r.consumptionPerBasis)&&r.basePrice!==null&&decimal.test(r.basePrice))&&
+    q.excludedRows.length===1&&q.excludedRows[0].reason==='BASE_PRICE_PSEUDO_ROW';
+}
+export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,string>;onClose:()=>void}){
+  const [kind,setKind]=useState<Kind>('REFERENCE_ONLY');
+  const [source,setSource]=useState<View|null>(null);
+  const [quantity,setQuantity]=useState('');
+  const [prices,setPrices]=useState<Record<string,string>>({});
+  const [rates,setRates]=useState(emptyRates);
+  const [amountScale,setAmountScale]=useState('');
+  const [coefficient,setCoefficient]=useState('');
+  const [otherReg,setOtherReg]=useState('');
+  const [special,setSpecial]=useState('');
+  const [equipment,setEquipment]=useState('');
+  const [result,setResult]=useState<Preview|null>(null);
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  const running=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{running.current?.abort();running.current=null;},[]);
+  function invalidate(){setResult(null);setMessage('');}
+  function reset(){
+    setQuantity('');setPrices({});setRates(emptyRates());setAmountScale('');setCoefficient('');setOtherReg('');setSpecial('');setEquipment('');invalidate();
+  }
+  async function request<T>(path:string,accept:(v:T)=>void,body?:object){
+    if(running.current)return;
+    const controller=new AbortController();running.current=controller;setBusy(true);setMessage('');
+    try{
+      const response=await fetch(endpoint+path,{headers,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,cache:'no-store',signal:controller.signal});
+      const envelope=await response.json() as {data?:T;error?:{code?:string}};
+      if(!response.ok||!envelope.data)throw new Error(envelope.error?.code??'HTTP_'+response.status);
+      if(!controller.signal.aborted)accept(envelope.data);
+    }catch(e){if(!controller.signal.aborted)setMessage('参考试算未完成：'+(e instanceof Error?e.message:'UNKNOWN')+'。不自动补值或回退来源。');}
+    finally{if(running.current===controller){running.current=null;setBusy(false);}}
+  }
+  function load(){
+    setSource(null);reset();
+    void request<View>(kind,v=>{if(!validView(v,kind))throw new Error('INVALID_QUOTA_SOURCE');setSource(v);});
+  }
+  const validDirect=!!source&&decimal.test(quantity)&&source.quota.resources.every(r=>decimal.test(prices[r.consumptionSource.sourceId]??''));
+  const validFee=validDirect&&/^[0-8]$/.test(amountScale)&&one.test(coefficient)&&decimal.test(otherReg)&&zero.test(special)&&zero.test(equipment)&&
+    codes.every(code=>rates[code].state==='NOT_COUNTED'||rates[code].state==='APPLIED'&&decimal.test(rates[code].percentage));
+  function calculate(withFee:boolean){
+    if(!source||!validDirect||(withFee&&!validFee)||running.current)return;
+    const q=source.quota,marketPrices=q.resources.map(r=>({sourceId:r.consumptionSource.sourceId,price:prices[r.consumptionSource.sourceId]}));
+    const direct={expectedPayloadSha256:q.payloadSha256,expectedViewSha256:source.viewSha256,quantity,marketPrices};
+    const feeRates=codes.map(feeCode=>({feeCode,state:rates[feeCode].state,percentage:rates[feeCode].state==='APPLIED'?rates[feeCode].percentage:null}));
+    const body=withFee?{...direct,amountScale:Number(amountScale),rateCoefficient:coefficient,rates:feeRates,
+      otherRegulatoryAmount:otherReg,specialTaxAmount:special,equipmentAmount:equipment}:direct;
+    invalidate();
+    void request<Preview>(kind+(withFee?'/fee-preview':'/direct-preview'),v=>{
+      if(!flags(v,'ORDINARY_QUOTA_FEE_REFERENCE_ONLY')||!validView(v.source,kind)||
+        v.source.viewSha256!==source.viewSha256||v.source.quota.payloadSha256!==q.payloadSha256||
+        !flags(v.direct,'DUAL_PRICE_REFERENCE_ONLY')||v.direct.quantity!==canon(quantity)||v.direct.unit!==q.unit||v.direct.basis!==q.basis||
+        v.direct.lines.length!==marketPrices.length||v.direct.lines.some((row,i)=>row.sourceId!==marketPrices[i].sourceId||row.marketPrice!==canon(marketPrices[i].price))||
+        (!!v.fee)!==withFee)throw new Error('REFERENCE_RESULT_SCOPE_MISMATCH');
+      if(v.fee&&(!flags(v.fee,'ORDINARY_FEE_REFERENCE_ONLY')||v.fee.rule!=='REF-ORDINARY-FEE-STEPS-1'||
+        v.fee.effectiveBase!==v.direct.effectiveBaseExact||v.fee.effectiveMarket!==v.direct.effectiveMarketExact||v.fee.steps.length!==16||
+        v.fee.steps.some(step=>step.amountScale!==Number(amountScale)||step.rounding!=='HALF_UP_REFERENCE')||
+        feeRates.some(rate=>!v.fee!.steps.some(step=>step.feeCode===rate.feeCode&&step.rateState===rate.state&&step.percentage===rate.percentage))))
+        throw new Error('REFERENCE_FEE_SCOPE_MISMATCH');
+      setResult(v);
+    },body);
+  }
+  const d=result?.direct,fee=result?.fee;
+  return <section className="workbench project-summary" aria-label="普通定额双价格与取费参考">
+    <header className="wb-header"><div><h2>普通定额双价格与取费参考</h2><small>固定来源 · 普通资源 · 不可出具</small></div><button type="button" onClick={onClose}>关闭普通取费参考</button></header>
+    <p className="warning">只读参考算术，不是工程核价。基价、原始耗量和基数由授权来源读取；市场价、每项百分数、计取状态和金额位数均由本次明确输入。非1费率系数、特殊材料、扩大、非零专项税及设备费不支持。</p>
+    <div className="toolbar"><label>定额证据来源 <select aria-label="定额证据来源" value={kind} disabled={busy} onChange={e=>{setKind(e.target.value as Kind);setSource(null);reset();}}>
+      <option value="REFERENCE_ONLY">固定真实来源 10248（需授权导入）</option><option value="SYNTHETIC_TEST">作者合成参考（非行业值）</option></select></label>
+      <button disabled={busy} type="button" onClick={load}>读取定额参考来源</button></div>
+    {busy&&<p role="status">正在读取或试算参考…</p>}{message&&<p role="alert" className="warning">{message}</p>}
+    {source&&<section className="summary-preview" aria-label="原始定额参考及输入">
+      <p data-testid="ordinary-reference-source">{source.quota.evidenceKind} · {source.quota.id} · {source.quota.name} · 每 {source.quota.basis}{source.quota.unit}</p>
+      <p>来源：{source.quota.sourceRepository}@{source.quota.sourceRevision} · {source.quota.sourceRef.file}/{source.quota.sourceRef.sourceId}</p>
+      <p>导入指纹：{source.quota.payloadSha256}</p><p>读取视图指纹：{source.viewSha256}</p>
+      <fieldset disabled={busy}><legend>明确工程量与独立市场价</legend>
+        <label>参考工程量（{source.quota.unit}）<input aria-label="参考工程量" value={quantity} inputMode="decimal" onChange={e=>{setQuantity(e.target.value);invalidate();}}/></label>
+        <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>资源及来源</th><th>单位</th><th>标准耗量</th><th>标准基价</th><th>明确市场价</th></tr></thead><tbody>
+          {source.quota.resources.map(row=>{const id=row.consumptionSource.sourceId;return <tr key={id}><td>{row.name} · {row.consumptionSource.file}/{id}</td><td>{row.unit}</td>
+            <td>{row.consumptionPerBasis}</td><td>{row.basePrice}</td><td><input aria-label={'市场价 '+id} inputMode="decimal" value={prices[id]??''}
+              onChange={e=>{setPrices(old=>({...old,[id]:e.target.value}));invalidate();}}/></td></tr>;})}
+        </tbody></table></div>
+        <p>基价伪行仅供对照，已排除：{source.quota.excludedRows[0].consumptionSource.sourceId} · {source.quota.reportedBasePrice}</p>
+        <button type="button" disabled={!validDirect||busy} onClick={()=>calculate(false)}>试算基价与市场价</button>
+      </fieldset>
+      <fieldset disabled={busy}><legend>普通施工取费（仅明确参考场景）</legend>
+        <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>费用项</th><th>计取状态</th><th>原百分数（不是比例）</th></tr></thead><tbody>
+          {codes.map(code=><tr key={code}><td>{labels[code]} · {code}</td><td><select aria-label={'参考状态 '+code} value={rates[code].state}
+            onChange={e=>{setRates(old=>({...old,[code]:{state:e.target.value as Rate['state'],percentage:''}}));invalidate();}}>
+            <option value="">请选择（无默认）</option><option value="APPLIED">明确计取</option><option value="NOT_COUNTED">明确不计</option></select></td>
+            <td><input aria-label={'参考百分数 '+code} value={rates[code].percentage} disabled={rates[code].state!=='APPLIED'} inputMode="decimal"
+              onChange={e=>{setRates(old=>({...old,[code]:{...old[code],percentage:e.target.value}}));invalidate();}}/></td></tr>)}
+        </tbody></table></div>
+        <div className="fee-reference-form">
+          <label>参考金额小数位（0–8）<input aria-label="参考金额小数位" value={amountScale} inputMode="numeric" onChange={e=>{setAmountScale(e.target.value);invalidate();}}/></label>
+          <label>费率系数（明确输入1）<input aria-label="参考费率系数" value={coefficient} inputMode="decimal" onChange={e=>{setCoefficient(e.target.value);invalidate();}}/></label>
+          <label>其他规费金额<input aria-label="其他规费金额" value={otherReg} inputMode="decimal" onChange={e=>{setOtherReg(e.target.value);invalidate();}}/></label>
+          <label>专项税费（仅明确0）<input aria-label="专项税费" value={special} inputMode="decimal" onChange={e=>{setSpecial(e.target.value);invalidate();}}/></label>
+          <label>设备费（仅明确0）<input aria-label="设备费" value={equipment} inputMode="decimal" onChange={e=>{setEquipment(e.target.value);invalidate();}}/></label>
+        </div>
+        <p>参考舍入：逐项 HALF_UP，金额位数由本次明确输入；不等于行业精度批准。</p>
+        <button type="button" disabled={busy||!validFee} onClick={()=>calculate(true)}>试算普通施工取费</button>
+      </fieldset>
+      <button type="button" disabled={busy} onClick={reset}>清空参考输入</button>
+      {d&&<section aria-label="双价格参考结果" data-testid="ordinary-direct-result">
+        <h3>资源参考过程</h3><p>数量倍率 {d.factor} · 原标准精确基价 {d.standardBaseExact} · 源报基价 {d.reportedBaseSubtotal} · 差 {d.standardBaseDifference}</p>
+        <p>有效基价 B：<output data-testid="ordinary-base">{d.effectiveBaseExact}</output>　市场价 M：<output data-testid="ordinary-market">{d.effectiveMarketExact}</output></p>
+        <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>消耗来源ID</th><th>实际数量</th><th>基价金额</th><th>市场价金额</th></tr></thead><tbody>
+          {d.lines.map(row=><tr key={row.sourceId}><td>{row.sourceId}</td><td>{row.amountQuantity}</td><td>{row.baseAmount}</td><td>{row.marketAmount}</td></tr>)}</tbody></table></div>
+      </section>}
+      {fee&&<section aria-label="普通施工取费逐项追踪" data-testid="ordinary-fee-result"><h3>参考取费过程</h3>
+        <p>税前 {fee.preTax} · 税 {fee.vat} · 参考合计 <output data-testid="ordinary-total">{fee.total}</output></p>
+        <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>费用代号</th><th>操作与依赖</th><th>基数</th><th>状态</th><th>原百分数</th><th>未舍入</th><th>参考金额</th></tr></thead><tbody>
+          {fee.steps.map(step=><tr key={step.feeCode}><td>{step.feeCode}</td><td>{step.operation} · {step.dependencies.join(' + ')||'明确手填'}</td><td>{step.base??'—'}</td>
+            <td>{step.rateState??'—'}</td><td>{step.percentage??'—'}</td><td>{step.unrounded}</td><td>{step.amount}</td></tr>)}</tbody></table></div>
+        <p>仅参考结果，不保存、采用、核价或导出。</p>
+      </section>}
+    </section>}
+  </section>;
+}
