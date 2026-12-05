@@ -102,10 +102,21 @@ try{
   pass('AUTO_INVALID_DRAFT_NOT_SENT');
   step('CONFLICT');
   peerContext=await browser.newContext();const peer=await peerContext.newPage();peer.setDefaultTimeout(20000);
+  // Same authenticated user in a different browser context has no local lock
+  // collision; the real server lease must independently enforce read-only.
+  await signIn(peer,'wcp_mvp_a','91001');assert.equal(await open(peer,true),sectionId);
+  await peer.getByRole('alert').filter({hasText:'服务端编辑权已被其他客户端占用'}).waitFor();
+  assert.equal(await qty(peer,1).isDisabled(),true);
+  assert.equal(await peer.getByRole('button',{name:'保存输入',exact:true}).isDisabled(),true);
+  assert.equal(await peer.getByRole('button',{name:'执行计算'}).isDisabled(),true);
+  assert.equal(await peer.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).isDisabled(),true);
+  assert.equal(await qty(peer,1).inputValue(),'14');
+  pass('REMOTE_LEASE_OTHER_BROWSER_READ_ONLY');
+  await closeWorkbench(peer);
   await context.setOffline(true);await qty(page,1).fill('15');
   // A suspended browser's server lease expires while its local journal survives.
   await expireOpenedLease(page);
-  await signIn(peer,'wcp_mvp_a','91001');assert.equal(await open(peer,true),sectionId);
+  assert.equal(await open(peer,true),sectionId);
   await qty(peer,1).fill('16');await peer.getByRole('button',{name:'保存输入',exact:true}).click();await status(peer,'已保存');
   await peer.getByText('修订 104',{exact:true}).waitFor();await closeWorkbench(peer);
   await context.setOffline(false);
