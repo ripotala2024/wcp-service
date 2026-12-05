@@ -65,7 +65,19 @@ try{
   let requests=[];
   page.on('request',req=>{if(req.method()==='PATCH'&&req.url().endsWith('/sections/'+sectionId+'/inputs'))requests.push(req.postDataJSON());});
   step('DEBOUNCE');
-  await qty(page,1).fill('1');await qty(page,1).fill('12');await qty(page,2).fill('3');
+  const cdp=await context.newCDPSession(page);
+  await qty(page,1).fill('1');await qty(page,1).selectText();
+  // Real Chromium composition path, not a claim of OS-specific IME testing.
+  await cdp.send('Input.imeSetComposition',{text:'12',selectionStart:2,selectionEnd:2});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="autosave-state"]')?.textContent==='输入法编辑中 · 暂停保存');
+  assert.equal(await qty(page,1).inputValue(),'12');
+  assert.equal(await page.getByRole('button',{name:'保存输入',exact:true}).isDisabled(),true);
+  await page.waitForTimeout(1800);assert.equal(requests.length,0);
+  await cdp.send('Input.insertText',{text:'12'});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="autosave-state"]')?.textContent!=='输入法编辑中 · 暂停保存');
+  assert.equal(await qty(page,1).inputValue(),'12');
+  pass('AUTO_REAL_CHROMIUM_COMPOSITION_HOLDS_SUBMISSION');
+  await qty(page,2).fill('3');
   await waitClean(page,'101');
   assert.equal(requests.length,1);assert.equal(requests[0].expectedRevision,'100');assert.equal(requests[0].changes.length,2);
   assert.equal(await qty(page,1).inputValue(),'12');assert.equal(await qty(page,2).inputValue(),'3');
@@ -100,6 +112,25 @@ try{
   await page.waitForTimeout(1800);assert.equal(requests.length,4);assert.equal((await journal(page)).commandId,null);
   await qty(page,1).fill('14');assert.equal(await journal(page),null);
   pass('AUTO_INVALID_DRAFT_NOT_SENT');
+  step('INTERRUPTED_COMPOSITION');
+  // Inject an interrupted lifecycle (no compositionend) in a real browser.
+  // The actual input value is journaled via the ordinary controlled editor.
+  await qty(page,1).fill('15');
+  await qty(page,1).dispatchEvent('compositionstart',{data:'15'});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="autosave-state"]')?.textContent==='输入法编辑中 · 暂停保存');
+  // Switch the React tab without a normal focus handoff, exercising the
+  // disconnected-node observer as well as the blur fallback.
+  await page.getByRole('button',{name:'工料机单价',exact:true}).evaluate(el=>el.click());
+  await page.getByLabel('采用价格 1 LABOR',{exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="autosave-state"]')?.textContent==='自动保存暂停 · 可手动保存');
+  await page.waitForTimeout(1800);assert.equal(requests.length,4);
+  const interrupted=await journal(page);
+  assert.equal(interrupted.commandId,null);assert.equal(interrupted.changes[0].value,'15');
+  await page.getByRole('button',{name:'造价书',exact:true}).click();
+  assert.equal(await qty(page,1).inputValue(),'15');
+  await qty(page,1).fill('14');assert.equal(await journal(page),null);
+  pass('AUTO_INTERRUPTED_COMPOSITION_PRESERVES_DRAFT_AND_RECOVERS');
+  await cdp.detach();
   step('CONFLICT');
   peerContext=await browser.newContext();const peer=await peerContext.newPage();peer.setDefaultTimeout(20000);
   // Same authenticated user in a different browser context has no local lock
