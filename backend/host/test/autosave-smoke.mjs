@@ -119,6 +119,42 @@ try{
   await page.getByRole('button',{name:'保存输入',exact:true}).click();await waitClean(page,'105');
   assert.equal(requests.length,6);assert.equal(await qty(page,1).inputValue(),'15');
   pass('AUTO_REAPPLIED_DRAFT_REQUIRES_EXPLICIT_SAVE');
+  step('SIBLING_JOURNAL_PRESERVE');
+  // Same-origin sibling writes a replacement journal while a real confirmed
+  // PATCH is waiting to reach the first tab. Replay an existing command to
+  // keep the original DB revision/receipt totals unchanged.
+  const sibling=await context.newPage();
+  await sibling.goto(base);
+  await page.getByLabel('自动保存',{exact:true}).uncheck();
+  await qty(page,1).fill('16');
+  const draftBefore=await journal(page);
+  assert.equal(draftBefore.revision,'105');
+  const storageKey=await page.evaluate(()=>Object.keys(localStorage).find(k=>k.startsWith('wcp:draft:v1:')));
+  // Restore the last real command into the journal, then reopen to replay it.
+  const last=requests[5];
+  const replay={revision:last.expectedRevision,changes:last.changes,commandId:last.commandId};
+  await sibling.evaluate(({key,entry})=>localStorage.setItem(key,JSON.stringify(entry)),{key:storageKey,entry:replay});
+  await page.getByRole('button',{name:'从数据库重新读取'}).click();
+  await page.getByRole('button',{name:'重试原命令'}).waitFor();
+  const replacement={revision:'105',changes:draftBefore.changes,commandId:null};
+  const swap=async route=>{
+    if(route.request().method()!=='PATCH'){await route.continue();return;}
+    assert.deepEqual(route.request().postDataJSON(),last);
+    const response=await route.fetch({maxRetries:0});
+    assert.equal(response.status(),200);
+    await sibling.evaluate(({key,entry})=>localStorage.setItem(key,JSON.stringify(entry)),{key:storageKey,entry:replacement});
+    await route.fulfill({response});
+  };
+  await page.route(pattern,swap);
+  await page.getByRole('button',{name:'重试原命令'}).click();
+  await status(page,'已保存');
+  await page.unroute(pattern,swap);
+  assert.deepEqual(await journal(page),replacement);
+  assert.equal(await qty(page,1).inputValue(),'16');
+  assert.equal(requests.length,7);
+  assert.equal(await page.getByRole('button',{name:'执行计算'}).isDisabled(),true);
+  await sibling.close();
+  pass('CONFIRMED_REPLAY_PRESERVES_REPLACEMENT_JOURNAL');
   console.log('WCP-AUTOSAVE TOTAL',count,'assertions');
 }catch(e){
   const line=String(e.stack??'').match(/autosave-smoke\.mjs:(\d+):(\d+)/);
