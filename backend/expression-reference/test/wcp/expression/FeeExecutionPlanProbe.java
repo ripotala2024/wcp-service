@@ -157,6 +157,20 @@ public final class FeeExecutionPlanProbe {
         reject(()->plan(specs,with(defs,new Definition("bad","9","Bad","0","review:bad",new ChildrenSum(List.of("a")),null))),"EXPLICIT_AMOUNT_POLICY_REQUIRED");
         reject(()->plan(specs,with(defs,new Definition("bad","9","Bad","0","review:bad",new ChildrenSum(List.of("a")),new Rounded(9,RoundPolicy.HALF_UP)))),"EXPLICIT_AMOUNT_POLICY_REQUIRED");
         reject(()->FeeExecutionPlan.compile(new Context(CTX.profile(),REV,"d".repeat(40),DIGEST,CTX.precisionPolicyVersion()),specs,defs),"FORMULA_SOURCE_MISMATCH");
+        Definition basisRule=formula("x","1","X","Base",Map.of("Base",slot("B",Role.BASE_AMOUNT)),R);
+        CompiledRule basis=((Formula)basisRule.operation()).rule();
+        var basisSpecs=List.of(input("B",Role.BASE_AMOUNT));
+        reject(()->plan(basisSpecs,List.of(new Definition("x","1","X","1","review:x",
+            new RateOnBasis(basis,RateDisposition.APPLIED,"unknown"),R))),"RATE_RATIO_INPUT_REQUIRED");
+        reject(()->plan(basisSpecs,List.of(new Definition("x","1","X","1","review:x",
+            new RateOnBasis(basis,RateDisposition.NOT_COUNTED,"rate"),R))),"NOT_COUNTED_RATIO_FORBIDDEN");
+        reject(()->plan(basisSpecs,List.of(new Definition("x","1","X","1","review:x",
+            new RateOnBasis(basis,null,null),R))),"RATE_DISPOSITION_REQUIRED");
+        Definition rateBasis=formula("x","1","X","Base*X",Map.of("Base",slot("B",Role.BASE_AMOUNT),"X",slot("rate",Role.RATE_RATIO)),R);
+        reject(()->plan(List.of(input("B",Role.BASE_AMOUNT),input("rate",Role.RATE_RATIO)),
+            List.of(new Definition("x","1","X","1","review:x",new RateOnBasis(
+                ((Formula)rateBasis.operation()).rule(),RateDisposition.APPLIED,"rate"),R))),"BASIS_MUST_BE_AMOUNT_ONLY");
+        ok(p.numericEnvelope().equals("DEFAULT"));
         var tooMany=new ArrayList<Definition>();
         for(int i=0;i<65;i++)tooMany.add(a);
         reject(()->plan(specs,tooMany),"GRAPH_BUDGET");

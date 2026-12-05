@@ -54,7 +54,9 @@ public final class ControlledFeeExpression {
     public record Evaluation(SourceRule source, String planSha256, String exactAmount,
                              List<Step> steps, boolean adoptionAllowed,
                              boolean calculationAllowed, boolean issueAllowed) {}
-    private final TypedExpressionReference engine = new TypedExpressionReference();
+    private final TypedExpressionReference engine;
+    public ControlledFeeExpression() { this(NumericEnvelope.DEFAULT); }
+    ControlledFeeExpression(NumericEnvelope envelope) { engine=new TypedExpressionReference(envelope); }
 
     public static CompiledRule compile(SourceRule source, String rawExpression, Map<String, Slot> declarations) {
         validateSource(source);

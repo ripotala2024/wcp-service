@@ -25,15 +25,15 @@ import static wcp.expression.TypedExpressionReference.*;
  * independent comparison implementation in the probe.
  */
 public final class OrdinaryFeeDagReference {
-    public static final String VERSION="WCP-ORDINARY-DAG-1";
+    public static final String VERSION="WCP-ORDINARY-DAG-2";
     private static final List<String> OTHER=List.of("Aqwm","Lssg","Dyjye","Cldy","Sgfz","Sgjtc","Whgctc");
     private static final List<String> RATE_CODES=List.of("Aqwm","Lssg","Dyjye","Cldy","Sgfz","Sgjtc","Whgctc","Qygl","Lr","ShbxZfgjj","Sj");
     private static final Context CONTEXT=new Context("SYNTHETIC.ORDINARY.REFERENCE",
         hash(VERSION+":author-revision").substring(0,40),hash(VERSION+":author-source").substring(0,40),
-        hash(VERSION+":author-bindings"),"REFERENCE.HALF_UP.0-8");
+        hash(VERSION+":author-bindings"),"REFERENCE.HALF_UP.0-8.WIDE-1");
 
     public record Prepared(Plan plan,Map<String,ExternalValue> values) {}
-    private final FeeExecutionPlan engine=new FeeExecutionPlan();
+    private final FeeExecutionPlan engine=new FeeExecutionPlan(NumericEnvelope.ORDINARY_REFERENCE);
 
     public FeeExecutionPlan.Result calculate(Input input) {
         Prepared p=prepare(input);
@@ -71,7 +71,7 @@ public final class OrdinaryFeeDagReference {
         b.formula("SqJaf",List.of("M","Qtzj","Qygl","Lr","Gf"));
         b.rate("Sj",List.of("SqJaf"));
         b.sum("REFERENCE_BUILD_FEE",List.of("SqJaf","Sj"));
-        return new Prepared(FeeExecutionPlan.compile(CONTEXT,b.specs,b.defs),Map.copyOf(b.values));
+        return new Prepared(FeeExecutionPlan.compile(CONTEXT,b.specs,b.defs,NumericEnvelope.ORDINARY_REFERENCE),Map.copyOf(b.values));
     }
 
     private static final class Builder {

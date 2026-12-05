@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Isolated OQ-16 adapter candidate. No raw formula/string execution entry point.
@@ -37,12 +38,38 @@ public final class TypedExpressionReference {
     public record Result(String value, List<Step> steps, boolean adoptionAllowed, boolean calculationAllowed, boolean issueAllowed) {}
     public static final int MAX_NODES = 128;
     private static final int MAX_DEPTH = 24;
-    private static final int MAX_SCALE = 48;
-    private static final int MAX_PRECISION = 112;
+    private static final int MAX_SCALE = 48; // explicit divide/round scale remains bounded
+    /**
+     * Default adapter envelope remains unchanged. The second envelope is only
+     * for the independent ordinary-reference DAG, whose already accepted B/M
+     * and percentage bounds may produce wider exact intermediate decimals.
+     * It does not broaden the ordinary input contract or final amount precision.
+     */
+    enum NumericEnvelope {
+        DEFAULT(64,48,112), ORDINARY_REFERENCE(96,64,160);
+        final int integerDigits, fractionalDigits, precision;
+        final Pattern text;
+        NumericEnvelope(int integerDigits,int fractionalDigits,int precision) {
+            this.integerDigits=integerDigits;this.fractionalDigits=fractionalDigits;this.precision=precision;
+            text=Pattern.compile("-?(?:0|[1-9][0-9]{0,"+(integerDigits-1)+"})(?:\\.[0-9]{1,"+fractionalDigits+"})?");
+        }
+        BigDecimal decimal(String value) {
+            require(value!=null && text.matcher(value).matches(),"DECIMAL_TEXT_REQUIRED");
+            return bound(new BigDecimal(value));
+        }
+        BigDecimal bound(BigDecimal v) {
+            require(v.precision()<=precision && v.scale()>=-integerDigits && v.scale()<=fractionalDigits
+                    && (long)v.precision()-v.scale()<=integerDigits,"DECIMAL_RESULT_BUDGET");
+            return v;
+        }
+    }
+    private final NumericEnvelope envelope;
     private final Express4Runner runner = new Express4Runner(InitOptions.DEFAULT_OPTIONS);
     private final QLOptions options = QLOptions.builder().precise(true).cache(true).timeoutMillis(1000L).build();
 
-    public TypedExpressionReference() {
+    public TypedExpressionReference() { this(NumericEnvelope.DEFAULT); }
+    TypedExpressionReference(NumericEnvelope envelope) {
+        this.envelope=Objects.requireNonNull(envelope);
         CheckOptions check = CheckOptions.builder()
             .operatorCheckStrategy(OperatorCheckStrategy.whitelist(Set.of("+", "-", "*")))
             .disableFunctionCalls(true).build();
@@ -67,7 +94,7 @@ public final class TypedExpressionReference {
         return new Result(value.toPlainString(), List.copyOf(steps), false, false, false);
     }
 
-    private static void validate(Node node, Map<String, Binding> bindings, Set<String> used, int[] count, int depth) {
+    private void validate(Node node, Map<String, Binding> bindings, Set<String> used, int[] count, int depth) {
         require(node != null && depth <= MAX_DEPTH && ++count[0] <= MAX_NODES, "EXPRESSION_BUDGET");
         if (node instanceof Ref r) {
             require(r.name() != null && r.name().matches("[A-Za-z][A-Za-z0-9_]{0,63}") && r.role() != null, "REFERENCE_ID");
@@ -147,15 +174,8 @@ public final class TypedExpressionReference {
             case MULTIPLY -> "left*right";
         };
     }
-    private static BigDecimal decimal(String raw) {
-        require(raw != null && raw.matches("-?(?:0|[1-9][0-9]{0,63})(?:\\.[0-9]{1,48})?"), "DECIMAL_TEXT_REQUIRED");
-        return bound(new BigDecimal(raw));
-    }
-    private static BigDecimal bound(BigDecimal v) {
-        require(v.precision() <= MAX_PRECISION && v.scale() >= -64 && v.scale() <= MAX_SCALE
-                && (long) v.precision() - v.scale() <= 64, "DECIMAL_RESULT_BUDGET");
-        return v;
-    }
+    private BigDecimal decimal(String raw) { return envelope.decimal(raw); }
+    private BigDecimal bound(BigDecimal v) { return envelope.bound(v); }
     private static RoundingMode policy(int scale, RoundPolicy p) {
         require(scale >= 0 && scale <= MAX_SCALE && p != null, "EXPLICIT_ROUND_POLICY_REQUIRED");
         return RoundingMode.valueOf(p.name());

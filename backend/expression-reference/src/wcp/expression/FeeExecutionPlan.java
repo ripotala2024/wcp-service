@@ -26,7 +26,7 @@ import static wcp.expression.ControlledFeeExpression.*;
  * Pure in-memory execution: no activation, persistence, or industry approval.
  */
 public final class FeeExecutionPlan {
-    public static final String VERSION = "WCP-FEE-DAG-2";
+    public static final String VERSION = "WCP-FEE-DAG-3";
     private static final int MAX_RULES = 64, MAX_INPUTS = 128, MAX_EDGES = 512;
 
     public record Context(String profile, String sourceRevision, String sourceBlobSha1,
@@ -62,26 +62,41 @@ public final class FeeExecutionPlan {
         private final List<Definition> ordered;
         private final Map<String,List<String>> dependencies;
         private final String sha256;
+        private final NumericEnvelope envelope;
 
         private Plan(Context context, Map<String,ExternalSpec> inputs, List<Definition> ordered,
-                     Map<String,List<String>> dependencies, String sha256) {
+                     Map<String,List<String>> dependencies, String sha256, NumericEnvelope envelope) {
             this.context = context;
             this.inputs = Collections.unmodifiableMap(new TreeMap<>(inputs));
             this.ordered = List.copyOf(ordered);
             this.dependencies = Map.copyOf(dependencies);
             this.sha256 = sha256;
+            this.envelope = envelope;
         }
         public Context context() { return context; }
         public Map<String,ExternalSpec> inputs() { return inputs; }
         public List<Definition> ordered() { return ordered; }
         public Map<String,List<String>> dependencies() { return dependencies; }
         public String sha256() { return sha256; }
+        public String numericEnvelope() { return envelope.name(); }
     }
 
-    private final ControlledFeeExpression engine = new ControlledFeeExpression();
-    private final TypedExpressionReference arithmetic = new TypedExpressionReference();
+    private final NumericEnvelope envelope;
+    private final ControlledFeeExpression engine;
+    private final TypedExpressionReference arithmetic;
+    public FeeExecutionPlan() { this(NumericEnvelope.DEFAULT); }
+    FeeExecutionPlan(NumericEnvelope envelope) {
+        this.envelope=java.util.Objects.requireNonNull(envelope);
+        this.engine=new ControlledFeeExpression(envelope);
+        this.arithmetic=new TypedExpressionReference(envelope);
+    }
 
     public static Plan compile(Context context, List<ExternalSpec> declaredInputs, List<Definition> definitions) {
+        return compile(context,declaredInputs,definitions,NumericEnvelope.DEFAULT);
+    }
+
+    static Plan compile(Context context,List<ExternalSpec> declaredInputs,List<Definition> definitions,NumericEnvelope envelope) {
+        require(envelope!=null,"NUMERIC_ENVELOPE_REQUIRED");
         require(context != null && context.profile() != null
                 && context.profile().matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,95}")
                 && sha1(context.sourceRevision()) && sha1(context.sourceBlobSha1())
@@ -179,8 +194,8 @@ public final class FeeExecutionPlan {
             }
         }
         require(order.size() == nodes.size(), "DEPENDENCY_CYCLE");
-        String fingerprint = planFingerprint(context,inputs,order);
-        return new Plan(context,inputs,order,deps,fingerprint);
+        String fingerprint = planFingerprint(context,inputs,order,envelope);
+        return new Plan(context,inputs,order,deps,fingerprint,envelope);
     }
 
     private static List<String> expressionDependencies(Context context,Definition d,CompiledRule c,
@@ -207,6 +222,7 @@ public final class FeeExecutionPlan {
 
     public Result evaluate(Plan plan, String expectedPlanSha256, Map<String,ExternalValue> supplied) {
         verifyPlan(plan,expectedPlanSha256);
+        require(plan.envelope==envelope,"NUMERIC_ENVELOPE_MISMATCH");
         require(supplied != null && supplied.size() == plan.inputs().size(), "EXTERNAL_INPUT_SET_MISMATCH");
         Map<String,Dependency> values = new HashMap<>();
         StringBuilder inputFingerprint = new StringBuilder();
@@ -269,6 +285,8 @@ public final class FeeExecutionPlan {
                 rounding = r.rounding().name();
                 result = bound(raw.setScale(scale,RoundingMode.valueOf(rounding)));
             }
+            if(envelope==NumericEnvelope.ORDINARY_REFERENCE)
+                require(result.precision()<=80,"REFERENCE_RESULT_LIMIT");
             String value = result.toPlainString();
             FeeTrace row = new FeeTrace(d.id(),d.sourceId(),d.feeCode(),d.baseType(),d.reviewRef(),kind,
                     List.copyOf(operands),expressionSteps,rateDisposition,basis,ratio,raw.toPlainString(),value,scale,rounding);
@@ -297,9 +315,9 @@ public final class FeeExecutionPlan {
         return List.copyOf(result);
     }
 
-    private static String planFingerprint(Context c,Map<String,ExternalSpec> inputs,List<Definition> nodes) {
+    private static String planFingerprint(Context c,Map<String,ExternalSpec> inputs,List<Definition> nodes,NumericEnvelope envelope) {
         StringBuilder s = new StringBuilder();
-        for (String v : List.of(VERSION,COMPILER,"QLEXPRESS_4_1_4",c.profile(),c.sourceRevision(),
+        for (String v : List.of(VERSION,COMPILER,"QLEXPRESS_4_1_4",envelope.name(),c.profile(),c.sourceRevision(),
                 c.sourceBlobSha1(),c.bindingReviewSha256(),c.precisionPolicyVersion())) frame(s,v);
         frame(s,Integer.toString(inputs.size()));
         for (ExternalSpec i : inputs.values()) {
@@ -333,15 +351,8 @@ public final class FeeExecutionPlan {
         require(p instanceof Exact || p instanceof Rounded r && r.scale() >= 0 && r.scale() <= 8
                 && r.rounding() != null,"EXPLICIT_AMOUNT_POLICY_REQUIRED");
     }
-    private static BigDecimal decimal(String v) {
-        require(v != null && v.matches("-?(?:0|[1-9][0-9]{0,63})(?:\\.[0-9]{1,48})?"),"DECIMAL_TEXT_REQUIRED");
-        return bound(new BigDecimal(v));
-    }
-    private static BigDecimal bound(BigDecimal v) {
-        require(v.precision() <= 112 && v.scale() >= -64 && v.scale() <= 48
-                && (long)v.precision()-v.scale() <= 64,"DECIMAL_RESULT_BUDGET");
-        return v;
-    }
+    private BigDecimal decimal(String v) { return envelope.decimal(v); }
+    private BigDecimal bound(BigDecimal v) { return envelope.bound(v); }
     private static boolean supported(Role r) {
         return r == Role.BASE_AMOUNT || r == Role.MARKET_AMOUNT || r == Role.RATE_RATIO || r == Role.FEE_AMOUNT;
     }

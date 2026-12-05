@@ -110,6 +110,25 @@ public final class OrdinaryFeeDagProbe {
                 BigDecimal.valueOf(k*3L+5,3).toPlainString()));
         }
 
+        // Exact intermediate scale 58 and wide amount within the existing
+        // ordinary result limit. The generic adapter retains its old budget.
+        var narrowRate=replace(allOff,on("Aqwm","0.00000001"));
+        String longFraction="1."+"1234".repeat(12);
+        var fractional=match(input(longFraction,"2",8,narrowRate,"0"));
+        ok(new BigDecimal(get(fractional,"Aqwm").unrounded()).scale()==58);
+        var highRate=replace(allOff,on("Aqwm","9999999999999999.99999999"));
+        String wideBase="1"+"0".repeat(63);
+        var wide=match(input(wideBase,"0",2,highRate,"0"));
+        ok(new BigDecimal(get(wide,"Aqwm").amount()).precision()>64);
+        ok(new BigDecimal(get(wide,"Aqwm").amount()).precision()<=80);
+        ok(get(wide,"Qygl").rateDisposition().equals("NOT_COUNTED"));
+        reject(input(wideBase,"0",8,highRate,"0")); // same final precision cap
+        var widePlan=OrdinaryFeeDagReference.prepare(input(wideBase,"0",2,highRate,"0"));
+        ok(widePlan.plan().numericEnvelope().equals("ORDINARY_REFERENCE"));
+        try {
+            new FeeExecutionPlan().evaluate(widePlan.plan(),widePlan.plan().sha256(),widePlan.values());
+            throw new AssertionError("DEFAULT_ENVELOPE_ACCEPTED_WIDE_PLAN");
+        } catch(IllegalArgumentException e) {ok(e.getMessage().equals("NUMERIC_ENVELOPE_MISMATCH"));}
         var rev=new ArrayList<>(example());Collections.reverse(rev);
         ok(engine.calculate(input("100000","120000",2,rev,"0")).equals(a));
         PreparedCheck(base,a);
