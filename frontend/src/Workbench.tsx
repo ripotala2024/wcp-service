@@ -106,6 +106,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
     setConflict(mismatch);setPending(entry?.commandId?savePending(id,entry):null);
     setDraft(entry&&!mismatch&&restored?restored:initial);
     if(entry)setMessage(mismatch?'本地草稿修订与服务器不一致，请核对后处理':'已恢复本地未同步草稿');
+    return {section:s,runs:h};
   }
   function changes(next=draft):Change[] {
     if(!inputs||!next)return [];
@@ -163,7 +164,13 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
         setPending(null);setSectionName('');await projectLoad();await load(created.id);
       } else if(p.kind==='calculate') {
         const result=await api<Run>(p.path,p.method,p.body);
-        setPending(null);await load(resultSection(p.path));setMessage(result.status==='SUCCESS'?'计算完成':'计算失败，已保存诊断');
+        setPending(null);const refreshed=await load(resultSection(p.path));
+        // A real older HTTP response may arrive after another editor has published.
+        // Keep the refreshed current state authoritative; the returned trace is historical.
+        const historical=refreshed.section.inputRevision!==result.inputRevision
+          ||(result.status==='SUCCESS'&&!refreshed.runs.some(v=>v.run.runId===result.runId&&v.current))
+          ||(result.status==='FAILED'&&refreshed.section.calculationState!=='FAILED');
+        setMessage(historical?'历史运行已返回，当前状态已重新读取':result.status==='SUCCESS'?'计算完成':'计算失败，已保存诊断');
         setTrace(await api<Trace>('/api/v1/calculations/'+result.runId+'/trace'));
       } else {
         await api<unknown>(p.path,p.method,p.body);
@@ -211,7 +218,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
       <button disabled={busy||!!pending} onClick={()=>reviewConflict(true)}>核对后重新应用草稿</button> <button disabled={busy||!!pending} onClick={()=>reviewConflict(false)}>放弃本地草稿</button></section>}
     {pending&&<p className="warning">命令待确认。请重试原请求，避免重复提交。 <button disabled={busy} onClick={()=>void guarded(()=>execute(pending))}>重试原命令</button></p>}
     <div className="section-bar">
-      <label>单位工程 <select value={section?.id??''} disabled={blocked} onChange={ev=>{const id=ev.target.value;leave(()=>{if(id)void guarded(()=>load(id));else{setSection(null);setDraft(null);}});}}>
+      <label>单位工程 <select value={section?.id??''} disabled={blocked} onChange={ev=>{const id=ev.target.value;leave(()=>{if(id)void guarded(async()=>{await load(id);});else{setSection(null);setDraft(null);}});}}>
         <option value="">请选择</option>{sections.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>
       <form onSubmit={ev=>{ev.preventDefault();if(!dirty)command('create',pp,'POST',{name:sectionName,configurationId:config});}}>
@@ -224,7 +231,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
       <div className="toolbar"><strong>{section.name}</strong><span>修订 {section.inputRevision}</span><span data-testid="calc-state">{dirty||pending||conflict||needsRefresh?'未同步 · 结果不可作为当前':section.calculationState}</span>
         <button disabled={blocked||!dirty} onClick={()=>command('save',sp+'/inputs','PATCH',{expectedRevision:section.inputRevision,changes:changes()})}>保存输入</button>
         <button disabled={blocked||dirty} onClick={()=>command('calculate',sp+'/calculations','POST',{expectedRevision:section.inputRevision})}>执行计算</button>
-        <button disabled={busy||!!pending||storageWarning&&dirty} onClick={()=>void guarded(()=>load(section.id))}>从数据库重新读取</button>
+        <button disabled={busy||!!pending||storageWarning&&dirty} onClick={()=>void guarded(async()=>{await load(section.id);})}>从数据库重新读取</button>
       </div>
       <nav className="tabs">{[['book','造价书'],['glj','工料机单价'],['fee','施工取费'],['history','计算历史']].map(([id,label])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
       <div className="workspace-grid">

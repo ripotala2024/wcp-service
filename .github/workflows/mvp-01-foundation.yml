@@ -31,7 +31,9 @@ jobs:
         with:
           node-version: '22.16.0'
       - name: Check bounded reference import mapping (synthetic fixtures only)
-        run: node --test backend/host/tools/reference-import.test.mjs
+        run: |
+          node --check backend/host/test/failed-reopen-late-smoke.mjs
+          node --test backend/host/tools/reference-import.test.mjs
       - name: Compile and test independent core
         run: |
           java -version

@@ -194,6 +194,13 @@ test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item i JOIN wcp_se
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_input_save_receipt r JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic browser coastal section'")" = 6
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_grant')" = 4
 echo 'WCP-DRAFT DATABASE_COUNT_AND_REPLAY PASS'
+node backend/host/test/failed-reopen-late-smoke.mjs
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE name='Synthetic browser coastal section' AND input_revision=12 AND calculation_state='VALID'")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run r JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic browser coastal section'")" = 8
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run r JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic browser coastal section' AND r.status='FAILED' AND r.input_revision IN (8,11) AND r.total_amount IS NULL")" = 2
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_current_result c JOIN wcp_calc_run r ON r.id=c.run_id AND r.section_id=c.section_id JOIN wcp_section s ON s.id=c.section_id WHERE s.name='Synthetic browser coastal section' AND r.input_revision=s.input_revision AND r.input_revision=12 AND r.status='SUCCESS' AND r.total_amount='1108.80'")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_issue i JOIN wcp_calc_run r ON r.id=i.run_id JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic browser coastal section' AND r.input_revision IN (8,11) AND i.code='MISSING_PRICE'")" = 2
+echo 'WCP-FAILED-REOPEN-LATE DATABASE_AND_CURRENT_POINTER PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15
