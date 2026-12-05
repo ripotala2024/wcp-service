@@ -44,6 +44,14 @@ async function openProject() {
 }
 async function status(text) { await page.getByRole('status').filter({hasText:text}).waitFor(); }
 async function total(expected) { await page.waitForFunction(v=>document.querySelector('[data-testid="current-total"]')?.textContent===v,expected); }
+async function openQuantityCell(){
+  const canvas=page.getByTestId('professional-book-grid').locator('canvas').first();
+  await canvas.waitFor({state:'visible'});
+  const bounds=await canvas.boundingBox();assert.ok(bounds&&bounds.width>750);
+  // Frozen index/code columns and explicit 50+155+240+80+100+125 widths.
+  await page.mouse.dblclick(bounds.x+687,bounds.y+44);
+  const input=page.getByTestId('vtable-quantity-editor');await input.waitFor({state:'visible'});return input;
+}
 try {
   await signIn(page,'wcp_mvp_a','91001');
   await openProject();
@@ -51,7 +59,15 @@ try {
   await page.getByRole('button',{name:'创建单位工程',exact:true}).click();
   await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).waitFor();pass('REAL_SECTION');
   await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).click();await status('已套额');
-  await page.getByLabel('工程量 1',{exact:true}).fill('250');pass('REAL_ADOPTION');
+  await page.getByLabel('工程量 1',{exact:true}).fill('249');pass('REAL_ADOPTION');
+  await page.getByRole('button',{name:'专业表格',exact:true}).click();
+  let cell=await openQuantityCell();assert.equal(await cell.inputValue(),'249');
+  await cell.fill('250');await cell.press('Enter');await cell.waitFor({state:'detached'});
+  assert.equal(await page.getByLabel('专业表格工程量',{exact:true}).inputValue(),'250');
+  const journal=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:draft:v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
+  assert.equal(journal.length,1);assert.ok(journal[0].changes.some(c=>c.type==='SET_QUANTITY'&&c.value==='250'));
+  await page.getByRole('button',{name:'可访问表格',exact:true}).click();
+  assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'250');pass('VTABLE_DIRECT_EDIT_JOURNAL_BEFORE_REAL_SAVE');
   await page.getByRole('button',{name:'工料机单价',exact:true}).click();
   await page.getByRole('button',{name:'采用全部标准基价'}).click();
   await page.getByRole('button',{name:'施工取费',exact:true}).click();
@@ -102,8 +118,16 @@ try {
   assert.equal(await page.getByTestId('selected-resources').getByRole('row').count(),3);
   pass('VTABLE_CANVAS_AND_DETAIL');
   await screenshot('professional-book-1440');
+  cell=await openQuantityCell();assert.equal(await cell.inputValue(),'250');
+  await cell.fill('0');await total('—');assert.equal(await cell.getAttribute('aria-invalid'),'false');
+  await cell.fill('abc');assert.equal(await cell.getAttribute('aria-invalid'),'true');
+  await cell.press('Escape');await cell.waitFor({state:'detached'});await total('396.00');
+  assert.equal(await page.getByLabel('专业表格工程量',{exact:true}).inputValue(),'250');
+  assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);pass('VTABLE_ESCAPE_RESTORES_EXACT_DRAFT');
+  cell=await openQuantityCell();await cell.fill('251');await cell.press('Enter');await cell.waitFor({state:'detached'});await total('—');
+  assert.equal(await page.getByLabel('专业表格工程量',{exact:true}).inputValue(),'251');pass('VTABLE_ENTER_COMMITS_TO_SHARED_DRAFT');
   const quantity=page.getByLabel('专业表格工程量',{exact:true});
-  assert.equal(await quantity.inputValue(),'250');
+  assert.equal(await quantity.inputValue(),'251');
   await quantity.fill('251');await total('—');
   assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),true);
   await page.getByRole('button',{name:'可访问表格',exact:true}).click();
