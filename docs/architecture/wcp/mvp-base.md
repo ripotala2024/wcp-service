@@ -790,3 +790,7 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 本地有权原始目录可执行 `node backend/host/tools/coastal-fee-source-audit.mjs "$WCP_AUTHORIZED_REFERENCE_DIR"`；此仅结构清查。真实原生参考回读仍用已有 `WCP_VERIFY_PINNED_REFERENCE=1 WCP_AUTHORIZED_REFERENCE_DIR=... bash backend/host/verify-dev-runtime.sh upstream`，不通过普通 CI 自动复制保护数据或注入跨库凭据。此结构审计候选尚未进入原实施分支，合成 Node 测试未执行。
 
 本预备分支承接批量 Excel 实施候选，仅新增结构审计工具/合成测试及其实际来源观察；须待 §66 双轮实测通过后再进入实施分支。
+
+### 68. 原始费率候选匹配及歧义诊断（预备，未验证）
+
+承接固定业务资料《07-施工取费规则明细》§6、《12-价格与费率关系框架》§7/8/11、FR-12/14、OQ-03/04/16/17。真实沿海15费率项目中2父汇总、2叶子无费率单元、其余11叶子有单元；9条件行声明 FeeRateName/GcType/Gcszd，实际存在不带距离/所在地及带原始档位/区域的两种行形态。新增 JDK-only RateCandidateReference：标准/费率项目/费用代号/子目费类/FeeRateName 五项身份严格相等，距离档/区域/其他条件为明确原始字符串（空为明确源空值，null拒绝），输出精确与潜在通配候选、区分唯一精确/精确与通配共存/重复精确/仅通配/无匹配。原始百分数按十进制移动两位提供参考比例，显式0不回退；不擅定最大100%、不换算实际公里到档位、不推断默认费率、不任取第一条或加载顺序、不生成有效工程费率。来源身份去重、最多3000行，按固定ID排序结果，精确匹配不等于业务适用性。所有 adoptionAllowed/calculationAllowed/issueAllowed=false，未接 API、DB或实际引擎。新增独立合成 core 回归，NOT_RUN；原标准实际条件映射、通配裁决、插值、手工覆盖、正式核价与金标仍阻断。
