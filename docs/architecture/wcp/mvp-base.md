@@ -1061,3 +1061,17 @@ V007 importPinned 原报告使用 status=REFERENCE_ONLY（存储/API投影才使
 ### 92. 归档迁移就绪与全目录规模回归（预备，未验证）
 
 复核发现旧HealthController只检查V001–V011，候选新增V012/V013后存在未迁移仍ready的风险；修复为V001–V013及归档实际列查询，运行门禁在一次性库移除/恢复V012及V013迁移标记分别验证live正常、ready503及恢复。另在同一次性MySQL独立临时schema直接应用原V012 SQL、写入作者物理兼容行，执行实际V013 ALTER，核对原四类字节/所有旧字段/时间不变、默认手填与source依赖全null、拒绝不完整来源标识，随后删除该临时库。此物理夹具不冒充旧真实运行语义回读。扩展已有来源归档HTTP探针构造1428条作者单元（只等于真实源行数，无真实值/语义），实际目录冻结、V013归档存量、完整原payload和catalog SHA、旧来源不受新目录影响、当前V011摘要损坏不可读时两种历史恢复/重放/原命令幂等。仅容量边界回归，不声称行业通过或生产性能基准。完整原生CI待核。
+
+### 89.1 / 90.1. 来源费率完整归档与统一历史实际验证（2026-12-06）
+
+固定 a64b75ea569ec56238387a6c5296c1f31fb09705 [47559940481](https://github.com/ripotala2024/wcp-service/actions/runs/47559940481) attempt1 三job成功，原宿主145798672481：V013首次/重复迁移、旧手填归档8 HTTP保持、原来源6+新归档4 HTTP、来源浏览器3组，全回归停止/清理成功。源原始V011字节/catalog/proof/receipt实际SQL摘要，明确上次预览pin及权限、跨模式命令冲突、并发单胜者、旧定额/费率变化历史稳定、三类来源依赖损坏422、无正式写入。固定 558145e8bd33641f84554321683cd62c3d790c39 [47560170744](https://github.com/ripotala2024/wcp-service/actions/runs/47560170744) attempt1 三job成功，宿主145799370761 原735 HTTP/集成、148 Chromium（来源浏览器5项，新增明确留存/历史重放），V013、停止与清理通过；真实当前来源费率仍作者夹具，非行业验收。
+
+### 91.2 / 92.1. 授权实际场景机制与迁移/规模硬化验证进度
+
+固定 b910f46ee97e6b4317f554e765d4c55b97f3ce83 [47560599323](https://github.com/ripotala2024/wcp-service/actions/runs/47560599323) core145800804557 原11 Node+新授权场景5 Node实际PASS，frontend通过；host145800804235 Maven Central HTTP429 maven-resources-plugin 3.3.1解析失败，未到新原生验证，保留失败。继承上述源码的 54f7a37e72fbf5fc0699f7de7ab258dab79443f8 [47560865203](https://github.com/ripotala2024/wcp-service/actions/runs/47560865203) core145801578838及frontend145801578496 success，host145801578842仍运行，完整固定候选未闭合；旧行升级/就绪和全目录容量反例未取得完整成功日志。 此候选新增授权场景入口仍无实际授权文件，真实 native NOT_RUN；Maven失败与合成/结构观测不得代替真实来源。
+
+### 93. V013 来源费率完整数据库闭包、统一历史及授权验证纳入实施候选
+
+前实施 07285c8915ffca5c0f90f419d689e222ff990b30 Foundation [Push 47558647894](https://github.com/ripotala2024/wcp-service/actions/runs/47558647894) / [PR 47558651878](https://github.com/ripotala2024/wcp-service/actions/runs/47558651878) 双轮三job成功：各253 JDK-only、11 Node、14 Python G05、731 HTTP/集成、146 Chromium，V001–V012首次/重复迁移、旧基座与个人历史/来源候选、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS、DISPOSABLE_STORAGE_REMOVED；Expression [Push 47558647770](https://github.com/ripotala2024/wcp-service/actions/runs/47558647770) / [PR 47558651935](https://github.com/ripotala2024/wcp-service/actions/runs/47558651935) 各5017 Java/15 Node通过，真实三项授权源仍NOT_RUN。归档 [verification-07285c8.json](evidence/verification-07285c8.json)，原Harness历史证据回归纳入。
+
+Git compare 54f7a37e72fbf5fc0699f7de7ab258dab79443f8 相对 07285c8915ffca5c0f90f419d689e222ff990b30 ahead5/behind0，23文件限V013、个人参考归档/来源复用与工作台、原V011校验共用、授权本地场景验收、就绪与合成规模测试/CI、实施说明。承接原tree并加入上述证据；独立表达式CI触发扩展至候选参考宿主/归档迁移变化，独立参考引擎源不改。新实施候选四工作流必须按实际SHA核验，不能继承预备或父候选PASS。选择V013单行完整闭包，保证当前原子性、旧V012不改及本人命令统一；原V011完整目录每次留存复制，未批准正式去重/容量/保留或生产权限；历史重算仅同实际build，不能假称跨版本旧引擎重放。真实授权实际场景、三项源回读、真实26费行/17原式、行业精度/专业重算/有效费率策略、独立G05、原型视觉/辅助技术、独立审查/分支保护/生产信任仍阻断；所有参考不写正式工程/采用/当前结果/出具，D-041/AD-002 PROPOSED及Draft不变，不合并。

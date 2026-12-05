@@ -9,6 +9,10 @@ on:
       - 'backend/host/tools/reference-import.mjs'
       - 'backend/host/tools/coastal-fee-source-audit.mjs'
       - 'backend/host/tools/coastal-rate-reference-store.mjs'
+      - 'backend/host/src/main/java/org/jeecg/wcp/foundation/standards/**'
+      - 'backend/host/build.sh'
+      - 'backend/host/migrations/V012__ordinary_reference_run.sql'
+      - 'backend/host/migrations/V013__ordinary_source_rate_run.sql'
       - 'backend/host/test/rate-reference-fixture.mjs'
       - '.github/workflows/wcp-qlexpress-reference.yml'
   pull_request:
@@ -20,6 +24,10 @@ on:
       - 'backend/host/tools/reference-import.mjs'
       - 'backend/host/tools/coastal-fee-source-audit.mjs'
       - 'backend/host/tools/coastal-rate-reference-store.mjs'
+      - 'backend/host/src/main/java/org/jeecg/wcp/foundation/standards/**'
+      - 'backend/host/build.sh'
+      - 'backend/host/migrations/V012__ordinary_reference_run.sql'
+      - 'backend/host/migrations/V013__ordinary_source_rate_run.sql'
       - 'backend/host/test/rate-reference-fixture.mjs'
       - '.github/workflows/wcp-qlexpress-reference.yml'
   workflow_dispatch:
