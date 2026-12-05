@@ -27,6 +27,11 @@ jobs:
         run: |
           bash -n backend/host/verify-dev-runtime.sh
           bash -n backend/host/verify-mvp-contract.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Check bounded reference import mapping (synthetic fixtures only)
+        run: node --test backend/host/tools/reference-import.test.mjs
       - name: Compile and test independent core
         run: |
           java -version

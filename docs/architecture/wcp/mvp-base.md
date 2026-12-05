@@ -456,3 +456,10 @@ wcp-foundation 仅隔离研发：/health/ready 在 MySQL 连通、V001—V006 �
 补充独立 ReferenceArithmeticTest 10 项（仅 §4.1 已记录的算术，不复制定额包或实际工程；不把展示基价反推金额，不声明正式舍入政策）、缺消耗量纯内核反例；真实 HTTP 增加旧成功/失败回执晚重放、旧修订新命令拒绝、当前指针不被旧回执覆盖、失败状态保留、历史列表及会话作用域授权。保留既有项目/工作台/断网及 DB 计数测试。新增测试、readiness 和整体候选均 NOT_RUN，实际日志为准。
 
 原生契约：实际重新读取固定 Harness validator 及当前 frontmatter、architecture.md、prototype-baseline.json、blueprint-set.json；补充静态核对 9 个原型 PAGE/EVENT 引用均可解析，蓝图仍 READY，未改 frontmatter/stable ID。当前连接器不能直接运行另一私有仓库的原生 Node CLI，新增可复现命令 `bash backend/host/verify-mvp-contract.sh /path/to/pinned-lingmiao-marketplace`，要求实际干净固定检出，执行其原生只读校验；本轮机械原生复验 NOT_RUN，不能用静态核对代替。独立冷评审、完整 dev-debug/v2 原生回执、生产信任/依赖许可、真实行业金标仍未闭合；保留 Draft 与 D-041，不变更批准契约，不提前进入 dev-ship。下一步根据新候选真实证据收口研发首链，再按既有 Harness 进入 dev-verify 的适用门禁。
+
+
+## 27. 真实标准来源受控映射首个增量（2026-12-05）
+
+固定父候选 `c9683ac62069579b45385fc1f2f4c67c00b673dc`，历史 push 47491212970 / PR 47491216440 均 completed/success；既有验收矩阵仍以该候选为准。本轮新增 `backend/host/tools/reference-import.mjs`，仅面向 §4.1 已批准研发参考范围：固定 wcp-docs commit、五个源 blob、沿海主定额库 10248 及三个确切来源消耗 ID。独立 Node 标准库 CLI 从有权本地原始文件读取，核对 Git blob SHA，解析 BOM/引号/多行 CSV，按库+编号+来源 ID 对应普通工料机与类型；基价伪行独立记录、不作为计价资源。缺失消耗量/单价、来源行、重复身份、来源不匹配等 fail closed，保留来源定位；零值不当作缺项。不写 DB、不提供公共接口、不允许采用或核价、不提交真实数据包。调用：`node backend/host/tools/reference-import.mjs /path/to/authorized/发布数据/标准规则-v0`；输出含受保护参考数据，应留在受控目录，不上传公共日志/仓库。
+
+本轮实际从固定 GitHub 源读取定额目录、资源、类型、库与消耗 32000–32600 行中的目标记录，在 V8 内存执行与提交源码相同的映射函数：两条普通资源和一条基价伪行分类正确、耗量与基价符合 §4.1；对实际参考记录仅在内存清空人工耗量后明确定位 317669/消耗量。此证据仅覆盖有界源行映射逻辑，不代表完整原始文件哈希验证、原生 CLI、持久化、真实服务标准详情、正式舍入/费率或 AC-14。新增原生 Node 合成测试及 CI 门禁待运行；授权完整源文件的 CLI、正式来源导入及 API 持久化仍待验证，AC-03/06 保持 PARTIAL。AC-07/11/14、专业表格/视觉、原生 Harness 和独立评审仍未闭合；D-041、AD-002 PROPOSED、Draft PR 不变。
