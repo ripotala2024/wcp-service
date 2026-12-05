@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# CI-only disposable loopback environment. No business data, no public ingress.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$root"
+upstream=${1:?fresh built upstream checkout required}
+jar=$(find "$upstream/jeecg-boot/jeecg-module-system/jeecg-system-start/target" -maxdepth 1 -name 'jeecg-system-start-3.9.6.jar' | head -n1)
+test -f "$jar"
+work=$(mktemp -d)
+pid=
+cleanup() {
+  if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  docker rm -f wcp-mvp-mysql wcp-mvp-redis >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+# Fixed manifests observed in historical successful PoC CI 47206944146.
+mysql_image='mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5'
+redis_image='redis:7.4@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738'
+MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
+WCP_APP_PASSWORD=$(openssl rand -hex 24)
+WCP_SIGNATURE_SECRET=$(openssl rand -hex 24)
+for v in "$MYSQL_ROOT_PASSWORD" "$WCP_APP_PASSWORD" "$WCP_SIGNATURE_SECRET"; do echo "::add-mask::$v"; done
+export MYSQL_ROOT_PASSWORD WCP_APP_PASSWORD WCP_SIGNATURE_SECRET
+export MYSQL_PASSWORD="$WCP_APP_PASSWORD"
+export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+export WCP_MYSQL_PORT=13306 WCP_REDIS_PORT=16379 WCP_HTTP_PORT=18080 WCP_UPLOAD_DIR="$work/upload"
+docker run -d --name wcp-mvp-mysql -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD -e MYSQL_DATABASE=jeecg-boot -e MYSQL_USER=wcp_app -e MYSQL_PASSWORD "$mysql_image"
+docker run -d --name wcp-mvp-redis -p 127.0.0.1:16379:6379 "$redis_image"
+mysql() { docker exec -i -e MYSQL_PWD wcp-mvp-mysql mysql -uroot --batch --skip-column-names --default-character-set=utf8mb4 "$@"; }
+wait_mysql() {
+  for i in {1..90}; do if mysql -e 'SELECT 1' 2>/dev/null | grep -qx 1; then return; fi; sleep 1; done
+  return 1
+}
+wait_redis() {
+  for i in {1..30}; do if docker exec wcp-mvp-redis redis-cli ping 2>/dev/null | grep -qx PONG; then return; fi; sleep 1; done
+  return 1
+}
+wait_mysql; wait_redis
+echo "WCP-RUNTIME MYSQL $(mysql -e 'SELECT VERSION()')"
+docker exec wcp-mvp-redis redis-cli INFO server | grep '^redis_version:'
+docker inspect --format='{{.Image}}' wcp-mvp-mysql wcp-mvp-redis
+mysql jeecg-boot < "$upstream/jeecg-boot/db/jeecgboot-mysql-5.7.sql"
+echo 'WCP-RUNTIME HOST_SCHEMA_IMPORTED'
+start() {
+  bash backend/host/start-dev.sh "$jar" >"$work/host.log" 2>&1 &
+  pid=$!
+}
+stop() {
+  kill "$pid"
+  wait "$pid" || status=$?
+  # SIGTERM after a normal JVM graceful shutdown can return 143.
+  test "${status:-0}" = 0 || test "${status:-0}" = 143
+  pid=
+  unset status
+  echo 'WCP-RUNTIME STOPPED'
+}
+check() {
+  local path=$1 expected_status=$2 expected_code=$3 tries=$4
+  for ((i=0;i<tries;i++)); do
+    actual=$(curl --max-time 12 -sS -o "$work/response.json" -w '%{http_code}' "http://127.0.0.1:$WCP_HTTP_PORT/jeecg-boot/health/$path" 2>/dev/null || true)
+    if [[ "$actual" = "$expected_status" ]] && python3 - "$work/response.json" "$expected_code" <<'PY'
+import json, sys
+try:
+    data=json.load(open(sys.argv[1]))
+    assert data.get("code", data.get("status")) == sys.argv[2]
+except (OSError, ValueError, AssertionError):
+    sys.exit(1)
+PY
+    then echo "WCP-RUNTIME $path HTTP $actual $expected_code PASS"; return; fi
+    if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 2
+  done
+  echo "WCP-RUNTIME $path expected $expected_status/$expected_code actual HTTP $actual FAIL"
+  # Never dump arbitrary response bodies, environment, or full upstream logs.
+  grep -E 'APPLICATION FAILED|Caused by:|Exception' "$work/host.log" | sed -E 's/(password|secret|token|credential)[=:][^ ,;]+/\1=[redacted]/Ig' | tail -n 12 | cut -c1-250 || true
+  return 1
+}
+# Negative startup without WCP migration, then normal migration-before-start path.
+start
+check live 200 UP 100
+check ready 503 MIGRATION_REQUIRED 15
+stop
+bash backend/host/migrate-dev.sh wcp-mvp-mysql
+bash backend/host/migrate-dev.sh wcp-mvp-mysql
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version='V001'")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project")" = 0
+echo 'WCP-RUNTIME MIGRATION_REPEAT_AND_EMPTY_PROJECT PASS'
+start
+check live 200 UP 100
+check ready 503 FOUNDATION_INCOMPLETE 15
+docker stop wcp-mvp-mysql >/dev/null
+check live 200 UP 10
+check ready 503 MYSQL_UNAVAILABLE 15
+docker start wcp-mvp-mysql >/dev/null
+wait_mysql
+check ready 503 FOUNDATION_INCOMPLETE 30
+docker stop wcp-mvp-redis >/dev/null
+check live 200 UP 10
+check ready 503 REDIS_UNAVAILABLE 15
+docker start wcp-mvp-redis >/dev/null
+wait_redis
+check ready 503 FOUNDATION_INCOMPLETE 30
+stop
+if curl -fsS --max-time 2 "http://127.0.0.1:$WCP_HTTP_PORT/jeecg-boot/health/live" >/dev/null 2>&1; then
+  echo 'host still responding after stop' >&2; exit 1
+fi
+echo 'WCP-RUNTIME STOP_CONFIRMED PASS'
+echo 'WCP-RUNTIME LIMITED_RUNTIME_PASS (first loop remains incomplete; no readiness 200)'
