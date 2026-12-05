@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Workbench } from './Workbench';
+import { ProjectSummaryPanel } from './ProjectSummaryPanel';
 import type { WorkbenchHandle } from './Workbench';
 import './style.css';
 
@@ -30,6 +31,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<Project | null>(null);
+  const [summaryProject,setSummaryProject]=useState<Project|null>(null);
   const [name, setName] = useState('');
   const [command, setCommand] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
@@ -105,7 +107,7 @@ function App() {
     </form> : <>
       <h2>项目列表</h2>
       <p>当前企业：{session.tenant} <button disabled={busy} onClick={() => {
-        const clear=()=>{setSelected(null); setSession(null); setProjects([]); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
+        const clear=()=>{setSelected(null); setSummaryProject(null); setSession(null); setProjects([]); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
         if(selected){workbench.current?.requestSessionExit(clear);return;}
         clear();
       }}>清除本地会话</button></p>
@@ -119,8 +121,9 @@ function App() {
         setBusy(true); setError(''); try { await read(session); } catch { setError('读取失败'); } finally { setBusy(false); }
       }}>重新读取</button></p>
       <table><thead><tr><th>项目名称</th><th>阶段</th><th>修订</th><th>状态</th><th>操作</th></tr></thead>
-        <tbody>{projects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td><button disabled={busy || selected !== null} onClick={() => setSelected(p)}>打开项目</button></td></tr>)}</tbody>
+        <tbody>{projects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td><button disabled={busy || selected !== null || summaryProject!==null} onClick={() => setSelected(p)}>打开项目</button> <button disabled={busy || selected!==null || summaryProject!==null} onClick={()=>setSummaryProject(p)}>项目工程费汇总</button></td></tr>)}</tbody>
       </table>
+      {summaryProject&&<ProjectSummaryPanel key={summaryProject.id} project={summaryProject} headers={headers(session)} onClose={()=>setSummaryProject(null)}/>}
       {selected && <Workbench ref={workbench} key={selected.id} project={selected} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={() => setSelected(null)} />}
     </>}
   </main>;
