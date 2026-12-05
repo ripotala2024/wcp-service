@@ -49,7 +49,7 @@ public class JdbcProjectStore implements ProjectStore {
             db.update("UPDATE wcp_project_create_receipt SET project_id=? WHERE tenant_id=? AND user_id=? AND command_id=?",
                     id,tenant,user,commandId);
         }
-        List<Project> found=db.query(SCOPED+" AND p.id=?",PROJECT,tenant,user,id);
+        List<Project> found=db.query(SCOPED+" AND p.id=? FOR UPDATE",PROJECT,tenant,user,id);
         if (found.size()!=1) throw new ProjectFailure(ProjectFailure.Kind.FORBIDDEN);
         return found.get(0);
     }
