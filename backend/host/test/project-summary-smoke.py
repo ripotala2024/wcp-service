@@ -1,4 +1,4 @@
-import os,json,hashlib,subprocess,urllib.request,urllib.error,re,uuid,concurrent.futures
+import os,json,hashlib,subprocess,urllib.request,urllib.error,re,uuid,concurrent.futures,io,zipfile,xml.etree.ElementTree as ET
 BASE="http://127.0.0.1:18081"
 PATH="/api/v1/projects"
 count=0
@@ -156,10 +156,33 @@ reject("BATCH_FOREIGN_READ_REJECTED",call(detail,token=foreign,tenant=91002),403
 reject("BATCH_WRONG_PROJECT_READ_REJECTED",call(PATH+"/"+foreign_project["id"]+"/summary-batches/"+bid,token=a,tenant=91001),403,"FORBIDDEN")
 reject("BATCH_REORDER_CONFLICT",freeze("freeze-two",[m1,m2]),409,"COMMAND_CONFLICT")
 reject("BATCH_DELETE_REJECTED",call(detail,"DELETE",token=a,tenant=91001),403)
+def download_frozen(token=a,tenant=91001):
+    req=urllib.request.Request(BASE+detail+"/report.xlsx",headers={"X-Version":"v3","X-Access-Token":token,"X-Tenant-Id":str(tenant)})
+    with urllib.request.urlopen(req,timeout=30) as res:
+        mark("BATCH_XLSX_HEADERS",res.status==200 and res.headers.get_content_type()=="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" and res.headers["Cache-Control"]=="no-store" and bid in res.headers["Content-Disposition"])
+        return res.read()
+raw=download_frozen()
+with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    mark("BATCH_XLSX_PACKAGE",z.testzip() is None and set(z.namelist())=={"[Content_Types].xml","_rels/.rels","xl/workbook.xml","xl/_rels/workbook.xml.rels","xl/worksheets/sheet1.xml"})
+    for name in z.namelist():ET.fromstring(z.read(name))
+    ns={"s":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    root=ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
+    rows=[[c.findtext("s:is/s:t",default="",namespaces=ns) for c in row.findall("s:c",ns)] for row in root.findall(".//s:row",ns)]
+    mark("BATCH_XLSX_EXACT_HEADER",["批次ID",bid] in rows and ["项目ID",pid] in rows and ["范围哈希",header["scopeHash"]] in rows and ["所选工程费合计","1155.00"] in rows and ["纳入工程数","2","未纳入工程数","1"] in rows)
+    keys=("sectionId","sectionName","runId","inputRevision","configurationId","pricePlanVersionId","ratePlanVersionId","quotaVersion","resourceVersion","ruleVersion","engineVersion","buildId","total")
+    mark("BATCH_XLSX_EXACT_ORDERED_MEMBERS",rows[-2:]==[[str(m["order"]),*[m[k] for k in keys]] for m in frozen1["members"]])
+    mark("BATCH_XLSX_NO_FORMULA_OR_COERCION",not root.findall(".//s:f",ns) and all(c.get("t")=="inlineStr" for c in root.findall(".//s:c",ns)))
+mark("BATCH_XLSX_VIEWER_EXACT",download_frozen(viewer)==raw)
+for token,tenant in [(other,91001),(foreign,91002)]:
+    reject("BATCH_XLSX_UNAUTHORIZED",call(detail+"/report.xlsx",token=token,tenant=tenant),403,"FORBIDDEN")
+reject("BATCH_XLSX_WRONG_PROJECT",call(PATH+"/"+foreign_project["id"]+"/summary-batches/"+bid+"/report.xlsx",token=a,tenant=91001),403,"FORBIDDEN")
+reject("BATCH_XLSX_QUERY_TAMPER",call(detail+"/report.xlsx?tenantId=91002",token=a,tenant=91001),400,"INVALID_INPUT")
+reject("BATCH_XLSX_WRITE_REJECTED",call(detail+"/report.xlsx","POST",{},a,91001),403)
 mark("BATCH_NO_SECTION_SIDE_EFFECT",db_counts()==before and batch_counts()=="1:2")
 sql("DELETE FROM wcp_project_grant WHERE tenant_id=91001 AND project_id='"+pid+"' AND user_id='wcp_mvp_view';")
 try:
     reject("BATCH_REVOKED_READ_REJECTED",call(detail,token=viewer,tenant=91001),403,"FORBIDDEN")
+    reject("BATCH_REVOKED_XLSX_REJECTED",call(detail+"/report.xlsx",token=viewer,tenant=91001),403,"FORBIDDEN")
 finally:
     sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+pid+"','wcp_mvp_view');")
 sp="/api/v1/sections/"+s1
@@ -180,6 +203,7 @@ try:
     reject("SUMMARY_STALE_BLOCKS_WHOLE_PREVIEW",preview([current,m2]),422,"CONFIGURATION_UNAVAILABLE")
     reject("BATCH_STALE_NEW_COMMAND_REJECTED",freeze("stale-run",[current,m2]),422,"CONFIGURATION_UNAVAILABLE")
     mark("BATCH_REPLAY_WHILE_STALE",ok("BATCH_STALE_REPLAY",freeze("freeze-two",[m2,m1]))==frozen1)
+    mark("BATCH_XLSX_HISTORICAL_WHILE_STALE",download_frozen()==raw)
     mark("SUMMARY_EXPLICIT_OTHER_SECTION_STILL_VALID",ok("SUMMARY_OTHER_ONLY",preview([m2]))["selectedSectionTotal"]=="770.00")
     restored=ok("SUMMARY_RESTORE_INPUT",call(sp+"/inputs","PATCH",{"commandId":"summary-restore","expectedRevision":updated["inputRevision"],"changes":[{**changes[0],"value":"250"}]},a,91001,lease))
     final=ok("SUMMARY_RECALCULATE",call(sp+"/calculations","POST",{"commandId":"summary-final","expectedRevision":restored["inputRevision"]},a,91001,lease))
@@ -188,4 +212,5 @@ finally:release_fixture(call,sp,a,91001,lease)
 mark("SUMMARY_EXACT_DB_COUNTS",db_counts()=="4:4:6")
 mark("BATCH_EXACT_DB_COUNTS",batch_counts()=="1:2")
 mark("BATCH_FINAL_HISTORY_IMMUTABLE",ok("BATCH_FINAL_DETAIL",call(detail,token=a,tenant=91001))==frozen1)
+mark("BATCH_XLSX_AFTER_RECALCULATE",download_frozen()==raw)
 print("WCP-PROJECT-SUMMARY TOTAL",count,"assertions",flush=True)

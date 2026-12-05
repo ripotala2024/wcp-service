@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import {closeWorkbench,expireOpenedLease} from './browser-lease-fixture.mjs';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Test-only pinned Playwright installed outside the application lockfile.
@@ -64,11 +64,39 @@ try{
   assert.equal(await panel.getByRole('button',{name:/导出|出具/}).count(),0);
   if(process.env.WCP_VISUAL_DIR){mkdirSync(process.env.WCP_VISUAL_DIR,{recursive:true});await panel.screenshot({path:join(process.env.WCP_VISUAL_DIR,'project-summary-1440.png'),animations:'disabled'});}
   pass('SUMMARY_BROWSER_EXPLICIT_MULTI_AND_PREVIEW_ONLY');
+  stage='FREEZE';
+  await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).click();
+  const frozen=page.getByTestId('project-frozen-preview');
+  await frozen.waitFor();
+  const batchId=await page.getByTestId('project-frozen-id').innerText();
+  assert.match(batchId,/^[0-9a-f-]{36}$/);
+  assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');
+  assert.equal(await frozen.getByRole('row').count(),3);
+  assert.match(await frozen.innerText(),/不可正式出具/);
+  pass('SUMMARY_BROWSER_FROZEN_PREVIEW');
+  stage='XLSX';
+  const pendingDownload=page.waitForEvent('download');
+  await frozen.getByRole('button',{name:'导出冻结 Excel',exact:true}).click();
+  const dl=await pendingDownload;
+  assert.equal(dl.suggestedFilename(),'wcp-project-synthetic-'+batchId+'.xlsx');
+  const bytes=readFileSync(await dl.path());
+  assert.ok(bytes.length>500&&bytes.subarray(0,2).toString()==='PK');
+  pass('SUMMARY_BROWSER_REAL_XLSX');
+  if(process.env.WCP_VISUAL_DIR)await frozen.screenshot({path:join(process.env.WCP_VISUAL_DIR,'project-frozen-1440.png'),animations:'disabled'});
   stage='REFRESH';
   await panel.getByRole('button',{name:'重新读取汇总范围',exact:true}).click();
   await chosen('A').waitFor();assert.equal(await chosen('A').isChecked(),false);
   assert.equal(await chosen('B').isChecked(),false);assert.equal(await amount.count(),0);
   assert.equal(await preview.isDisabled(),true);pass('SUMMARY_BROWSER_REFRESH_REQUIRES_EXPLICIT_SCOPE');
+  assert.equal(await frozen.count(),0);
+  stage='HISTORY';
+  await panel.getByRole('button',{name:'读取历史冻结批次',exact:true}).click();
+  const history=page.getByRole('region',{name:'历史冻结批次',exact:true});
+  await history.getByRole('button',{name:'查看冻结批次 '+batchId,exact:true}).click();
+  await frozen.waitFor();
+  assert.equal(await page.getByTestId('project-frozen-id').innerText(),batchId);
+  assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');
+  pass('SUMMARY_BROWSER_REOPEN_FROZEN_HISTORY');
   await panel.getByRole('button',{name:'关闭项目汇总',exact:true}).click();
   await panel.waitFor({state:'detached'});
   assert.equal(await projectRow.getByRole('button',{name:'打开项目',exact:true}).isEnabled(),true);

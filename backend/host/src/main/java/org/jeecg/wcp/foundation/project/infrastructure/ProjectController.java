@@ -58,6 +58,18 @@ public class ProjectController {
         validateRequest(token,query);
         return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("data",summaries.frozen(tenant,project,batch),"requestId",UUID.randomUUID().toString()));
     }
+    @GetMapping("/{projectId}/summary-batches/{batchId}/report.xlsx")
+    public ResponseEntity<byte[]> frozenSummaryExcel(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("projectId") String project,@PathVariable("batchId") String batch) {
+        validateRequest(token,query);
+        var frozen=summaries.frozen(tenant,project,batch);
+        return ResponseEntity.ok()
+            .header("Content-Disposition","attachment; filename=\"wcp-project-synthetic-"+frozen.header().batchId()+".xlsx\"")
+            .header("Cache-Control","no-store")
+            .contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .body(org.jeecg.wcp.foundation.calculation.application.SyntheticReportXlsx.writeProjectSummary(frozen));
+    }
     @GetMapping
     public Map<String,Object> list(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
                                   @RequestHeader(name="X-Access-Token",required=false) String token,
