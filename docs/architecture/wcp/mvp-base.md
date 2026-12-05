@@ -806,3 +806,27 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 ### 68.2. 真实固定 raw key 统计观察（2026-12-05）
 
 实际读取与 §67.1 相同11个固定 blob，connector blob ID 精确匹配；其原始字节/哈希已在 §67.1 独立核对。本轮 V8 执行 7f8fc51b230b4ab737050b124fa06fdcba48a9d1 原样 parseCsv/inspectCoastalFeeSources 纯逻辑：924个五身份组，1428个实际 raw key 无潜在通配重叠，581条合法零费率，来源ID重复/参考百分数形态不兼容/原始键形态不兼容均0；26费用定义中17非空表达式，15费用代号亦出现于费率项目。见 [coastal-rate-candidate-structure.json](evidence/coastal-rate-candidate-structure.json)。仅对已存在 raw key 观察，不能外推任意实距、区域、空条件、默认优先级或不存在费类；不声称Java执行、真实费率选择或原生回读已通过。下一切片准备授权只读费率候选持久化与端到端验证，真实源仍显式授权，普通CI只用合成夹具。
+
+### 68.3. 源结构审计及费率候选纯内核双轮验证（2026-12-05）
+
+固定候选 8667a5cfbd4909e54444c16ccb77d897de98d99a：Push [47545477882](https://github.com/ripotala2024/wcp-service/actions/runs/47545477882) / PR [47545482606](https://github.com/ripotala2024/wcp-service/actions/runs/47545482606) attempt1 三 job completed/success。原始 core 145753017098 / 145753033412 各168 JDK-only断言（新增37）及6项 native Node 合成结构测试全部通过，main -> java.base；原始宿主 145753017224 / 145753033710 各690 HTTP/集成、130 Chromium，旧批量输出/费用试算/XS/冻结恢复、DB计数/停止和临时卷清理 PASS。归档 [verification-8667a5c.json](evidence/verification-8667a5c.json)。§67.1/68.2 真实源统计是固定 blob V8纯逻辑观察，非实际源原生Node、Java存储查询或正式费率匹配验收。
+
+### 69. 真实来源原始费率候选只读快照（实施候选，未验证）
+
+V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，真实固定源 REFERENCE_ONLY 与作者 SYNTHETIC_TEST 完全分开，不允许互相回退。仅显式授权11原文件全哈希/结构及参考类型校验后映射原始费率项目、类别及1428单元（sourceId/完整原始键/原百分数）；不存费用公式，未修改 V007、公共标准及已采用工程价率。实际数据不提交源代码、不自动下载；离线 operator 拒绝非 disposable DB，以精确 JSON UTF8 文本及 SHA256 存储、同指纹重放/冲突拒绝、2MiB/3000条预算，DB 检查真实/合成来源和不可采用/计算/出具状态。普通 CI 仍只用独立作者夹具，真实 native roundtrip 须显式目录。此为存储准备，需补授权查询与 Java 原始候选匹配、真实 HTTP/DB 测试及界面后才允许进入实施分支；当前 NOT_RUN，真实行业费率采用与执行未放行。
+
+### 69.1. 授权费率原始候选查询（预备，未验证）
+
+独立 RateReferenceCatalog 端口、Jdbc 快照读取及应用服务；每次检查当前 tenant 读权限、固定 REFERENCE_ONLY 配置禁用旗标、完整 UTF8 payload SHA256、严格 Jackson 记录字段/来源、项目/类别关系与原始候选行类型。GET /standards/REF-COASTAL-BUDGET-01/rate-reference/{REFERENCE_ONLY|SYNTHETIC_TEST} 返回无费率金额的项目/类别/原始键选项与固定来源指纹；POST 同路径 /match 接受期望指纹及明确6个键维度（项目、费类、计取名、距离档、地区、其他），服务端从冻结项目取费率标准和费用代号，调用 §68 纯匹配，仅返回精确/潜在通配诊断及原百分数/参考比例。版本不符409、未知项目/费类400、缺实际源或跨租户422、不回退。no-store、严格边缘路由，无任何写入/工程采用/计算入口，真实/合成明确分开。暂未接界面、实际 HTTP/DB fixture 与原生可选源验证，NOT_RUN。
+
+### 69.2. 费率原始来源参考界面（预备，未验证）
+
+项目列表独立只读入口，不混入工程费率编辑。默认选择真实来源但不自动读入，实际缺源显示失败而非回退到合成；作者测试源须显式选择，固定源/指纹/数量可见。原始项目/子目费类/计取名/距离档/区域/其他六维均无默认，原始空值也显式选择；按已观察标签允许独立组合诊断，不转换实际距离、填补未知默认或自动选择。结果分别呈现精确及潜在通配、原百分数/参考比例、来源ID，展示无匹配与合法零区别；切换或关闭清除结果、请求中止、版本校验，不保存、不采用、不核价、不导出。真实 UI/HTTP/DB 专项仍待执行。
+
+### 69.3. 费率快照真实 HTTP/Chromium 与授权源可选回读（预备，未验证）
+
+新增独立作者7单元夹具（故意精确/通配共存、重复 raw key、合法零、无命中；源ID唯一），native MySQL 写入/相同指纹重放/不同内容拒绝、来源/旗标/重复ID/DB约束拒绝，真实鉴权 GET 原键不含费率金额、POST精确百分数/比例、歧义/缺失/父项、跨租户/查询/非法字段/版本拒绝、真实源不存在绝不回退、临时合成指纹损坏 fail closed 后恢复、工程/采用/核价及原V007无写入。Chromium 实际选择原始空值、匹配/歧义/合法零/缺失、重置与重开不默认载入合成，真实关闭/读取。正常 CI 先执行合成，保留原源 opt-in；有显式授权目录时另原生读取11文件、持久化真实1428条、取实际零/距离/地区 raw key 核对精确候选及来源；日志不输出实际费率值。当前全部 NOT_RUN；待 §67/68 双轮闭合后对 V011 整体执行双轮。真实行业有效费率和计价仍不启用。
+
+### 69.4. 固定真实源映射实际观察（2026-12-05）
+
+实际读取同11固定源 blob，逐个匹配 manifest，隔离 V8 按模块独立作用域执行 c9f0ad53845dab0604c367440f6cff0bac666c8b 中原样 parseCsv、inspectCoastalFeeSources、mapCoastalRateReference 及 validate 的纯函数；真实结构映射通过，15项目、42类别、1428单元，序列化 UTF8 319521 bytes，低于暂定2MiB；没有输出或提交原始费率/公式/载荷。实际源 native Node 文件读取、MySQL/HTTP回读仍 NOT_RUN，普通 CI 使用合成7单元夹具；不将此观察冒充真实数据库或行业验收。当前实施候选 V011 待双轮实测。

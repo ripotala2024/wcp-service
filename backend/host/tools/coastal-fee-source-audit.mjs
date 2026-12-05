@@ -127,7 +127,7 @@ export function inspectCoastalFeeSources(input){
   };
 }
 
-export function inspectPinned(directory){
+export function readPinnedCoastalInput(directory){
   const input={};
   for(const [file,expected] of Object.entries(COASTAL_FEE_SOURCE)){
     const path=join(directory,file);const stat=lstatSync(path);
@@ -137,7 +137,10 @@ export function inspectPinned(directory){
     if(hash!==expected.sha)throw new Error('SOURCE_BLOB_MISMATCH');
     input[file]=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
   }
-  return {...inspectCoastalFeeSources(input),sourceRevision:SOURCE_REVISION,sourceBlobs:COASTAL_FEE_SOURCE};
+  return input;
+}
+export function inspectPinned(directory){
+  return {...inspectCoastalFeeSources(readPinnedCoastalInput(directory)),sourceRevision:SOURCE_REVISION,sourceBlobs:COASTAL_FEE_SOURCE};
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

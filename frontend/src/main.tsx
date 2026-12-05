@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Workbench } from './Workbench';
 import { ProjectSummaryPanel } from './ProjectSummaryPanel';
+import { RateReferencePanel } from './RateReferencePanel';
 import type { WorkbenchHandle } from './Workbench';
 import './style.css';
 
@@ -32,6 +33,7 @@ function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<Project | null>(null);
   const [summaryProject,setSummaryProject]=useState<Project|null>(null);
+  const [rateReferenceOpen,setRateReferenceOpen]=useState(false);
   const [name, setName] = useState('');
   const [command, setCommand] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
@@ -107,10 +109,11 @@ function App() {
     </form> : <>
       <h2>项目列表</h2>
       <p>当前企业：{session.tenant} <button disabled={busy} onClick={() => {
-        const clear=()=>{setSelected(null); setSummaryProject(null); setSession(null); setProjects([]); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
+        const clear=()=>{setSelected(null); setSummaryProject(null); setRateReferenceOpen(false); setSession(null); setProjects([]); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
         if(selected){workbench.current?.requestSessionExit(clear);return;}
         clear();
       }}>清除本地会话</button></p>
+      <p><button disabled={busy||selected!==null||summaryProject!==null||rateReferenceOpen} onClick={()=>setRateReferenceOpen(true)}>费率来源参考查询</button></p>
       <form onSubmit={e => { e.preventDefault(); void create(); }}>
         <label>预算项目名称 <input required maxLength={200} value={name} onChange={e => {
           setName(e.target.value); setCommand(crypto.randomUUID());
@@ -121,8 +124,9 @@ function App() {
         setBusy(true); setError(''); try { await read(session); } catch { setError('读取失败'); } finally { setBusy(false); }
       }}>重新读取</button></p>
       <table><thead><tr><th>项目名称</th><th>阶段</th><th>修订</th><th>状态</th><th>操作</th></tr></thead>
-        <tbody>{projects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td><button disabled={busy || selected !== null || summaryProject!==null} onClick={() => setSelected(p)}>打开项目</button> <button disabled={busy || selected!==null || summaryProject!==null} onClick={()=>setSummaryProject(p)}>项目工程费汇总</button></td></tr>)}</tbody>
+        <tbody>{projects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td><button disabled={busy || selected !== null || summaryProject!==null||rateReferenceOpen} onClick={() => setSelected(p)}>打开项目</button> <button disabled={busy || selected!==null || summaryProject!==null||rateReferenceOpen} onClick={()=>setSummaryProject(p)}>项目工程费汇总</button></td></tr>)}</tbody>
       </table>
+      {rateReferenceOpen&&<RateReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setRateReferenceOpen(false)}/>}
       {summaryProject&&<ProjectSummaryPanel key={summaryProject.id} project={summaryProject} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={()=>setSummaryProject(null)}/>}
       {selected && <Workbench ref={workbench} key={selected.id} project={selected} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={() => setSelected(null)} />}
     </>}

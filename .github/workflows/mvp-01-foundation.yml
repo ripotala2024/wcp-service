@@ -47,6 +47,9 @@ jobs:
           node --check backend/host/test/draft-smoke.mjs
           node --check backend/host/test/browser-lease-fixture.mjs
           node --check backend/host/test/project-summary-smoke.mjs
+          node --check backend/host/test/rate-reference-smoke.mjs
+          node --check backend/host/test/rate-reference-browser-smoke.mjs
+          node --check backend/host/tools/coastal-rate-reference-store.mjs
           node --check backend/host/test/xs-adoption-smoke.mjs
           node --test backend/host/tools/reference-import.test.mjs
           node --test backend/host/tools/coastal-fee-source-audit.test.mjs

@@ -150,7 +150,7 @@ check ready 503 MIGRATION_REQUIRED 15
 stop
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
-test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007','V008','V009','V010')")" = 10
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007','V008','V009','V010','V011')")" = 11
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project")" = 0
 echo 'WCP-RUNTIME MIGRATION_REPEAT_AND_EMPTY_PROJECT PASS'
 mkdir -p "$work/jar" "$work/seed"
@@ -266,17 +266,27 @@ test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run WHERE command_id=
 echo 'WCP-LOCK-RACE DATABASE_AND_CURRENT_POINTER PASS'
 python3 backend/host/test/report-smoke.py
 node backend/host/test/reference-roundtrip-smoke.mjs --synthetic
+node backend/host/test/rate-reference-smoke.mjs --synthetic
+node backend/host/test/rate-reference-browser-smoke.mjs
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot WHERE tenant_id=91001 AND evidence_kind='SYNTHETIC_TEST' AND SHA2(payload,256)=payload_sha256")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot")" = 1
+echo 'WCP-RATE-REFERENCE DATABASE_AND_BROWSER_NO_ADOPTION PASS'
 # Native real-source verification is opt-in only in an authorized local
 # disposable environment. Normal CI must never fetch or log source data.
 if [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 1 ]]; then
   : "${WCP_AUTHORIZED_REFERENCE_DIR:?explicit authorized original source directory required}"
   test -d "$WCP_AUTHORIZED_REFERENCE_DIR"
   node backend/host/test/reference-roundtrip-smoke.mjs --authorized-source "$WCP_AUTHORIZED_REFERENCE_DIR"
+  node backend/host/test/rate-reference-smoke.mjs --authorized-source "$WCP_AUTHORIZED_REFERENCE_DIR"
+  test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot WHERE tenant_id=91001 AND evidence_kind='REFERENCE_ONLY' AND SHA2(payload,256)=payload_sha256")" = 1
+  test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot")" = 2
+  echo 'WCP-RATE-REFERENCE REAL_PINNED_STORAGE_AND_HTTP PASS (reference only)'
   test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_reference_snapshot WHERE tenant_id=91001 AND evidence_kind='REFERENCE_ONLY' AND quota_code='10248'")" = 1
   test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_reference_snapshot')" = 2
   echo 'WCP-REFERENCE REAL_PINNED_STORAGE_AND_HTTP PASS (reference only)'
 elif [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 0 && -z "${WCP_AUTHORIZED_REFERENCE_DIR:-}" ]]; then
   echo 'WCP-REFERENCE REAL_PINNED_STORAGE_AND_HTTP NOT_RUN (explicit authorized source required)'
+  echo 'WCP-RATE-REFERENCE REAL_PINNED_STORAGE_AND_HTTP NOT_RUN (explicit authorized source required)'
 else
   echo 'WCP-REFERENCE INVALID_REAL_SOURCE_OPT_IN' >&2; exit 1
 fi
