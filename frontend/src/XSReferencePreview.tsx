@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-type Factors={quotaFactor:string;laborFactor:string;materialFactor:string;machineFactor:string};
+import type {XsFactors as Factors} from './localDraft';
 type Row={instanceId:string;kind:string;resourceName:string;unit:string;originalConsumption:string;multiplier:string;previewConsumption:string;adoptedPrice:string|null};
 type Result={mode:string;issueAllowed:boolean;sectionId:string;itemId:string;inputRevision:string;configurationId:string;pricePlanVersionId:string;ratePlanVersionId:string;ruleVersion:string;factors:Factors;resources:Row[]};
 type Envelope={data?:Result;error?:{code?:string}};
@@ -7,10 +7,11 @@ const initial=():Factors=>({quotaFactor:'1',laborFactor:'1',materialFactor:'1',m
 const fields=[['quotaFactor','定额总系数'],['laborFactor','人工系数'],['materialFactor','材料系数'],['machineFactor','船机系数']] as const;
 const decimal=/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/;
 function normalized(s:string){const [a,b]=s.split('.');const fraction=b?.replace(/0+$/,'');return fraction?a+'.'+fraction:a;}
-export function XSReferencePreview({sectionId,itemId,revision,priceVersion,rateVersion,resourceIds,headers,disabled}:{
-  sectionId:string;itemId:string;revision:string;priceVersion:string;rateVersion:string;resourceIds:string[];headers:Record<string,string>;disabled:boolean
+export function XSReferencePreview({sectionId,itemId,revision,priceVersion,rateVersion,resourceIds,headers,disabled,initialFactors,canAdopt,onAdopt}:{
+  sectionId:string;itemId:string;revision:string;priceVersion:string;rateVersion:string;resourceIds:string[];headers:Record<string,string>;disabled:boolean;
+  initialFactors?:Factors;canAdopt:boolean;onAdopt:(f:Factors)=>void
 }){
-  const [factors,setFactors]=useState<Factors>(initial);
+  const [factors,setFactors]=useState<Factors>(()=>initialFactors??initial());
   const [result,setResult]=useState<Result|null>(null);
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
@@ -37,7 +38,7 @@ export function XSReferencePreview({sectionId,itemId,revision,priceVersion,rateV
     finally{if(running.current===controller){running.current=null;setBusy(false);}}
   }
   return <section aria-label="合成换算试算" data-testid="xs-reference-preview">
-    <p className="warning">仅研发试算耗量，不保存、不核价；实际行业换算和特殊资源规则未启用。</p>
+    <p className="warning">仅合成研发试算；可明确采用为草稿，保存后才参与合成核价。实际行业换算和特殊资源规则未启用。</p>
     <form onSubmit={e=>{e.preventDefault();void preview();}}>
       {fields.map(([key,label])=><label key={key}>{label} <input value={factors[key]} inputMode="decimal" disabled={disabled||busy} aria-invalid={!decimal.test(factors[key])}
         onChange={e=>{setFactors(old=>({...old,[key]:e.target.value}));setResult(null);setMessage('');}}/></label>)}
@@ -45,6 +46,7 @@ export function XSReferencePreview({sectionId,itemId,revision,priceVersion,rateV
     </form>
     {message&&<p role="alert">{message}</p>}
     {result&&<div data-testid="xs-reference-result"><p>读取修订 {result.inputRevision} · {result.ruleVersion}</p><div className="grid-scroll"><table className="cost-grid"><thead><tr><th>资源</th><th>原耗量</th><th>系数</th><th>试算耗量</th><th>采用价（不变）</th></tr></thead>
-      <tbody>{result.resources.map(row=><tr key={row.instanceId} data-testid={'xs-row-'+row.kind}><td>{row.resourceName} · {row.unit}</td><td>{row.originalConsumption}</td><td>{row.multiplier}</td><td data-testid={'xs-value-'+row.kind}>{row.previewConsumption}</td><td>{row.adoptedPrice??'—'}</td></tr>)}</tbody></table></div></div>}
+      <tbody>{result.resources.map(row=><tr key={row.instanceId} data-testid={'xs-row-'+row.kind}><td>{row.resourceName} · {row.unit}</td><td>{row.originalConsumption}</td><td>{row.multiplier}</td><td data-testid={'xs-value-'+row.kind}>{row.previewConsumption}</td><td>{row.adoptedPrice??'—'}</td></tr>)}</tbody></table></div>
+      <button type="button" disabled={!canAdopt||disabled||busy} onClick={()=>onAdopt(result.factors)}>采用合成换算为草稿</button></div>}
   </section>;
 }

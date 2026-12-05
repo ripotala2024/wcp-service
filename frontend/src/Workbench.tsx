@@ -4,11 +4,11 @@ import type { Ref } from 'react';
 import { useConfirmation } from './ConfirmationDialog';
 import { ProfessionalBookGrid, ProfessionalPriceGrid, ProfessionalFeeGrid } from './ProfessionalBookGrid';
 import { ProfessionalBookTree } from './ProfessionalBookTree';
-import {draftKey,readJournal,writeJournal} from './localDraft';
+import {draftKey,readJournal,writeJournal,validXs,xsFromChange,xsEqual,xsChange,xsText} from './localDraft';
 import {createJournalLease} from './journalLease';
 import {createServerEditLease} from './serverEditLease';
 import type {ServerLeaseState,LeaseProof} from './serverEditLease';
-import type {Change,Journal,Identity} from './localDraft';
+import type {Change,Journal,Identity,XsFactors} from './localDraft';
 
 type Project = { id: string; name: string };
 type Section = { id: string; tenantId: string; projectId: string; name: string; configurationId: string; inputRevision: string; calculationState: string; pricePlanVersionId:string; ratePlanVersionId:string };
@@ -17,11 +17,13 @@ type Quota = { id: string; name: string; unit: string; basis: string; sourceRef:
 type Item = { id: string; quotaId: string; quantity: string | null; adoptedRevision: string };
 type Resource = { id: string; itemId: string; name: string; kind: string; unit: string; consumptionPerBasis: string; basePrice: string; adoptedPrice: string | null };
 type Fee = { feeCode: string; state: string; value: string | null };
-type Inputs = { sectionId:string; configurationId:string; inputRevision: string; resources: Resource[]; fee: Fee; pricePlanVersionId: string; ratePlanVersionId: string };
+type XsInput={itemId:string;adoptedRevision:string;ruleVersion:string;factors:XsFactors};
+type FrozenXs=XsInput&{resources:{instanceId:string;originalConsumption:string;multiplier:string;effectiveConsumption:string}[]};
+type Inputs = { sectionId:string; configurationId:string; inputRevision: string; resources: Resource[]; fee: Fee; pricePlanVersionId: string; ratePlanVersionId: string; adjustments:XsInput[] };
 type Run = { runId: string; sectionId:string; configurationId:string; pricePlanVersionId:string; ratePlanVersionId:string; inputRevision: string; status: string; total: string | null; direct: string | null; fee: string | null; ruleVersion: string; engineVersion: string };
 type View = { run: Run; current: boolean; calculationState: string };
-type Trace = { run: Run; items: { itemId: string; quotaId:string; unit:string; quantity: string; basis: string; factor: string; direct: string; sourceRef: string }[]; resources: { itemId:string; instanceId: string; sourceId: string; consumptionPerBasis: string; amountQuantity: string; adoptedPrice: string; amount: string; sourceRef: string }[]; issues: { code: string; targetId: string }[]; roundingPolicy: string; feeFormula: string };
-type Draft = { quantities: Record<string,string>; prices: Record<string,string>; feeState: string; rate: string };
+type Trace = { run: Run; items: { itemId: string; quotaId:string; unit:string; quantity: string; basis: string; factor: string; direct: string; sourceRef: string }[]; resources: { itemId:string; instanceId: string; sourceId: string; consumptionPerBasis: string; amountQuantity: string; adoptedPrice: string; amount: string; sourceRef: string }[]; issues: { code: string; targetId: string }[]; roundingPolicy: string; feeFormula: string; adjustments:FrozenXs[] };
+type Draft = { quantities: Record<string,string>; prices: Record<string,string>; feeState: string; rate: string; xs:Record<string,XsFactors> };
 type Pending = { kind: string; path: string; method: string; body: string };
 type Envelope<T> = { data?: T; error?: { code?: string; runId?: string } };
 const AUTO_SAVE_DELAY=1500;
@@ -29,6 +31,7 @@ const decimal=/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/;
 const fraction=/^(?:0(?:\.\d{1,8})?|1(?:\.0{1,8})?)$/;
 function autoEligible(delta:Change[]) {
   return delta.length>0&&delta.length<=100&&delta.every(c=>
+    c.type==='SET_XS'?(c.state==='ENABLED'?xsFromChange(c)!==null:c.state==='DISABLED'):
     c.type==='SET_RATE'?(c.state==='ENABLED'?typeof c.value==='string'&&fraction.test(c.value):c.value===null):
     c.value===null||(typeof c.value==='string'&&decimal.test(c.value)));
 }
@@ -150,15 +153,19 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   function key(id:string) {return draftKey(identity,project.id,id);}
   function baseDraft(i:Item[],v:Inputs):Draft {
     return {quantities:Object.fromEntries(i.map(row=>[row.id,row.quantity??''])),
-      prices:Object.fromEntries(v.resources.map(row=>[row.id,row.adoptedPrice??''])),feeState:v.fee.state,rate:v.fee.value??''};
+      prices:Object.fromEntries(v.resources.map(row=>[row.id,row.adoptedPrice??''])),feeState:v.fee.state,rate:v.fee.value??'',
+      xs:Object.fromEntries(v.adjustments.map(row=>[row.itemId,row.factors]))};
   }
   function applyChanges(base:Draft,delta:Change[]):Draft|null {
-    const next:Draft={quantities:{...base.quantities},prices:{...base.prices},feeState:base.feeState,rate:base.rate};
+    const next:Draft={quantities:{...base.quantities},prices:{...base.prices},feeState:base.feeState,rate:base.rate,xs:{...base.xs}};
     for(const c of delta) {
       if(c.type==='SET_QUANTITY'&&c.itemId&&Object.hasOwn(next.quantities,c.itemId))next.quantities[c.itemId]=c.value??'';
       else if(c.type==='SET_PRICE'&&c.resourceInstanceId&&Object.hasOwn(next.prices,c.resourceInstanceId))next.prices[c.resourceInstanceId]=c.value??'';
       else if(c.type==='SET_RATE'&&c.feeCode==='FEE-DEMO'&&c.state){next.feeState=c.state;next.rate=c.value??'';}
-      else return null;
+      else if(c.type==='SET_XS'&&c.itemId&&Object.hasOwn(next.quantities,c.itemId)){
+        const x=xsFromChange(c);
+        if(x)next.xs[c.itemId]=x;else if(c.state==='DISABLED')delete next.xs[c.itemId];else return null;
+      }else return null;
     }
     return next;
   }
@@ -191,7 +198,10 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     if(v.sectionId!==id||v.inputRevision!==s.inputRevision||v.configurationId!==s.configurationId||
       v.pricePlanVersionId!==s.pricePlanVersionId||v.ratePlanVersionId!==s.ratePlanVersionId)throw changed();
     const itemIds=new Set(i.map(row=>row.id));
-    if(itemIds.size!==i.length||v.resources.some(row=>!itemIds.has(row.itemId)))throw changed();
+    if(itemIds.size!==i.length||v.resources.some(row=>!itemIds.has(row.itemId))||!Array.isArray(v.adjustments)||
+      new Set(v.adjustments.map(row=>row.itemId)).size!==v.adjustments.length||
+      v.adjustments.some(row=>!itemIds.has(row.itemId)||row.ruleVersion!=='SYNTH-XS-REFERENCE-1'||
+        !/^[1-9][0-9]{0,17}$/.test(row.adoptedRevision)||BigInt(row.adoptedRevision)>BigInt(s.inputRevision)||!validXs(row.factors)))throw changed();
     const check=await api<Section>(base);
     if(check.id!==s.id||check.tenantId!==s.tenantId||check.projectId!==s.projectId||check.inputRevision!==s.inputRevision||
       check.calculationState!==s.calculationState||check.configurationId!==s.configurationId||
@@ -247,6 +257,8 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
       const value=next.prices[row.id]??'';
       if(value!==(row.adoptedPrice??'')) result.push({type:'SET_PRICE',resourceInstanceId:row.id,value:value||null});
     }
+    const savedXs=Object.fromEntries(inputs.adjustments.map(row=>[row.itemId,row.factors]));
+    for(const row of items)if(!xsEqual(next.xs[row.id],savedXs[row.id]))result.push(xsChange(row.id,next.xs[row.id]));
     const rate=next.feeState==='ENABLED'?next.rate:null;
     if(next.feeState!==inputs.fee.state||rate!==inputs.fee.value) result.push({type:'SET_RATE',feeCode:inputs.fee.feeCode,state:next.feeState,value:rate});
     return result;
@@ -305,6 +317,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   function serverValue(c:Change) {
     if(c.type==='SET_QUANTITY')return items.find(i=>i.id===c.itemId)?.quantity??'—';
     if(c.type==='SET_PRICE')return inputs?.resources.find(i=>i.id===c.resourceInstanceId)?.adoptedPrice??'—';
+    if(c.type==='SET_XS')return xsText(inputs?.adjustments.find(i=>i.itemId===c.itemId)?.factors);
     return (inputs?.fee.state??'—')+' '+(inputs?.fee.value??'—');
   }
   async function reloadAfterCommitted(p:Pending,label:string) {
@@ -441,6 +454,15 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   const selectedItem=items.find(i=>i.id===selectedItemId);
   const selectedQuota=quotas.find(q=>q.id===selectedItem?.quotaId);
   const selectedResources=inputs?.resources.filter(r=>r.itemId===selectedItemId)??[];
+  const selectedSavedXs=inputs?.adjustments.find(a=>a.itemId===selectedItemId);
+  const selectedDraftXs=selectedItemId?draft?.xs[selectedItemId]:undefined;
+  function editXs(itemId:string,factors:XsFactors|undefined){
+    if(editBlocked||!draft||!section||!items.some(i=>i.id===itemId)||section.configurationId!=='SYNTH-COASTAL-BUDGET-01'||
+      (factors!==undefined&&!validXs(factors)))return;
+    const next={...draft,xs:{...draft.xs}};
+    if(factors)next.xs[itemId]=factors;else delete next.xs[itemId];
+    edit(next);
+  }
   const bookRows=useMemo(()=>items.map((i,n)=>{const q=quotas.find(v=>v.id===i.quotaId);return {id:i.id,index:n+1,code:i.quotaId,name:q?.name??'—',unit:q?.unit??'—',basis:q?.basis??'—',quantity:draft?.quantities[i.id]??''};}),[items,quotas,draft?.quantities]);
   const priceRows=useMemo(()=>(inputs?.resources??[]).map(r=>({id:r.id,index:items.findIndex(i=>i.id===r.itemId)+1,name:r.name,kind:r.kind,unit:r.unit,consumption:r.consumptionPerBasis,basePrice:r.basePrice,price:draft?.prices[r.id]??''})),[inputs?.resources,items,draft?.prices]);
   const selectedResource=priceRows.find(r=>r.id===selectedResourceId)??priceRows[0];
@@ -467,7 +489,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     {section&&!localReadOnly&&!serverHeld&&<p role="alert" className="warning">{!online?'离线：仅保留本地草稿，不允许提交。':serverState.phase==='occupied'?'服务端编辑权已被其他客户端占用；当前只读。':serverState.phase==='checking'?'正在核对服务端编辑权。':'服务端编辑资格未确认；当前只读，草稿仍保留。'}{online&&'请从数据库重新读取以恢复编辑。'}</p>}
     {storageWarning&&<p role="alert" className="warning">本地存储不可用，未确认修改可能仅在内存中。</p>}
     {conflict&&<section className="warning"><h3>草稿修订冲突</h3><p>本地修订 {conflict.revision}；服务器修订 {section?.inputRevision}。不会自动覆盖服务器。</p>
-      <table><thead><tr><th>修改目标</th><th>服务器值</th><th>本地值</th></tr></thead><tbody>{conflict.changes.map((c,n)=><tr key={n}><td>{c.itemId??c.resourceInstanceId??c.feeCode}</td><td>{serverValue(c)}</td><td>{c.state?c.state+' ':''}{c.value??'—'}</td></tr>)}</tbody></table>
+      <table><thead><tr><th>修改目标</th><th>服务器值</th><th>本地值</th></tr></thead><tbody>{conflict.changes.map((c,n)=><tr key={n}><td>{c.itemId??c.resourceInstanceId??c.feeCode}</td><td>{serverValue(c)}</td><td>{c.type==='SET_XS'?xsText(xsFromChange(c)??undefined):((c.state?c.state+' ':'')+(c.value??'—'))}</td></tr>)}</tbody></table>
       <button disabled={busy||!!pending||readOnly} onClick={()=>reviewConflict(true)}>核对后重新应用草稿</button> <button disabled={busy||!!pending||readOnly} onClick={()=>reviewConflict(false)}>放弃本地草稿</button></section>}
     {pending&&<p className="warning">命令待确认。请重试原请求，避免重复提交。 <button disabled={busy||localReadOnly||!online} onClick={()=>void guarded(()=>execute(pending))}>重试原命令</button></p>}
     <div className="section-bar">
@@ -531,15 +553,27 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
         <div className="drawer-grid">
           <section className="drawer-pane"><h3>工料机</h3>{selectedItem?<div className="grid-scroll"><table className="cost-grid"><thead><tr><th>资源</th><th>单位</th><th className="numeric">标准耗量</th><th className="numeric">标准基价</th><th className="numeric">采用价格</th></tr></thead><tbody data-testid="selected-resources">{selectedResources.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.unit}</td><td className="numeric">{r.consumptionPerBasis}</td><td className="numeric">{r.basePrice}</td><td className={'numeric '+((draft.prices[r.id]??'')!==(r.adoptedPrice??'')?'changed-value':'')}>{draft.prices[r.id]||'—'}</td></tr>)}</tbody></table></div>:<p className="empty-grid">选中子目后显示工料机明细。</p>}</section>
           <section className="drawer-pane"><h3>标准换算</h3>{selectedItem&&section.configurationId==='SYNTH-COASTAL-BUDGET-01'&&!dirty&&!pending&&!conflict&&!needsRefresh&&inputs?<XSReferencePreview key={section.id+':'+selectedItem.id+':'+section.inputRevision+':'+inputs.pricePlanVersionId+':'+inputs.ratePlanVersionId}
-            sectionId={section.id} itemId={selectedItem.id} revision={section.inputRevision} priceVersion={inputs.pricePlanVersionId} rateVersion={inputs.ratePlanVersionId} resourceIds={selectedResources.map(r=>r.id)} headers={headers} disabled={busy||!online}/>:<p>请选择已同步的合成普通子目；实际行业换算尚未启用。</p>}</section>
-          <section className="drawer-pane deferred-pane"><h3>调整列表</h3><p>尚未接入调整流水；保存与计算历史仍可独立查询。</p></section>
+            sectionId={section.id} itemId={selectedItem.id} revision={section.inputRevision} priceVersion={inputs.pricePlanVersionId} rateVersion={inputs.ratePlanVersionId} resourceIds={selectedResources.map(r=>r.id)} headers={headers} disabled={busy||!online}
+            initialFactors={selectedSavedXs?.factors} canAdopt={!editBlocked&&!composing&&online&&serverHeld}
+            onAdopt={f=>editXs(selectedItem.id,f)}/>:<p>请选择已同步的合成普通子目；实际行业换算尚未启用。</p>}</section>
+          <section className="drawer-pane"><h3>调整列表</h3>
+            {selectedItem?<div data-testid="xs-adoption-state"><p>合成 XS：{xsText(selectedDraftXs)}</p>
+              <small>依次为定额 / 人工 / 材料 / 船机系数</small>
+              <p>{xsEqual(selectedDraftXs,selectedSavedXs?.factors)?(selectedSavedXs?'已保存 · 采用修订 '+selectedSavedXs.adoptedRevision:'未采用'):'待保存 · 原有效结果已隐藏'}</p>
+              {selectedDraftXs&&<button type="button" disabled={editBlocked||composing} onClick={()=>editXs(selectedItem.id,undefined)}>撤销合成换算</button>}
+              {!xsEqual(selectedDraftXs,selectedSavedXs?.factors)&&<button type="button" disabled={editBlocked||composing} onClick={()=>editXs(selectedItem.id,selectedSavedXs?.factors)}>还原已保存换算</button>}
+            </div>:<p>请选择子目。</p>}
+            <small>仅合成研发规则；真实标准条件及其他专业调整尚未开放。</small></section>
         </div>
       </section>}
       <div className="result-strip"><strong>当前有效造价：</strong><output data-testid="current-total">{validCurrent?.total??'—'}</output><span>直接费 {validCurrent?.direct??'—'}</span><span>取费 {validCurrent?.fee??'—'}</span><span>标准 {section.configurationId} · 合成验证，不可出具</span></div>
       {trace&&<section className="trace" aria-label="计算过程详情"><div className="trace-heading"><h3>计算过程 · 修订 {trace.run.inputRevision}</h3><button type="button" onClick={()=>setTrace(null)}>关闭计算过程</button></div><div className="trace-content" tabIndex={0} aria-label="计算过程明细"><p>运行 {trace.run.runId} · {trace.run.engineVersion} · {trace.run.ruleVersion}</p><p>直接费 {trace.run.direct??'—'} / 取费 {trace.run.fee??'—'} / 合计 <output data-testid="trace-total">{trace.run.total??'—'}</output></p><p>{trace.roundingPolicy}；{trace.feeFormula}</p>
       {trace.issues.map((i,n)=><p key={n}>{i.code}：{i.targetId}</p>)}
       <table><thead><tr><th>定额来源</th><th>工程量</th><th>基数</th><th>倍率</th><th>直接费</th></tr></thead><tbody>{trace.items.map(i=><tr key={i.itemId}><td>{i.sourceRef}</td><td>{i.quantity??'—'}</td><td>{i.basis}</td><td>{i.factor??'—'}</td><td>{i.direct??'—'}</td></tr>)}</tbody></table>
-      <table><thead><tr><th>资源来源</th><th>耗量</th><th>实际消耗</th><th>采用价</th><th>金额</th></tr></thead><tbody>{trace.resources.map(r=><tr key={r.instanceId}><td>{r.sourceId}</td><td>{r.consumptionPerBasis}</td><td>{r.amountQuantity??'—'}</td><td>{r.adoptedPrice??'—'}</td><td>{r.amount??'—'}</td></tr>)}</tbody></table></div></section>}
+      <table><thead><tr><th>资源来源</th><th>有效耗量</th><th>实际消耗</th><th>采用价</th><th>金额</th></tr></thead><tbody>{trace.resources.map(r=><tr key={r.instanceId}><td>{r.sourceId}</td><td>{r.consumptionPerBasis}</td><td>{r.amountQuantity??'—'}</td><td>{r.adoptedPrice??'—'}</td><td>{r.amount??'—'}</td></tr>)}</tbody></table>
+      {trace.adjustments.length>0&&<section aria-label="冻结换算追溯"><h4>冻结换算追溯</h4>{trace.adjustments.map(a=><div key={a.itemId}><p>{a.itemId} · {a.ruleVersion} · 采用修订 {a.adoptedRevision} · {xsText(a.factors)}</p>
+        <table><thead><tr><th>资源实例</th><th>原耗量</th><th>倍率</th><th>有效耗量</th></tr></thead><tbody>{a.resources.map(row=><tr key={row.instanceId}><td>{row.instanceId}</td><td>{row.originalConsumption}</td><td>{row.multiplier}</td><td>{row.effectiveConsumption}</td></tr>)}</tbody></table></div>)}</section>}
+      </div></section>}
     </>}
   </section>;
 }
