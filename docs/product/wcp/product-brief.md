@@ -84,4 +84,4 @@ MVP 不实现内河、疏浚完整计价，不追求一次性替代旧软件全�
 
 领域资料基准：[wcp-docs@d2907c85](https://github.com/ripotala2024/wcp-docs/tree/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc)。Harness 基准：[lingmiao-marketplace@bd00c65f](https://github.com/ripotala2024/lingmiao-marketplace/tree/bd00c65fb1502378430804a895d3fe15a4a74034)。本次优先级来源为 2026-12-04 用户在续接会话中的明确纠偏和后续认可；不伪造新的完整蓝图批准或生产选型批准。
 
-历史技术方案均为待审候选（D-020），不自动覆盖已确认决策，也不反推产品需求。关键技术选型须从真实场景、业务约束、替代方案及验证证据出发。已有原型设计承接及产品级简报/PRD 已确认（D-017/D-024）；关联[PRD](prd.md)、[功能地图](feature-map.md)和[总体架构](../../architecture/wcp/architecture.md)。后续围绕首条业务链收敛必要架构和蓝图交接，再进入对应 MVP 实施；不继续以权限专项穷尽验证替代业务推进。本文件不是完整 blueprint-set，未运行正式校验器，文档更新不代表业务代码或验收已完成。
+历史技术方案均为待审候选（D-020），不自动覆盖已确认决策，也不反推产品需求。关键技术选型须从真实场景、业务约束、替代方案及验证证据出发。已有原型设计承接及产品级简报/PRD 已确认（D-017/D-024）；关联[PRD](prd.md)、[功能地图](feature-map.md)和[总体架构](../../architecture/wcp/architecture.md)。后续围绕首条业务链收敛必要架构和蓝图交接，再进入对应 MVP 实施；不继续以权限专项穷尽验证替代业务推进。本文件不是完整 blueprint-set。整套蓝图及原生机械校验已有 2026-12-05 [审计记录](../../architecture/wcp/evidence/blueprint-audit-20261205.md)，机械通过不等同完整批准、业务代码或验收完成。
