@@ -78,32 +78,6 @@ jobs:
         run: |
           git ls-files --error-unmatch package-lock.json
           git diff --exit-code -- package-lock.json
-      - name: Resolve isolated VTable lock candidate (not application dependency yet)
-        run: |
-          set -euo pipefail
-          candidate="$RUNNER_TEMP/wcp-grid-lock"
-          mkdir -p "$candidate"
-          cp package.json package-lock.json "$candidate/"
-          cd "$candidate"
-          npm pkg set 'dependencies.@visactor/vtable=1.26.8' 'dependencies.@visactor/vtable-editors=1.26.8'
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          node -e 'const l=require("./package-lock.json");for(const p of ["@visactor/vtable","@visactor/vtable-editors"]){if(l.packages["node_modules/"+p]?.version!=="1.26.8")process.exit(1)}'
-          sha256sum package.json package-lock.json
-          python3 - <<'PY'
-          import json, pathlib
-          for name in ("package.json", "package-lock.json"):
-              text=pathlib.Path(name).read_text()
-              for i in range(0,len(text),3000):
-                  print("WCP-GRID-LOCK",name,i//3000,json.dumps(text[i:i+3000],ensure_ascii=True))
-          PY
-      - name: Retain VTable candidate lock
-        uses: actions/upload-artifact@v4
-        with:
-          name: vtable-lock-candidate
-          path: |
-            ${{ runner.temp }}/wcp-grid-lock/package.json
-            ${{ runner.temp }}/wcp-grid-lock/package-lock.json
-          if-no-files-found: error
   candidate-host-runtime:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

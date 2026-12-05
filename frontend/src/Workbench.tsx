@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { ProfessionalBookGrid } from './ProfessionalBookGrid';
 import {draftKey,readJournal,writeJournal} from './localDraft';
 import type {Change,Journal,Identity} from './localDraft';
 
@@ -33,6 +34,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
   const [search,setSearch]=useState('');
   const [libraryMatches,setLibraryMatches]=useState<Quota[]>([]);
   const [selectedItemId,setSelectedItemId]=useState<string|null>(null);
+  const [bookMode,setBookMode]=useState<'accessible'|'professional'>('accessible');
   const [runs,setRuns]=useState<View[]>([]);
   const [trace,setTrace]=useState<Trace|null>(null);
   const [tab,setTab]=useState('book');
@@ -215,6 +217,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
   const selectedItem=items.find(i=>i.id===selectedItemId);
   const selectedQuota=quotas.find(q=>q.id===selectedItem?.quotaId);
   const selectedResources=inputs?.resources.filter(r=>r.itemId===selectedItemId)??[];
+  const bookRows=useMemo(()=>items.map((i,n)=>{const q=quotas.find(v=>v.id===i.quotaId);return {id:i.id,index:n+1,code:i.quotaId,name:q?.name??'—',unit:q?.unit??'—',basis:q?.basis??'—',quantity:draft?.quantities[i.id]??''};}),[items,quotas,draft?.quantities]);
   return <section className="workbench" aria-label="项目工作台">
     <header className="wb-header"><div><h2>{project.name}</h2><small>单位工程 / 沿海预算 · 合成数据</small></div><button disabled={busy} onClick={()=>leave(onClose)}>关闭工作台</button></header>
     {message&&<p role="status" className="message">{message}</p>}
@@ -242,12 +245,12 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
       <nav className="tabs">{[['book','造价书'],['glj','工料机单价'],['fee','施工取费'],['history','计算历史']].map(([id,label])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
       <div className="workspace-grid">
         <div className="sheet">
-          {tab==='book'&&<><div className="sheet-heading"><h3>造价书</h3><span>第一部分 · 工程费用 · {items.length} 条定额</span></div>
-            <div className="grid-scroll" data-testid="book-grid"><table className="cost-grid"><thead><tr><th className="row-index">序号</th><th className="quota-code">定额编号</th><th>名称</th><th>单位</th><th className="numeric">计量基数</th><th className="numeric">工程量</th></tr></thead><tbody>
+          {tab==='book'&&<><div className="sheet-heading"><h3>造价书</h3><span>第一部分 · 工程费用 · {items.length} 条定额</span><div className="grid-mode"><button aria-pressed={bookMode==='accessible'} onClick={()=>setBookMode('accessible')}>可访问表格</button><button aria-pressed={bookMode==='professional'} onClick={()=>setBookMode('professional')}>专业表格</button></div></div>
+            {bookMode==='professional'?<><ProfessionalBookGrid rows={bookRows} selectedId={selectedItemId} onSelect={setSelectedItemId}/><div className="professional-edit"><label>当前子目 <select aria-label="专业表格子目" value={selectedItemId??''} onChange={ev=>setSelectedItemId(ev.target.value||null)}><option value="">请选择</option>{bookRows.map(row=><option key={row.id} value={row.id}>{row.index} · {row.code}</option>)}</select></label>{selectedItem&&<label>工程量 <input aria-label="专业表格工程量" inputMode="decimal" value={draft.quantities[selectedItem.id]??''} disabled={editBlocked} onChange={ev=>edit({...draft,quantities:{...draft.quantities,[selectedItem.id]:ev.target.value}})}/></label>}<small>双击单元格直接编辑尚未启用；工程量由此处编辑，使用同一保存和草稿机制。</small></div>{items.length===0&&<p className="empty-grid">还没有定额子目，请从右侧定额库套用。</p>}</>:<div className="grid-scroll" data-testid="book-grid"><table className="cost-grid"><thead><tr><th className="row-index">序号</th><th className="quota-code">定额编号</th><th>名称</th><th>单位</th><th className="numeric">计量基数</th><th className="numeric">工程量</th></tr></thead><tbody>
               {items.map((i,n)=>{const q=quotas.find(v=>v.id===i.quotaId);return <tr key={i.id} className={selectedItemId===i.id?'selected-row':''} onClick={()=>setSelectedItemId(i.id)}>
                 <td><button className="row-select" aria-label={'查看子目 '+(n+1)+' 明细'} aria-pressed={selectedItemId===i.id} onClick={()=>setSelectedItemId(i.id)}>{n+1}</button></td><td className="quota-code">{i.quotaId}</td><td>{q?.name??'—'}</td><td>{q?.unit??'—'}</td><td className="numeric">{q?.basis??'—'}</td>
                 <td className="numeric"><input aria-label={'工程量 '+(n+1)} inputMode="decimal" value={draft.quantities[i.id]??''} disabled={editBlocked} className={draft.quantities[i.id]!== (i.quantity??'')?'changed-value':''} onFocus={()=>setSelectedItemId(i.id)} onChange={ev=>edit({...draft,quantities:{...draft.quantities,[i.id]:ev.target.value}})}/></td></tr>;})}
-            </tbody></table>{items.length===0&&<p className="empty-grid">还没有定额子目，请从右侧定额库套用。</p>}</div>
+            </tbody></table>{items.length===0&&<p className="empty-grid">还没有定额子目，请从右侧定额库套用。</p>}</div>}
           </>}
           {tab==='glj'&&<><h3>工料机单价</h3><button disabled={editBlocked} onClick={()=>edit({...draft,prices:Object.fromEntries(inputs.resources.map(r=>[r.id,r.basePrice]))})}>采用全部标准基价</button><table><thead><tr><th>子目</th><th>资源</th><th>标准耗量</th><th>单位</th><th>标准基价</th><th>采用价格</th></tr></thead><tbody>{inputs.resources.map(r=><tr key={r.id}><td>{items.findIndex(i=>i.id===r.itemId)+1}</td><td>{r.name}</td><td>{r.consumptionPerBasis}</td><td>{r.unit}</td><td>{r.basePrice}</td><td><input aria-label={'采用价格 '+(items.findIndex(i=>i.id===r.itemId)+1)+' '+r.kind} inputMode="decimal" value={draft.prices[r.id]??''} disabled={editBlocked} onChange={ev=>edit({...draft,prices:{...draft.prices,[r.id]:ev.target.value}})}/></td></tr>)}</tbody></table></>}
           {tab==='fee'&&<><h3>施工取费</h3><p>FEE-DEMO（合成演示费用，比例 0—1）</p><label>计取状态 <select value={draft.feeState} disabled={editBlocked} onChange={ev=>edit({...draft,feeState:ev.target.value})}><option value="MISSING">缺失</option><option value="ENABLED">计取</option><option value="DISABLED">不计取</option></select></label> <label>费率 <input inputMode="decimal" value={draft.rate} disabled={editBlocked||draft.feeState!=='ENABLED'} onChange={ev=>edit({...draft,rate:ev.target.value})}/></label></>}
