@@ -32,6 +32,6 @@
   "status": "DRAFT",
   "handoff": {
     "next": "dev-mvp",
-    "status": "原生清单、整套蓝图（含原型）、架构、稳定 ID 和 MVP 契约校验均已 PASS（Harness 固定 b7b1f6fb743d6cfbe3339b5046d402001e2c9663）；等待必要独立语义评审及决策者批准。保持 DRAFT，下一目标 dev-mvp；现阶段仅实施准备，功能优先与权限专项后置不变。"
+    "status": "原生清单、整套蓝图（含原型）、架构、稳定 ID 和 MVP 契约校验已 PASS（固定 Harness b7b1f6fb）；本轮语义自查已定位并收敛首链接口、数据与验收准备，必要独立评审和决策者整套批准尚未完成。保持 DRAFT，下一目标 dev-mvp；功能优先、复杂权限专项后置不变。"
   }
 }
