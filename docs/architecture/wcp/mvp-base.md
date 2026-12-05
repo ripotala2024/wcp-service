@@ -806,3 +806,7 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 ### 69. 真实来源原始费率候选只读快照（独立预备，未验证）
 
 V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，真实固定源 REFERENCE_ONLY 与作者 SYNTHETIC_TEST 完全分开，不允许互相回退。仅显式授权11原文件全哈希/结构及参考类型校验后映射原始费率项目、类别及1428单元（sourceId/完整原始键/原百分数）；不存费用公式，未修改 V007、公共标准及已采用工程价率。实际数据不提交源代码、不自动下载；离线 operator 拒绝非 disposable DB，以精确 JSON UTF8 文本及 SHA256 存储、同指纹重放/冲突拒绝、2MiB/3000条预算，DB 检查真实/合成来源和不可采用/计算/出具状态。普通 CI 仍只用独立作者夹具，真实 native roundtrip 须显式目录。此为存储准备，需补授权查询与 Java 原始候选匹配、真实 HTTP/DB 测试及界面后才允许进入实施分支；当前 NOT_RUN，真实行业费率采用与执行未放行。
+
+### 69.1. 授权费率原始候选查询（预备，未验证）
+
+独立 RateReferenceCatalog 端口、Jdbc 快照读取及应用服务；每次检查当前 tenant 读权限、固定 REFERENCE_ONLY 配置禁用旗标、完整 UTF8 payload SHA256、严格 Jackson 记录字段/来源、项目/类别关系与原始候选行类型。GET /standards/REF-COASTAL-BUDGET-01/rate-reference/{REFERENCE_ONLY|SYNTHETIC_TEST} 返回无费率金额的项目/类别/原始键选项与固定来源指纹；POST 同路径 /match 接受期望指纹及明确6个键维度（项目、费类、计取名、距离档、地区、其他），服务端从冻结项目取费率标准和费用代号，调用 §68 纯匹配，仅返回精确/潜在通配诊断及原百分数/参考比例。版本不符409、未知项目/费类400、缺实际源或跨租户422、不回退。no-store、严格边缘路由，无任何写入/工程采用/计算入口，真实/合成明确分开。暂未接界面、实际 HTTP/DB fixture 与原生可选源验证，NOT_RUN。
