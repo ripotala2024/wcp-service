@@ -309,6 +309,14 @@ node backend/host/test/project-summary-smoke.mjs
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project_calc_run r JOIN wcp_project p ON p.id=r.project_id WHERE p.name='Synthetic explicit summary project'")" = 3
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project_run_member m JOIN wcp_project p ON p.id=m.project_id WHERE p.name='Synthetic explicit summary project'")" = 5
 echo 'WCP-PROJECT-SUMMARY-BROWSER DATABASE_EXACT_FREEZE_RECOVERY PASS'
+python3 backend/host/test/xs-adoption-smoke.py
+node backend/host/test/xs-adoption-smoke.mjs
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE name='Synthetic XS adoption section' AND input_revision=8 AND calculation_state='VALID'")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_item_xs_input x JOIN wcp_section s ON s.id=x.section_id WHERE s.name='Synthetic XS adoption section'")" = 0
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_xs_item x JOIN wcp_calc_run r ON r.id=x.run_id JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic XS adoption section'")" = 3
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_xs_resource x JOIN wcp_calc_run r ON r.id=x.run_id JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic XS adoption section'")" = 9
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_input_save_receipt x JOIN wcp_section s ON s.id=x.section_id WHERE s.name='Synthetic XS adoption section'")" = 6
+echo 'WCP-XS-ADOPTION-BROWSER DATABASE_EXACT_REVISIONS_AND_SNAPSHOTS PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15
