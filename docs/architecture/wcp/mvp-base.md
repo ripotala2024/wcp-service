@@ -995,3 +995,13 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 ### 82. 固定 V011 授权费率源的本地归档入口（预备，未验证）
 
 复用原 V011 importPinnedRateReference 与原 validateRateReference（仅导出原校验器、既有存储行为不改），固定11源大小/blob及实际范围、15/42/1428、叶/类别/条件验证；预览只输出真实计算原V011 JSON payload摘要/计数/身份，冻结须明确组件版本、独立预期原payload摘要与实际相符，原cell经有界stdin Java原生验证/冻结 RATE_CATALOG 及实际私有CAS读回，输出身份/摘要/计数；无原值日志或真实源复制。CLI只接授权固定目录，普通CI复用原作者synthetic fixture（明确非Git真实修订），新增Node/Java桥接反例待专用CI。真实授权源原生目录仍NOT_RUN，非正式费率采用、规则审阅或G05。
+
+### 82.1. V011 到规则费率归档专项实际通过（2026-12-06）
+
+固定 f920f42b4298357b46a84c7f175f39e047f512e9 [CI 47555684372](https://github.com/ripotala2024/wcp-service/actions/runs/47555684372) / job145785254131 attempt1 completed/success。原始日志36+52+67+4696+54+5+22+47+33+5 Java（5017断言）、15 Node（新增V011投影/原摘要校验及真实Java归档2项）全部PASS。作者V011夹具原2.50精确文本、原payload变更/非法叶/组件版本拒绝、实际私有CAS、同摘要幂等不替换inode、版本变化新归档，保留旧字节。真实固定授权源原生目录依然NOT_RUN，不将合成归档当真实费率选用或审批。
+
+### 83. 费率绑定与完整参考运行模块纳入实施候选（待组合验证）
+
+前候选 1ad1dbcb2683eabbb562e881d95648dcf07e5cf2 Foundation [Push 47554426903](https://github.com/ripotala2024/wcp-service/actions/runs/47554426903) / [PR 47554430834](https://github.com/ripotala2024/wcp-service/actions/runs/47554430834) 各3job attempt1 success；原始core145781283461/145781295670 各253 Java、11 Node、14 Python G05及原Harness历史校验；host145781283190/145781295782 各717 HTTP/集成、141 Chromium、迁移、停止及临时存储清理。Expression [Push 47554427032](https://github.com/ripotala2024/wcp-service/actions/runs/47554427032) / [PR 47554430879](https://github.com/ripotala2024/wcp-service/actions/runs/47554430879) job145781283363/145781295484 每轮4932 Java、13 Node PASS。归档 [verification-1ad1dbc.json](evidence/verification-1ad1dbc.json) 并加入原版历史证据有效性/阻断/过期回归。真实授权源三项native NOT_RUN。
+
+Git compare f920f42b4298357b46a84c7f175f39e047f512e9 以前实施 1ad1dbcb2683eabbb562e881d95648dcf07e5cf2 为祖先、ahead4/behind0，13文件限独立reference模块、专用CI、实施说明及原V011校验函数导出（既有存储逻辑不变）。纳入已验证原tree：显式费率选择、全依赖CAS运行归档及授权固定费率源预览/冻结工具；真实业务核价、宿主依赖、API/DB/UI、采用及出具不改。新组合候选必须验证其自身 Foundation 与 Expression Push/PR，不继承父SHA PASS。真实规则/费率专业适用/重算/精度、真实源native及独立G05、完整视觉/辅助技术/独立审查/分支保护/生产信任仍阻断。参考local CAS不是正式运行持久化或授权。保持D-041、AD-002 PROPOSED、PR Draft，未合并。
