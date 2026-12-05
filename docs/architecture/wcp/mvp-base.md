@@ -388,3 +388,13 @@ API：GET /api/v1/standards/{configId}/quotas（可选 q 字面包含搜索，�
 新增 GET /api/v1/sections/{sectionId}/inputs，返回当前修订、精确价率版本、资源实例及其标准/采用价格和费率状态；PATCH 同路径严格 commandId/expectedRevision/changes，支持 SET_QUANTITY（itemId/unit/value）、SET_PRICE（resourceInstanceId/value）、SET_RATE（feeCode/state/value）；数量/价格可显式 null 清除，最多 100 项互异目标，十进制字符串最多 16 位整数、8 位小数，禁止浮点数、负数、超精度和单位错配。此精度仅研发存储界限，不是行业舍入规范。批次规范化排序及十进制标准化后 SHA-256 幂等指纹；先锁工程与授权、先检查回执再检查修订、校验所有目标后原子保存，成功增加一次修订；当前未计算状态保持 NOT_CALCULATED，否则 STALE。跨工程目标无有效引用而拒绝，跨租户/无授权/撤权拒绝读取或重放。未实现浏览器断网草稿、独占编辑、多费率规则或通用管理界面。
 
 新增真实 HTTP 与 DB 断言：独立资源、缺值与零、批量保存、非法目标原子拒绝、版本指针及历史回执、价率复制、并发重放、权限。保留前轮 HTTP/浏览器断言，调整最终持久化数量预期与本轮真实写入一致。新候选未实测，新增断言 NOT_RUN；仍 503 FOUNDATION_INCOMPLETE。下一步核验 CI 后接入纯 BigDecimal 合成核价、运行冻结与追踪，再完成真实浏览器首链；不把合成结果当 AC-14 行业金标。D-041、AD-002、Draft、Harness 固定版本不变；原生机械复验、完整 dev-debug/v2 回执、独立冷评审、生产信任/许可未闭合。
+
+## 22. 输入保存实测及合成核价/历史追踪增量（2026-12-05）
+
+固定候选 `0b5adc8eef321408c39a6681d4eb91f25f7df96f` 的 [push CI 47486162140](https://github.com/ripotala2024/wcp-service/actions/runs/47486162140) job 145568185527、[PR CI 47486167817](https://github.com/ripotala2024/wcp-service/actions/runs/47486167817) job 145568203472 均三个 job success；原始日志各确认 V005 首次/重复迁移（SHA-256 58f16c3e9eccac692a448ecbc68473c1450fd00b37ce3f49f2238f743519f1f5）、45 项项目、33 项工程、35 项套额、41 项输入 HTTP、10 项原项目 Chromium、DB 数量、STOP_CONFIRMED 和 LIMITED_RUNTIME_PASS。仅该固定候选有效。
+
+本轮 V006 新增 MOD-04 运行、冻结子目/资源、诊断和当前成功结果指针。纯 Java SyntheticCalculator 复用 ExactDecimal，计算因子、实际消耗、采用价金额、直接费及 FEE-DEMO，精确中间量、最终两位 HALF_UP；只允许固定 SYNTH-COASTAL-BUDGET-01 和 SYNTH-RULE-1/QUOTA-1/RESOURCE-1 研发机制，真实配置 calculationAllowed 仍 false，不冒充行业核价。所有资源（包括零数量子目）必须显式采用价格，缺值、未知规则或不完整资源集拒绝；合法零与不计分别冻结。新增独立内核测试，宿主构建复制同一 core 源文件并生成实际 Git HEAD 的 BuildIdentity，非重复算法。禁止实际工程或受保护标准数据。
+
+POST /api/v1/sections/{sectionId}/calculations 严格 commandId/expectedRevision，GET /api/v1/calculations/{runId} 返回运行及当前有效性，GET 同路径 /trace 返回冻结输入、来源、因子、数量、价格、金额、公式、舍入规则及诊断；失败 422 CALCULATION_FAILED 含 runId，运行/输入保留。同租户项目授权锁内先查回执再比较修订；同键不同修订 409，历史重放不发布旧结果。计算采用 READ_COMMITTED + 同一工程锁的受限同步事务（最多 100 子目、300 资源），读取、计算、冻结与发布同事务；发布复验修订、配置和两价率版本，失败不覆盖先前成功指针，当前状态 FAILED；修改后 STALE。同步串行化不产生独立持久 RUNNING 行，进程/事务中断由 DB 回滚，重试同命令；不宣称异步调度、长运行或实际 AC-11 晚到并发已验证。超限拒绝而非静默截断。冻结金额用十进制字符串保存以避免超精度截断，查询不重算。公式文本仅该固定引擎版本；后续新增版本须按运行引擎版本映射，不能覆盖历史公式。
+
+新增独立 17 项机制测试及真实 HTTP/DB 回放：失败缺值、补全后 385.00、改价 396.00、改量 770.00、零率/不计 700.00（500 数量）、缺率失败、历史快照不变、并发同命令及撤权。保留 V005 全部真实断言，新增计算阶段在其数据库断言之后运行。新候选构建/运行尚未取得证据；所有新增验证 NOT_RUN，不宣称 AC-14 或完整首链 PASS。ready 仍 503 FOUNDATION_INCOMPLETE；下一步核验 CI、补当前运行入口和完整真实浏览器工作台、断网与冲突恢复、原生契约/独立冷评审及许可。D-041/AD-002/Draft 不变。

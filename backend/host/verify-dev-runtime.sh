@@ -104,7 +104,7 @@ check ready 503 MIGRATION_REQUIRED 15
 stop
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
-test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005')")" = 5
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006')")" = 6
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project")" = 0
 echo 'WCP-RUNTIME MIGRATION_REPEAT_AND_EMPTY_PROJECT PASS'
 mkdir -p "$work/jar" "$work/seed"
@@ -149,6 +149,14 @@ test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item WHERE quantit
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_input WHERE selection_state='ENABLED' AND rate=0")" = 1
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_input WHERE selection_state='DISABLED' AND rate IS NULL")" = 1
 echo 'WCP-INPUT PERSISTED_COUNTS_AND_DENIED_NO_SIDE_EFFECT PASS'
+python3 backend/host/test/calculation-smoke.py
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_calc_run')" = 7
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run WHERE status='SUCCESS'")" = 5
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run WHERE status='FAILED' AND total_amount IS NULL")" = 2
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_calc_item')" = 21
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_calc_resource')" = 63
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_section_current_result')" = 1
+echo 'WCP-CALC PERSISTED_COUNTS_AND_DENIED_NO_SIDE_EFFECT PASS'
 # CI installs pinned test-only Playwright separately; never add it to runtime bundles.
 : "${WCP_PLAYWRIGHT_MODULE:?test-only Playwright module path required}"
 test -d "$WCP_PLAYWRIGHT_MODULE"

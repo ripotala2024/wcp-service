@@ -24,14 +24,16 @@ public class JdbcItemStore implements ItemStore {
         if(rows.size()!=1) throw new ProjectFailure(ProjectFailure.Kind.FORBIDDEN);
         return rows.get(0);
     }
-    @Override public List<SectionItem> list(int tenant,String user,String sectionId) {
+    @Override public List<SectionItem> list(int tenant,String user,String sectionId) { return listBounded(tenant,user,sectionId,100); }
+    @Override public List<SectionItem> listForCalculation(int tenant,String user,String sectionId) { return listBounded(tenant,user,sectionId,101); }
+    private List<SectionItem> listBounded(int tenant,String user,String sectionId,int limit) {
         return db.query("""
             SELECT i.* FROM wcp_section_item i JOIN wcp_section s ON s.tenant_id=i.tenant_id AND s.id=i.section_id
             JOIN wcp_project_grant g ON g.tenant_id=s.tenant_id AND g.project_id=s.project_id
-            WHERE i.tenant_id=? AND g.user_id=? AND i.section_id=? ORDER BY i.adopted_revision LIMIT 100
+            WHERE i.tenant_id=? AND g.user_id=? AND i.section_id=? ORDER BY i.adopted_revision LIMIT ?
             """,(rs,n)->new SectionItem(rs.getString("id"),rs.getString("section_id"),rs.getString("profile_version_id"),
                 rs.getString("quota_id"),rs.getString("adopted_revision"),rs.getBigDecimal("quantity")==null?null:
-                rs.getBigDecimal("quantity").stripTrailingZeros().toPlainString()),tenant,user,sectionId);
+                rs.getBigDecimal("quantity").stripTrailingZeros().toPlainString()),tenant,user,sectionId,limit);
     }
     private record Receipt(String expected,String quota,String item,String result,String config) {}
     @Override public Optional<Adoption> replay(int tenant,String user,String sectionId,String command,String revision,String quota) {

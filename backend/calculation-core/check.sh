@@ -4,9 +4,10 @@ cd "$(dirname "$0")"
 classes=$(mktemp -d)
 trap 'rm -rf "$classes"' EXIT
 # Explicit source files: a missing source cannot silently produce a zero-match pass.
-javac --release 17 -encoding UTF-8 -Xlint:all -Werror -d "$classes/main" src/main/java/wcp/calculation/ExactDecimal.java
-javac --release 17 -encoding UTF-8 -Xlint:all -Werror -cp "$classes/main" -d "$classes/test" src/test/java/wcp/calculation/ExactDecimalTest.java
+javac --release 17 -encoding UTF-8 -Xlint:all -Werror -d "$classes/main" src/main/java/wcp/calculation/ExactDecimal.java src/main/java/wcp/calculation/SyntheticCalculator.java
+javac --release 17 -encoding UTF-8 -Xlint:all -Werror -cp "$classes/main" -d "$classes/test" src/test/java/wcp/calculation/ExactDecimalTest.java src/test/java/wcp/calculation/SyntheticCalculatorTest.java
 java -cp "$classes/main:$classes/test" wcp.calculation.ExactDecimalTest
+java -cp "$classes/main:$classes/test" wcp.calculation.SyntheticCalculatorTest
 # The independent core currently permits only JDK java.math and java.util imports.
 if grep -REn '^import[[:space:]]+(static[[:space:]]+)?' src/main/java | grep -Ev ':import (java\.math\.|java\.util\.)'; then
   echo 'Forbidden core import' >&2

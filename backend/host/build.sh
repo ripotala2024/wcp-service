@@ -14,6 +14,13 @@ test ! -e "$start/src/main/java/org/jeecg/wcp"
 test ! -e "$start/src/main/resources/application-wcp-foundation.yml"
 mkdir -p "$start/src/main/java/org/jeecg/wcp"
 cp -R "$root/backend/host/src/main/java/org/jeecg/wcp/foundation" "$start/src/main/java/org/jeecg/wcp/"
+# Build the same tested pure source into the candidate host; no duplicate arithmetic.
+test ! -e "$start/src/main/java/wcp"
+mkdir -p "$start/src/main/java/wcp"
+cp -R "$root/backend/calculation-core/src/main/java/wcp/calculation" "$start/src/main/java/wcp/"
+build_id=$(git -C "$root" rev-parse HEAD)
+[[ "$build_id" =~ ^[0-9a-f]{40}$ ]]
+printf 'package wcp.calculation; public final class BuildIdentity { private BuildIdentity() {} public static final String ID="%s"; }\n' "$build_id" > "$start/src/main/java/wcp/calculation/BuildIdentity.java"
 cp "$root/backend/host/src/main/resources/application-wcp-foundation.yml" "$start/src/main/resources/"
 # Use the fixed PoC's compile-time tenant control switch. Business authorization
 # still explicitly checks current membership and tenant-scoped grants.

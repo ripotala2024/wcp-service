@@ -8,6 +8,7 @@ import org.jeecg.wcp.foundation.project.application.ProjectFailure;
 import org.jeecg.wcp.foundation.project.application.SectionService;
 import org.jeecg.wcp.foundation.project.application.ItemService;
 import org.jeecg.wcp.foundation.project.application.InputService;
+import org.jeecg.wcp.foundation.calculation.application.CalculationService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +22,8 @@ public class SectionController {
     private final SectionService service;
     private final ItemService items;
     private final InputService inputs;
-    public SectionController(SectionService service,ItemService items,InputService inputs) { this.service=service; this.items=items; this.inputs=inputs; }
+    private final CalculationService calculations;
+    public SectionController(SectionService service,ItemService items,InputService inputs,CalculationService calculations) { this.service=service; this.items=items; this.inputs=inputs; this.calculations=calculations; }
     @GetMapping("/standards/configurations")
     public Map<String,Object> configurations(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query) {
@@ -89,6 +91,28 @@ public class SectionController {
             throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
         return response(inputs.save(tenant,section,command,revision,body.get("changes")));
     }
+    @PostMapping("/sections/{sectionId}/calculations")
+    public ResponseEntity<Map<String,Object>> calculate(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String section,
+        @RequestBody Map<String,Object> body) {
+        validate(token,query);
+        if(!body.keySet().equals(Set.of("commandId","expectedRevision"))||
+            !(body.get("commandId") instanceof String command)||!(body.get("expectedRevision") instanceof String revision))
+            throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        var run=calculations.calculate(tenant,section,command,revision);
+        if("FAILED".equals(run.status())) return ResponseEntity.status(422).body(Map.of("error",Map.of("code","CALCULATION_FAILED","runId",run.runId()),"data",run,"requestId",UUID.randomUUID().toString()));
+        return ResponseEntity.ok(response(run));
+    }
+    @GetMapping("/calculations/{runId}")
+    public Map<String,Object> calculation(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("runId") String run) {
+        validate(token,query); return response(calculations.read(tenant,run));
+    }
+    @GetMapping("/calculations/{runId}/trace")
+    public Map<String,Object> trace(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("runId") String run) {
+        validate(token,query); return response(calculations.trace(tenant,run));
+    }
     private static Map<String,Object> response(Object data) { return Map.of("data",data,"requestId",UUID.randomUUID().toString()); }
     private static void validate(String token,Map<String,String> query) {
         if(token==null||token.isBlank()) throw new ProjectFailure(ProjectFailure.Kind.UNAUTHENTICATED);
@@ -98,7 +122,7 @@ public class SectionController {
     public ResponseEntity<Map<String,Object>> failure(ProjectFailure e) {
         int status=switch(e.kind()) {
             case UNAUTHENTICATED -> 401; case FORBIDDEN -> 403; case INVALID_INPUT -> 400;
-            case COMMAND_CONFLICT, REVISION_CONFLICT -> 409; case CONFIGURATION_UNAVAILABLE -> 422;
+            case COMMAND_CONFLICT, REVISION_CONFLICT -> 409; case CONFIGURATION_UNAVAILABLE, CALCULATION_LIMIT -> 422;
         };
         return error(status,e.kind().name());
     }
