@@ -1,0 +1,41 @@
+name: WCP typed QLExpress reference probe
+on:
+  push:
+    branches: [prep/mvp-01-qlexpress-adapter, impl/mvp-01-foundation]
+    paths:
+      - 'backend/expression-reference/**'
+      - 'backend/calculation-core/src/main/java/wcp/calculation/OrdinaryFeeReference.java'
+      - 'backend/host/tools/reference-import.mjs'
+      - 'backend/host/tools/coastal-fee-source-audit.mjs'
+      - '.github/workflows/wcp-qlexpress-reference.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/expression-reference/**'
+      - 'backend/calculation-core/src/main/java/wcp/calculation/OrdinaryFeeReference.java'
+      - 'backend/host/tools/reference-import.mjs'
+      - 'backend/host/tools/coastal-fee-source-audit.mjs'
+      - '.github/workflows/wcp-qlexpress-reference.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  typed-reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/expression-reference/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: bash -n backend/expression-reference/check.sh
+      - run: bash backend/expression-reference/check.sh
+      - run: git diff --check c3583e426b5665a5ee5bec33d7683c7d668595f3 HEAD

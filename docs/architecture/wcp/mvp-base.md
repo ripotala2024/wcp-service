@@ -878,3 +878,74 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 ### 71.3. 固定历史候选双轮通过与隔离修复纳入实施（2026-12-06）
 
 固定 `8ccd1f22dfdedcab827057817f02d9e5bb86fba8` 的 Push [47549960120](https://github.com/ripotala2024/wcp-service/actions/runs/47549960120) / PR [47549964092](https://github.com/ripotala2024/wcp-service/actions/runs/47549964092) attempt1 各三 job completed/success；原始 core 145767139438/145767152427 各253 Java、5+6 Node、10 Python G05 合成，历史原版 Harness a05babe VALIDITY PASS / BLOCKED handoff / stale reject PASS；宿主145767139677/145767152654各717 HTTP/集成、141 Chromium，真实授权源三项 NOT_RUN，STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS、临时存储清理。归档 [verification-8ccd1f2.json](evidence/verification-8ccd1f2.json)，加入历史证据回归。固定专项预备 `8616982ccb0a2eb4b32eb099620c860d2f355aa9` [47550925130](https://github.com/ripotala2024/wcp-service/actions/runs/47550925130) / job145770218350 native Python 14 tests OK、含物理隔离与字节绑定四反例；本实施提交带入已测 `e252715` 代码与操作说明，不引入预备专用 workflow。本实施新组合候选的全量双轮仍待验证，不提前使用父候选 PASS。独立 QLExpress 受控编译 `18434f6` [47550263231](https://github.com/ripotala2024/wcp-service/actions/runs/47550263231) attempt1 Maven Central 429、attempt2 36+52 Java 通过；真实源离线审阅桥接 `55bb51619be7cf5fe2515d4fa1157244169b5c52` [47550890091](https://github.com/ripotala2024/wcp-service/actions/runs/47550890091) job145770099099 88 Java + 6 Node 合成实测通过，仍独立预备分支，不接入正式宿主，不批准实际绑定或行业计价。真实授权源、G05独立黄金、完整视觉、独立审查与发布策略仍阻断；D-041、AD-002 PROPOSED、Draft 不变。
+
+### 71.4. G-05 证据隔离双轮闭合（2026-12-06）
+
+固定候选 f10e6847ce48de25fdd52764a79197f6ca4e83d8 [Push 47551191730](https://github.com/ripotala2024/wcp-service/actions/runs/47551191730) / [PR 47551196119](https://github.com/ripotala2024/wcp-service/actions/runs/47551196119) attempt1 各3 job completed/success。原始 core 145771038063/145771051546 各253 Java、5+6 Node、14 Python G05合成，8ccd1f2原版历史证据VALIDITY PASS、BLOCKED handoff、stale reject PASS；宿主145771037980/145771051353各717 HTTP/集成、141 Chromium，V011首次/重复迁移、原回归、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS、DISPOSABLE_STORAGE_REMOVED PASS。实际授权定额/费率/native source-to-fee 三项 NOT_RUN。归档 [verification-f10e684.json](evidence/verification-f10e684.json) 并加入历史证据回归。合成G05机制通过，不批准真实G05或正式交付。
+
+### 72. OQ-16 QLExpress 类型化执行参考（独立预备，待实测）
+
+承接 D-029 与 [表达式双路线 PoC](evidence/expression-engine-poc.md)。独立 backend/expression-reference 隔离 Maven/Java 探针，固定已试4.1.4、不加宿主依赖、不改 JDK-only core；封闭 AST、明确角色和 BigDecimal绑定、全树和节点/深度/金额预算，只让三种内置模板执行加减乘，初始化 check 白名单/无函数/外部变量/无赋值，实际返回 BigDecimal 并与独立精确运算核对。除法和舍入显式领域操作，精确非终止拒绝，不使用引擎缺省精度或全局配置。输出分步追踪及全false旗标；禁止源/客户端任意公式进入引擎。独立构造数据探针及预备分支专用CI，NOT_RUN；角色仍非完整量纲校验，未编译真实规则、未实现专业条件或接宿主，未批准正式精度、安全或AC-14。
+
+### 72.1. 独立 QLExpress 类型化探针实际结果（2026-12-05）
+
+固定代码 12e6eacfcb0c2c133f8e3452929a020f8d04195b，专用预备分支 [47548539935](https://github.com/ripotala2024/wcp-service/actions/runs/47548539935) attempt1 / typed-reference [145762634347](https://github.com/ripotala2024/wcp-service/actions/runs/47548539935/job/145762634347) completed/success，原始日志 Maven BUILD SUCCESS 及 WCP-QLEXPRESS-TYPED-REFERENCE PASS 36 assertions，JDK21构建、4.1.4依赖实际执行。三固定加减乘模板、BigDecimal实际返回/独立精确值对照、精确/指定精度除法、正负中值与逐项舍入、角色/非法输入/溢出/节点深度与数量限制通过。仅作者构造算术；不是任意公式沙箱、安全测试、实际17条规则绑定、真实金标、行业精度或宿主集成验收。未改变 D-029 首选及备选、不宣称 OQ-16 关闭。暂保留独立分支，待实施分支同SHA双轮验证及进一步规则/专业绑定核对后决定如何接入。
+
+### 72.2. 固定费用表达式形态审计与受控编译候选（2026-12-06）
+
+本轮通过固定 wcp-docs 源 blob 9bafefab7df33259a04827e19f9a5588c8c9e065（§67.1 已独立核对原始字节；本轮 connector 读取完整文本、V8 CSV 结构观察）得到26条沿海预算费用定义、17非空表达式、加法23/乘法10/一组括号、10条自名引用、函数形态0，均由ASCII标识符和上述符号组成；五条基数类型0、八条类型1、类型6/7/8/9各1。不输出/提交原公式、费率或受保护数据；此仅语法形态，不是逐条语义编译或行业证明。固定07号业务资料指出同费码可作费率占位，类型0可能走费用树汇总，不能仅按字符串执行。
+
+新增隔离 ControlledFeeExpression：仅标识符/+/*/括号窄语法，明确源行与原表达式指纹、逐标识符独立值ID及金额/比例角色声明、自名仅显式比例，拒绝自金额、无绑定/多绑定/别名、量纲不符、函数/属性/赋值/原始脚本及预算超限；不推断基数类型分派、百分数或精度。编译计划指纹含源身份、原表达式字节、编译与引擎版本、确定序映射；执行须精确指纹和实际值角色，仅闭合AST进入三模板适配器，输出精确参考金额与追踪、全false旗标。独立作者正反例及原36项适配器回归待专用CI，NOT_RUN；尚未逐条真实源绑定、验证真实环境、接宿主或放行行业规则。
+
+### 72.3. 受控编译器原生实测（2026-12-06）
+
+固定候选 18434f6c104ff040ea1ba678e3ccd5f62afd28cb [专用CI 47550263231](https://github.com/ripotala2024/wcp-service/actions/runs/47550263231)。attempt1 job 145768092123 在 Maven Central HTTP429 依赖解析失败，未进入 Java；原失败保留。同SHA attempt2 [145768591495](https://github.com/ripotala2024/wcp-service/actions/runs/47550263231/job/145768591495) completed/success，原始 checkout 精确SHA、Maven BUILD SUCCESS、WCP-QLEXPRESS-TYPED-REFERENCE PASS 36 及 WCP-CONTROLLED-FEE-EXPRESSION PASS 52。窄语法、优先级/括号、精确BigDecimal、自名比例、量纲/绑定/指纹与非法输入/预算通过；仅作者绑定，无真实行业采用、原始脚本沙箱或宿主集成验收。
+
+### 72.4. 授权真实源逐条绑定审阅与原生编译入口（预备，未验证）
+
+沿用固定11源文件指纹/结构验证，精确选择17非空沿海费用定义，离线创建UNREVIEWED本地TSV（不覆盖），逐行原身份/表达式SHA不变；由专家明确三类 disposition（待审、非直接公式、参考编译）、实际审阅证据及后者每个符号的独立值ID/角色。不自动推断规则或审批。全行核验、缺/重/陈旧/无审阅/槽不符拒绝，真实原公式只在本地 stdin 传给有界Java编译进程，不执行金额；返回聚合计数及TSV/编译计划集合指纹，无原始数据或逐行源身份日志。未审阅非零、机械齐全不代表行业许可。独立作者 Node TSV、真实Java桥接正反例及原88断言待专用CI；真实授权目录与专家绑定清单尚不可用，真实运行NOT_RUN。详见 backend/expression-reference/README.md。
+
+
+### 72.5. 受控编译与离线绑定入口实测（2026-12-06）
+
+固定候选 55bb51619be7cf5fe2515d4fa1157244169b5c52 [CI 47550890091](https://github.com/ripotala2024/wcp-service/actions/runs/47550890091) / job145770099099，attempt1 completed/success，实际88 Java、6 Node 作者构造测试通过，含真实Java编译桥接及拒绝；仍无真实源专家逐行绑定或行业放行。
+
+### 73. 独立费用依赖图及可重放执行计划（预备，未验证）
+
+依据固定07号施工取费资料及 §70 已有独立参考机制，新增 FeeExecutionPlan；显式公式、直接费用树汇总、外部手填费用节点，严格源身份与金额/比例角色、独占直接树父节点、唯一值/源行、明确精度、完整依赖、循环/缺失/重复/预算拒绝，稳定拓扑排序；计划指纹绑定来源、审阅清单、精度策略、编译指纹、节点/输入声明及子项顺序。外部实际值必须精确角色、证据引用、来源摘要与完备集合；计算前先校验全部输入，依赖使用已舍入输出，逐节点追踪原值、实际依赖与证据、公式步骤、舍入、金额及计划/输入指纹。影响分析传播到所有下游节点，不实现增量写入。合成分币反例、基价/市场价独立、下游变化、指纹及异常图等新增 native Java 探针待CI，NOT_RUN。此为独立预备，不推断真实专业 BaseNumType/重算策略、计取条件或审批，不接宿主/DB/报表，不关闭 OQ-16/AC-14。
+
+### 73.1. 独立依赖图首次原生验证（2026-12-06）
+
+固定 69847a30d03041d4f0226f2efc85c073b1b18d41 [47551628813](https://github.com/ripotala2024/wcp-service/actions/runs/47551628813) / job145772408479 attempt1 completed/success；原始 checkout 精确SHA，Maven BUILD SUCCESS，36+52+62 Java 与6 Node全部 PASS。明确依赖/循环/重复树父/输入与角色/逐项舍入/来源指纹/影响范围通过，仅作者参考图。
+
+### 74. 普通施工费用全链差分执行（预备，未验证）
+
+升级 WCP-FEE-DAG-2，新增显式 RateOnBasis：基数作为独立金额表达式，APPLIED 需明确比例（0可用），NOT_COUNTED 无比例仍计算并追踪基数，不伪造0费率；两状态进入计划身份，独立基数/比例/追踪。新增 OrdinaryFeeDagReference，复用已批准参考输入契约但独立构造普通16步 DAG，不调用原 JDK-only 核生成金额；测试单独执行现有 OrdinaryFeeReference 做逐项差分，校验未舍入/金额文本/状态/基数/比例/依赖/精度/总额，受控算例154970.99/176770.99、0与不计及跨0–8位确定性构造样本，另对输入越界拒绝进行交叉回归。所有来源为作者版本命名空间与输入摘要，不复制实际保护规则，不将差分一致冒充独立G05或适用精度证明。独立 Maven Java/Node探针待专用CI，NOT_RUN；不修改宿主或正式计算引擎，实际专业/规则绑定/源回读仍阻断。
+
+### 74.1. 普通参考全链差分实际通过（2026-12-06）
+
+固定 646c71d9be543c15e3e38020f955de649b85e802 [CI 47551939240](https://github.com/ripotala2024/wcp-service/actions/runs/47551939240) / job145773396637 attempt1 completed/success，原始日志 Maven BUILD SUCCESS，36+52+62 Java、ORDINARY-DAG-DIFFERENTIAL PASS 4437 assertions / 35 cases、6 Node 全部通过。普通16节点、0–8位、逐项基数/未舍入/金额/状态/依赖、受控合计、计0与不计，作者语料与原独立 JDK-only 核一致；非真实源或行业金标。
+
+### 74.2. 普通参考精确宽中间值与输出预算（预备，未验证）
+
+复核发现此前通用表达式64整数位/48小数位/112精度预算对已有普通B/M(64/48)与百分数(16/8)范围可能误拒合法58位精确乘积及宽中间值；不截断或提早舍入。DAG-3 新增明确独立普通内部预算96/64/160，保留默认通用预算、普通外部输入契约及每节点最终80总精度限制，计划指纹包含预算版本，默认执行器拒绝宽预算计划。普通范围内高精度/宽金额、超过原输出限额的双实现拒绝、计取状态及错基数角色等反例已编写，待原生CI，NOT_RUN。非实际行业精度决定，不接管正式核价。
+
+### 74.3. 普通精确宽中间值专项实际通过（2026-12-06）
+
+固定 46793b8e78ec364426eaefec6630d489ea39018a [47552227446](https://github.com/ripotala2024/wcp-service/actions/runs/47552227446) job145774289707 attempt1 completed/success；原始日志36+52+67 Java、4696断言/37普通差分样本、6 Node，含58位精确乘积、宽合法金额、原80精度最终限额拒绝、默认预算拒绝普通宽计划、非法计取状态。保留通用默认预算、不修改正式宿主，非行业精度批准。
+
+### 75. 全26费用行的显式范围与源绑定图编译（预备，未验证）
+
+实际固定源元数据统计：26费行，计算标志0:1/1:25，可编辑0:23/1:3，4行非空重算序1–4，其余22空；原17非空公式、9空。仅观测不推断执行/排序。新增独立授权本地 review-fee-graph：模板绑定全部26行源ID、原字段及行SHA、源树；默认UNREVIEWED，明确范围、精度策略及行审阅引用，独立INPUT，逐行EXCLUDED/EXTERNAL_VALUE/MANUAL_AMOUNT/TREE_SUM/DIRECT_FORMULA/RATE_ON_BASIS。直式必须复用原17行绑定审阅结果，非直式原表达式需显式非直式审阅；树汇总仅明确完整未排除直接计算子项，不推断缺项0或按flag/旧顺序执行。双TSV精确摘要、源指纹进入计划；有界stdin原生 Java 仅编译全图、角色/闭环/树/指纹/预算检验，返回聚合和计划SHA，不实际计算或输出原数据。任何待审非零，机械编译并非审批、实际专业精度或重算策略核定。作者6行原生桥接反例待CI，NOT_RUN，真实授权目录与审阅清单未取得。独立预备不接正式宿主。
+
+### 75.1. 真实源形态复核发现根哨兵冲突及修复（2026-12-06）
+
+固定 0b90d5dc784f9f17c47374eecd8eb511dad5f201 [CI 47552656790](https://github.com/ripotala2024/wcp-service/actions/runs/47552656790) job145775639739 attempt1 Maven Central HTTP429，未到Java/Node；保留失败。另对固定真实费用 blob 执行原样 V8 CSV/行校验纯函数，初版 GRAPH_SOURCE_ROW_IDENTITY 拒绝；诊断确认26源行中1个实际 feeId=0 根行（非空表达式、基数类型0），10行 parent=0、1行 parent空，其他身份/字段形态与唯一性检查无异常。沿用 §67 已有0/空父根哨兵的结构解释，允许实际0号根身份、禁止将 parent=0 当成0号行的子边，TREE_SUM无明确非根直接子项拒绝。新增作者0号根反例；不擅自决定实际0号费项的执行语义。修复候选待实际专用CI与真实源纯函数复核。
+
+### 75.2. 完整图源检查与专用原生测试闭合（2026-12-06）
+
+固定候选 e2f1197aa3249036c901a1819171710674d4530e [CI 47552901309](https://github.com/ripotala2024/wcp-service/actions/runs/47552901309)：attempt1 job145776402125 Maven Central HTTP429，未进入Java/Node；attempt2 [job145776927993](https://github.com/ripotala2024/wcp-service/actions/runs/47552901309/job/145776927993) 原始 checkout精确SHA、Maven BUILD SUCCESS、36+52+67+4696 Java（普通差分37组）、12 Node（6原绑定+6完整图，含0号根哨兵、实际Java编译、树边/陈旧/缺失/非法绑定等反例）全部PASS。固定真实费用 blob 9bafefab7df33259a04827e19f9a5588c8c9e065 已由 connector 读取9426 UTF8字节，隔离V8执行本候选原样 parseCsv/rowsFromFeeSource/template/prepareGraph 与原绑定纯函数（独立SHA256已知向量测试通过），26条行投影摘要唯一，26行/17原式均待审，PENDING_GRAPH_REVIEW，未产生Java编译payload；见 [coastal-fee-graph-source-observation.json](evidence/coastal-fee-graph-source-observation.json)。非真实原生文件读取、专家绑定或行业执行，不得从形态验证推导金额。
+
+### 76. 独立表达式与规则图参考模块纳入实施候选（待验证）
+
+本轮将已经固定专项验证的 e2f1197aa3249036c901a1819171710674d4530e 的 backend/expression-reference 17个文件按原Git blob SHA纳入实施分支；核对其3个既有依赖 OrdinaryFeeReference.java、reference-import.mjs、coastal-fee-source-audit.mjs 在父实施候选与预备候选 blob完全一致。保留独立Maven/JDK21探针、固定QLExpress 4.1.4、默认通用数字预算及显式普通参考宽中间值预算、真实授权双清单离线编译入口。增加独立路径触发CI覆盖实施Push/PR，Maven依赖缓存减少反复限流，不改变原foundation三job/业务内核/JDK-only边界、JEECG宿主依赖、API、DB、UI、采用或正式出具能力；不提交实际源数据、已审阅清单或跨库CI凭据。新组合候选必须重新核对其自身的foundation与expression参考CI；不继承专项预备PASS。真实行业规则适用性、费率选择、精度、旧重算/专业分派、完整G05独立黄金、真实源原生验证、完整视觉/辅助技术、正式独立审查、分支保护与生产信任仍阻塞。D-041、AD-002 PROPOSED、Draft保持；不批准正式dev-verify/ship。
