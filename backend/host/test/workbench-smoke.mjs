@@ -62,9 +62,17 @@ try {
   await page.getByRole('button',{name:'计算历史',exact:true}).click();
   await page.getByRole('button',{name:'查看修订 2 过程'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="trace-total"]')?.textContent==='385.00');pass('FROZEN_TRACE');
-  await signIn(page,'wcp_mvp_a','91001');await openProject();
+  await signIn(page,'wcp_mvp_a','91001');
+  console.log('WCP-WORKBENCH STEP REOPEN_PROJECT');
+  await openProject();
+  console.log('WCP-WORKBENCH STEP REOPEN_SECTION_OPTION');
   await page.getByRole('option',{name:sectionName,exact:true}).waitFor({state:'attached'});
-  await page.getByLabel('单位工程',{exact:true}).selectOption({label:sectionName});
+  console.log('WCP-WORKBENCH STEP REOPEN_SECTION_SELECT');
+  // The native select has an accessible combobox name; getByLabel exact text also
+  // includes nested option text in Playwright. Exercise the same user selection.
+  const selection=await page.getByRole('combobox',{name:'单位工程',exact:true}).selectOption({label:sectionName});
+  assert.equal(selection.length,1);assert.ok(selection[0]);
+  console.log('WCP-WORKBENCH STEP REOPEN_RESULT');
   await total('396.00');pass('REOPEN_RESULT_FROM_DB');
   await page.getByRole('button',{name:'造价书',exact:true}).click();
   assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'250');pass('REOPEN_INPUT_FROM_DB');

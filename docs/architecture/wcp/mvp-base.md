@@ -406,3 +406,11 @@ POST /api/v1/sections/{sectionId}/calculations 严格 commandId/expectedRevision
 按固定原型 PAGE-projects/book/glj/fee 及 EVENT-open-book/adopt-item/change-price/change-rate，增加真实项目入口、单位工程创建与重开、固定配置读取、定额查询和套用、造价书数量、工料机采用价、施工取费、保存与计算、结果状态和历史追踪。候选为基础 HTML 表格的高密度工作台，尚未接入 VTable、换算、完整树、全部原型页面和报表，不宣称视觉验收。新增 GET /api/v1/sections/{sectionId}/calculations，按真实授权读取最多 100 条运行，当前有效结果优先；无权与不存在统一拒绝。查询只读、旧 runId 仍可直接查询。
 
 页面金额来自真实 API，不在浏览器复制计算算法；未保存输入明确标记，核价及套额在有未保存变更时禁用；明确拒绝可修正，网络/5xx 不确定命令保存原请求、同 commandId 重试，切换/退出有草稿确认。当前只在内存保留草稿与令牌，尚未实现跨刷新持久草稿、自动保存、完善冲突合并、正式独占编辑或生产信任。并行读取检查工程与输入修订，非完整一致性快照 API。新增实际 Chromium 工作台回放：创建单位工程、套额、保存、385.00、改价、STALE、396.00、历史 385.00、重开恢复数量/结果/历史及真实 DB 行数；保留旧测试。新增候选尚未运行，NOT_RUN；ready 保持 503。D-041、AD-002、Draft、行业金标与 Harness 最终门禁不变。
+
+## 24. 造价工作台首轮浏览器复测失败及定位器修复（2026-12-05）
+
+固定候选 `e81d77ba02310e34a20cc27649d8d03e62aab3f4` 的 [push CI 47489064660](https://github.com/ripotala2024/wcp-service/actions/runs/47489064660) / job 145577391648 与 [PR CI 47489069735](https://github.com/ripotala2024/wcp-service/actions/runs/47489069735) / job 145577407150 均 core/frontend success、candidate-host-runtime failure。原始日志实际确认候选宿主真实启动、65 项计算 HTTP 及持久化检查、原 10 项 Chromium 与数据库检查通过。新增工作台两次均按顺序通过登录、创建工程、套额、输入保存、385.00、改价使结果失效、396.00、历史 385.00、重新登录，共 9 项；随后分别于 06:32:34Z / 06:33:26Z 出现 TimeoutError，exit 1，未取得 REOPEN_RESULT_FROM_DB、REOPEN_INPUT_FROM_DB、REOPEN_HISTORY_FROM_DB、NO_PERSISTED_SESSION、工作台最终 DB 数量及后续恢复/停止的完整证据。不得标为全链 PASS。
+
+定位：按超时场景保留候选来源及三项可证伪假设：H1 重开时精确 label 定位器因原生 select 内嵌 option 文本不匹配；H2 项目或单位工程目录在重开时未返回；H3 已持久化结果未被重新读取为当前。实际最小浏览器复现（本地 Python Playwright 1.57.0，Chromium 144.0.7559.96，无真实数据、非 CI 锁定 Playwright 1.56.1）：以 Workbench 中同构 label/select/option 结构，选项 role 计数 1，原 getByLabel('单位工程', exact=True) 计数 0，select_option 在 1000ms TimeoutError（RED）；保持 DOM/选项不变，仅改 getByRole('combobox', name='单位工程', exact=True)，计数 1、select_option 返回 ['123'] 且实际选中值 '123'（GREEN）。本地因果探针确认 H1 的定位器缺陷，实际原 CI 超时行未记录，故 H2/H3 仍须完整原路径复测，不把局部探针当作业务恢复证明。
+
+本次最小修复仅改 workbench-smoke.mjs 的定位器，保留原选择目标及 396.00、工程量、历史、会话与真实 DB 断言；增加不含用户输入、凭据或响应正文的 REOPEN_PROJECT/REOPEN_SECTION_OPTION/REOPEN_SECTION_SELECT/REOPEN_RESULT 步骤标记，避免再次只看到笼统超时。没有修改业务代码、数据库、算法、依赖或测试期望，没有扩大超时。新候选待实际 CI 复测，完整 dev-debug/v2 机械回执、原生契约复验、独立冷评审仍未完成。草稿持久化与冲突恢复不在本次修复中叠加，待首条浏览器链门禁通过再接入。D-041/AD-002 不变；Draft 未合并，readiness 503，真实行业 AC-14 未通过。
