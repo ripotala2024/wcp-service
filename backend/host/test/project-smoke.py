@@ -69,4 +69,23 @@ mark("SAME_TENANT_UNGRANTED",ids(other,91001)==set())
 mark("VIEWER_UNGRANTED",ids(viewer,91001)==set())
 for path in ["/jeecg-boot/sys/user/register","/jeecg-boot/jmreport/list","/jeecg-boot/actuator/env","/jeecg-boot/api/v1/projects"]:
     deny("EDGE_DENY_"+path,call(path,token=a,tenant=91001),(403,))
+# Only the disposable CI DB is mutated, after the original positive and negative tests.
+def fixture_sql(statement):
+    subprocess.run(["docker","exec","-i","-e","MYSQL_PWD","wcp-mvp-mysql","mysql","-uroot","jeecg-boot"],input=statement,text=True,check=True,stdout=subprocess.DEVNULL)
+# Test revocation before replay: membership, operation permission and project grant are rechecked.
+fixture_sql("DELETE FROM wcp_project_grant WHERE tenant_id=91001 AND user_id='wcp_mvp_a' AND project_id='"+str(uuid.UUID(first["id"]))+"';")
+deny("REVOKED_GRANT_REPLAY",create(a,91001,"same","Synthetic A project"),(403,))
+mark("REVOKED_PROJECT_HIDDEN",ids(a,91001)=={x["id"]})
+fixture_sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+str(uuid.UUID(first["id"]))+"','wcp_mvp_a');")
+fixture_sql("DELETE FROM sys_role_permission WHERE role_id='wcp_mvp_role_a' AND permission_id='wcp_mvp_create';")
+deny("REVOKED_ROLE_REPLAY",create(a,91001,"same","Synthetic A project"),(403,))
+fixture_sql("INSERT INTO sys_role_permission(id,role_id,permission_id) VALUES('wcp_mvp_role_a_create','wcp_mvp_role_a','wcp_mvp_create');")
+fixture_sql("UPDATE sys_user_tenant SET status='0' WHERE user_id='wcp_mvp_a' AND tenant_id=91001;")
+deny("REVOKED_MEMBERSHIP_REPLAY",create(a,91001,"same","Synthetic A project"),(401,403))
+fixture_sql("UPDATE sys_user_tenant SET status='1' WHERE user_id='wcp_mvp_a' AND tenant_id=91001;")
+# Invalidate a real token's server-side session key, equivalent to cache session expiry.
+# Never print or pass the token on a subprocess command line.
+deleted=subprocess.check_output(["docker","exec","-i","wcp-mvp-redis","redis-cli","-x","DEL"],input="prefix_user_token:"+b,text=True).strip()
+mark("SESSION_CACHE_REMOVED",deleted=="1")
+deny("EXPIRED_SESSION",call(PATH,token=b,tenant=91002),(401,403))
 print("WCP-PROJECT TOTAL",count,"assertions",flush=True)
