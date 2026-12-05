@@ -518,3 +518,9 @@ V007 新增独立 `wcp_reference_snapshot`，以企业、参考配置、定额�
 固定父候选 `d8725e021e0bb15284a531b46ee4d86d3bf9d5e6` 的 [push 47502700675](https://github.com/ripotala2024/wcp-service/actions/runs/47502700675) / [PR 47502705512](https://github.com/ripotala2024/wcp-service/actions/runs/47502705512) 三 job 均 success；frontend job 145620064099 / 145620079185 实际日志确认 152 条固定声明诊断匹配、应用 strict typecheck、vite 正式 build、锁不变，未宣称完整 vendor 声明通过。原始 host job 145620063794 / 145620079126 各 301 HTTP/集成、54 Chromium、VTable 真实 canvas/草稿联动、SYNTHETIC_FIRST_LOOP_PASS、四张截图工件上传；未进行原型视觉比对。§34 的兼容例外保留供独立评审。
 
 本轮在 VTable 工程量列实际双击触发，以单元格相对矩形定位 React 控制的原生输入覆盖层；不使用 canvas 数值转换、不新建保存逻辑、每次编辑经现有 draft/journal 即时记录。Enter/失焦关闭覆盖层，Escape 恢复本次编辑前的精确字符串；零与空值保留，非法输入明确标识但与原原生编辑一致由服务端校验拒绝，不声称本地非法值不会进入草稿。待确认命令/冲突/忙碌时拒绝打开或修改，滚动/列宽/容器变化关闭覆盖层并保留草稿，不在编辑期间重置 canvas 记录。多格粘贴、列树变更、价格 canvas 编辑、换算与 IME 完整专项仍未开放/未验。新增 Chromium 真实双击、精确草稿、Escape、Enter、保存前 journal 及沿原 API 回放 385/396 的断言；保持既有 DB 计数及所有回归。新候选待实际 CI，不提前标记 PASS。D-041、AD-002 PROPOSED、Draft 保持；真实行业完整导入、AC-14、原生 Harness 与独立 review 未闭合。
+
+## 36. 工程量编辑实测闭合与工料机单价专业表格候选（2026-12-05）
+
+固定父候选 `7f05ff53081bbe16eec982454d87cf39af847957` 的 [push 47503292021](https://github.com/ripotala2024/wcp-service/actions/runs/47503292021) / [PR 47503295937](https://github.com/ripotala2024/wcp-service/actions/runs/47503295937) 三 job 均 success；原始 host job 145621893897 / 145621906214 各 301 HTTP/集成、57 Chromium，实际工程量双击、journal、Enter、Escape、两表格共享、385/396 真实保存与回归、SYNTHETIC_FIRST_LOOP_PASS。截图工件 15925148458 / 15926220499 上传；尚未实际视觉比对。
+
+本轮将已验证的 VTable 单格输入覆盖层抽成共用 DecimalGrid，新增工料机单价专业模式及原可访问价格表回退，按真实资源实例 ID 而非资源名称或类型更新同一草稿，保留标准耗量/基价只读、采用价单格双击和键盘确认/撤销。增加采用价格列单列纵向多行剪贴板粘贴：按当前资源顺序与起始实例定位，保留十进制字符串及空缺/零值，拒绝多列、非法数值、越界、超过100条或合并后超服务端100条变更，整批先验证并成功写本地 journal 后再应用，不直接保存或核价；原有手动保存、修订及权限保护不变。暂不聚合不同实例为统一价格、不支持多列范围/树/换算/批量撤销或完整 IME。新增真实 Chromium 单格价格改32并执行既有保存/396核价、真实系统剪贴板非法批量拒绝、精确字符串批量草稿及恢复回退，避免额外数据库写入；新增专业价格表截图。新候选待 CI，不提前签发 PASS。D-041、AD-002 PROPOSED、Draft 保持不变；真实行业完整导入、AC-14、原生 Harness、独立评审与视觉仍未闭合。

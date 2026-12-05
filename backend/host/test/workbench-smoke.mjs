@@ -76,9 +76,64 @@ try {
   await page.getByRole('button',{name:'保存输入'}).click();await status('已保存');pass('REAL_SAVE');
   await page.getByRole('button',{name:'执行计算'}).click();await total('385.00');pass('REAL_CALC_385');
   await page.getByRole('button',{name:'工料机单价',exact:true}).click();
-  await page.getByLabel('采用价格 1 MATERIAL',{exact:true}).fill('32');
+  await page.getByRole('button',{name:'专业价格表',exact:true}).click();
+  const priceCanvas=page.getByTestId('professional-price-grid').locator('canvas').first();
+  await priceCanvas.waitFor({state:'visible'});
+  const priceBounds=await priceCanvas.boundingBox();assert.ok(priceBounds&&priceBounds.width>795);
+  const resourceSelect=page.getByLabel('专业表格资源',{exact:true});
+  const resourceOptions=await resourceSelect.locator('option').allTextContents();
+  const materialIndex=resourceOptions.findIndex(v=>v.includes('MATERIAL'));assert.ok(materialIndex>=0);
+  async function openPriceCell(row){
+    const bounds=await priceCanvas.boundingBox();assert.ok(bounds&&bounds.width>795);
+    await page.mouse.dblclick(bounds.x+732,bounds.y+44+28*row);
+    const input=page.getByTestId('vtable-price-editor');await input.waitFor({state:'visible'});return input;
+  }
+  let priceCell=await openPriceCell(materialIndex);
+  assert.equal(await priceCell.inputValue(),'30');
+  await priceCell.fill('32');await priceCell.press('Enter');await priceCell.waitFor({state:'detached'});
+  assert.equal(await page.getByLabel('专业表格采用价格',{exact:true}).inputValue(),'32');
+  const priceJournal=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:draft:v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
+  assert.equal(priceJournal.length,1);assert.ok(priceJournal[0].changes.some(c=>c.type==='SET_PRICE'&&c.value==='32'));
+  await page.getByRole('button',{name:'可访问价格表',exact:true}).click();
+  assert.equal(await page.getByLabel('采用价格 1 MATERIAL',{exact:true}).inputValue(),'32');pass('VTABLE_PRICE_DIRECT_EDIT_JOURNAL');
   await page.getByRole('button',{name:'保存输入'}).click();await status('已保存');await total('—');pass('STALE_AFTER_SAVE');
   await page.getByRole('button',{name:'执行计算'}).click();await total('396.00');pass('REAL_RECALC_396');
+  await page.getByRole('button',{name:'专业价格表',exact:true}).click();
+  await screenshot('professional-price-1440');
+  // Browser clipboard: paste into the real in-cell editor, not direct React state.
+  await context.grantPermissions(['clipboard-read','clipboard-write']);
+  const initialPrices=[];
+  const resourceIds=await resourceSelect.locator('option').evaluateAll(options=>options.map(o=>o.value));
+  assert.equal(resourceIds.length,3);
+  for(let n=0;n<resourceOptions.length;n++){
+    await resourceSelect.selectOption({index:n});
+    initialPrices.push(await page.getByLabel('专业表格采用价格',{exact:true}).inputValue());
+  }
+  priceCell=await openPriceCell(0);
+  await page.evaluate(()=>navigator.clipboard.writeText('1\ninvalid\n3'));
+  await priceCell.press('Control+v');
+  await page.getByTestId('vtable-paste-error').waitFor({state:'visible'});
+  assert.equal(await priceCell.inputValue(),initialPrices[0]);await total('396.00');
+  assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);
+  await page.evaluate(()=>navigator.clipboard.writeText('1\t2\n3\t4'));
+  await priceCell.press('Control+v');
+  await page.getByTestId('vtable-paste-error').waitFor({state:'visible'});
+  assert.equal(await priceCell.inputValue(),initialPrices[0]);await total('396.00');
+  assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:draft:v1:')).length),0);
+  pass('VTABLE_PRICE_INVALID_PASTE_ATOMIC_REJECT');
+  await page.evaluate(()=>navigator.clipboard.writeText('0\n1.25\n2.00000001'));
+  await priceCell.press('Control+v');await priceCell.waitFor({state:'detached'});await total('—');
+  const batch=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:draft:v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
+  assert.equal(batch.length,1);assert.deepEqual(batch[0].changes.filter(c=>c.type==='SET_PRICE').map(c=>[c.resourceInstanceId,c.value]),resourceIds.map((id,i)=>[id,['0','1.25','2.00000001'][i]]));
+  pass('VTABLE_PRICE_REAL_CLIPBOARD_BATCH_DRAFT');
+  // Restore original prices through the same real clipboard path; no extra DB write.
+  priceCell=await openPriceCell(0);
+  await page.evaluate(v=>navigator.clipboard.writeText(v),initialPrices.join('\n'));
+  await priceCell.press('Control+v');await priceCell.waitFor({state:'detached'});await total('396.00');
+  await page.getByRole('button',{name:'可访问价格表',exact:true}).click();
+  assert.equal(await page.getByLabel('采用价格 1 MATERIAL',{exact:true}).inputValue(),'32');
+  assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);pass('VTABLE_PRICE_BATCH_RESTORE_AND_FALLBACK');
   await page.getByRole('button',{name:'计算历史',exact:true}).click();
   await page.getByRole('button',{name:'查看修订 2 过程'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="trace-total"]')?.textContent==='385.00');pass('FROZEN_TRACE');

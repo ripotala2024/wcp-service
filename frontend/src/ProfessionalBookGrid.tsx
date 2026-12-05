@@ -1,21 +1,52 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ListTable } from '@visactor/vtable';
 
 export type BookGridRow = {id:string;index:number;code:string;name:string;unit:string;basis:string;quantity:string};
 type CellEdit = {id:string;initial:string;left:number;top:number;width:number;height:number};
+export type PriceGridRow = {id:string;index:number;name:string;kind:string;unit:string;consumption:string;basePrice:string;price:string};
+type DecimalRow = {id:string;index:number;value:string};
 type Props = {rows:BookGridRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onQuantityChange:(id:string,value:string)=>void};
+type PriceProps = {rows:PriceGridRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onPriceChange:(id:string,value:string)=>void;onBatchChange:(updates:ReadonlyArray<{id:string;value:string}>)=>boolean};
+type GridProps = {rows:DecimalRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onValueChange:(id:string,value:string)=>void;mode:'quantity'|'price';onBatchChange?:PriceProps['onBatchChange']};
+const decimal=/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/;
+const bookColumns=[
+  {field:'index',title:'序号',width:50},
+  {field:'code',title:'定额编号',width:155},
+  {field:'name',title:'名称',width:240},
+  {field:'unit',title:'单位',width:80},
+  {field:'basis',title:'计量基数',width:100},
+  {field:'value',title:'工程量',width:125}
+];
+const priceColumns=[
+  {field:'index',title:'子目',width:50},
+  {field:'name',title:'资源名称',width:230},
+  {field:'kind',title:'类别',width:110},
+  {field:'unit',title:'单位',width:80},
+  {field:'consumption',title:'标准耗量',width:100},
+  {field:'basePrice',title:'标准基价',width:100},
+  {field:'value',title:'采用价格',width:125}
+];
+export function ProfessionalBookGrid({rows,onQuantityChange,...props}:Props){
+  const records=useMemo(()=>rows.map(r=>({...r,value:r.quantity})),[rows]);
+  return <ProfessionalDecimalGrid {...props} rows={records} mode="quantity" onValueChange={onQuantityChange}/>;
+}
+export function ProfessionalPriceGrid({rows,onPriceChange,...props}:PriceProps){
+  const records=useMemo(()=>rows.map(r=>({...r,value:r.price})),[rows]);
+  return <ProfessionalDecimalGrid {...props} rows={records} mode="price" onValueChange={onPriceChange}/>;
+}
 
 /**
  * VTable renders copies of the read model. A controlled in-cell DOM editor
  * writes the same React draft/journal as the accessible inputs, without
  * creating a second save path or relying on canvas numeric conversion.
  */
-export function ProfessionalBookGrid({rows,selectedId,onSelect,disabled,onQuantityChange}:Props) {
+function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChange,mode,onBatchChange}:GridProps) {
   const host=useRef<HTMLDivElement>(null);
   const table=useRef<ListTable|null>(null);
-  const latest=useRef({rows,selectedId,onSelect,disabled,onQuantityChange});
-  latest.current={rows,selectedId,onSelect,disabled,onQuantityChange};
+  const latest=useRef({rows,selectedId,onSelect,disabled,onValueChange,onBatchChange});
+  latest.current={rows,selectedId,onSelect,disabled,onValueChange,onBatchChange};
   const [editing,setEditing]=useState<CellEdit|null>(null);
+  const [pasteError,setPasteError]=useState('');
   const editor=useRef<HTMLInputElement>(null);
   const active=useRef<CellEdit|null>(null);
   function closeEditor(){active.current=null;setEditing(null);}
@@ -23,26 +54,19 @@ export function ProfessionalBookGrid({rows,selectedId,onSelect,disabled,onQuanti
     if(!host.current)return;
     const grid=new ListTable(host.current,{
       records:latest.current.rows.map(r=>({...r})),
-      columns:[
-        {field:'index',title:'序号',width:50},
-        {field:'code',title:'定额编号',width:155},
-        {field:'name',title:'名称',width:240},
-        {field:'unit',title:'单位',width:80},
-        {field:'basis',title:'计量基数',width:100},
-        {field:'quantity',title:'工程量',width:125}
-      ],
+      columns:mode==='quantity'?bookColumns:priceColumns,
       frozenColCount:2,defaultRowHeight:28,defaultHeaderRowHeight:30,
       widthMode:'standard',heightMode:'standard',
       keyboardOptions:{copySelected:true,pasteValueToCell:false}
     });
     table.current=grid;
     grid.on('click_cell',event=>{
-      const record=grid.getCellOriginRecord(event.col,event.row) as BookGridRow|undefined;
+      const record=grid.getCellOriginRecord(event.col,event.row) as DecimalRow|undefined;
       if(record&&latest.current.rows.some(r=>r.id===record.id))latest.current.onSelect(record.id);
     });
     grid.on('dblclick_cell',event=>{
-      if(latest.current.disabled||event.col!==5||event.row<1||active.current)return;
-      const record=grid.getCellOriginRecord(event.col,event.row) as BookGridRow|undefined;
+      if(latest.current.disabled||event.col!==(mode==='quantity'?5:6)||event.row<1||active.current)return;
+      const record=grid.getCellOriginRecord(event.col,event.row) as DecimalRow|undefined;
       const source=latest.current.rows.find(r=>r.id===record?.id);
       if(!source||!host.current)return;
       const rect=grid.getCellRangeRelativeRect({col:event.col,row:event.row});
@@ -50,9 +74,9 @@ export function ProfessionalBookGrid({rows,selectedId,onSelect,disabled,onQuanti
       const width=Math.min(rect.right,host.current.clientWidth)-left;
       const height=Math.min(rect.bottom,host.current.clientHeight)-top;
       if(width<30||height<16)return;
-      const cell={id:source.id,initial:source.quantity,left,top,width,height};
+      const cell={id:source.id,initial:source.value,left,top,width,height};
       latest.current.onSelect(source.id);
-      active.current=cell;setEditing(cell);
+      setPasteError('');active.current=cell;setEditing(cell);
     });
     // Inputs are journaled as they change. Close an overlay if its geometry
     // changes; the value is not lost when scrolling/resizing or changing tabs.
@@ -61,7 +85,7 @@ export function ProfessionalBookGrid({rows,selectedId,onSelect,disabled,onQuanti
     const observer=new ResizeObserver(()=>{if(active.current)closeEditor();});
     observer.observe(host.current);
     return()=>{observer.disconnect();active.current=null;table.current=null;grid.release();};
-  },[]);
+  },[mode]);
   useEffect(()=>{
     if(!editing)table.current?.setRecords(rows.map(r=>({...r})));
   },[rows,editing]);
@@ -77,20 +101,36 @@ export function ProfessionalBookGrid({rows,selectedId,onSelect,disabled,onQuanti
     if(editing&&(disabled||!rows.some(r=>r.id===editing.id)))closeEditor();
   },[disabled,rows,editing]);
   const editedRow=editing?rows.find(r=>r.id===editing.id):undefined;
-  const invalid=editedRow!==undefined&&editedRow.quantity!==''&&!/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/.test(editedRow.quantity);
+  const invalid=editedRow!==undefined&&editedRow.value!==''&&!decimal.test(editedRow.value);
   return <div className="professional-grid-frame">
-    <div className="professional-grid-host" data-testid="professional-book-grid" ref={host} aria-label="VTable 专业造价书"/>
-    {editing&&editedRow&&<input ref={editor} data-testid="vtable-quantity-editor" className="vtable-cell-editor" type="text"
-      aria-label={'专业表格单元格工程量 '+editedRow.index} aria-invalid={invalid}
+    <div className="professional-grid-host" data-testid={mode==='quantity'?'professional-book-grid':'professional-price-grid'} ref={host} aria-label={mode==='quantity'?'VTable 专业造价书':'VTable 工料机单价'}/>
+    {pasteError&&<p role="alert" className="warning" data-testid="vtable-paste-error">{pasteError}</p>}
+    {editing&&editedRow&&<input ref={editor} data-testid={mode==='quantity'?'vtable-quantity-editor':'vtable-price-editor'} className="vtable-cell-editor" type="text"
+      aria-label={(mode==='quantity'?'专业表格单元格工程量 ':'专业表格单元格采用价格 ')+editedRow.index} aria-invalid={invalid}
       title={invalid?'请输入非负十进制数（整数最多16位，小数最多8位）':'Enter 完成，Escape 撤销本次编辑'}
       inputMode="decimal" maxLength={128} disabled={disabled}
       style={{left:editing.left+1,top:editing.top+1,width:editing.width,height:editing.height}}
-      value={editedRow.quantity} onChange={e=>{if(!disabled)onQuantityChange(editing.id,e.target.value);}}
+      value={editedRow.value} onChange={e=>{if(!disabled){setPasteError('');onValueChange(editing.id,e.target.value);}}}
+      onPaste={e=>{
+        const raw=e.clipboardData.getData('text/plain');
+        if(!/[\r\n\t]/.test(raw))return;
+        e.preventDefault();
+        if(disabled||mode!=='price'||!onBatchChange){setPasteError('当前仅支持采用价格列的纵向批量粘贴。');return;}
+        const text=raw.replace(/\r\n?/g,'\n').replace(/\n$/,'');
+        const values=text.split('\n');
+        const start=rows.findIndex(r=>r.id===editing.id);
+        if(raw.length>15000||text.includes('\t')||values.length>100||start<0||start+values.length>rows.length||values.some(v=>v!==''&&!decimal.test(v))){
+          setPasteError('粘贴已拒绝：仅允许单列非负十进制数或空值，且不得超出当前资源行或100条变更。');return;
+        }
+        const updates=values.map((value,i)=>({id:rows[start+i].id,value}));
+        if(!onBatchChange(updates)){setPasteError('粘贴未应用：请检查当前编辑状态、变更数量及本地存储。');return;}
+        setPasteError('');closeEditor();
+      }}
       onBlur={closeEditor}
       onKeyDown={e=>{
         if(e.nativeEvent.isComposing)return;
         if(e.key==='Enter'){e.preventDefault();e.stopPropagation();closeEditor();}
-        else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!disabled)onQuantityChange(editing.id,editing.initial);closeEditor();}
+        else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!disabled)onValueChange(editing.id,editing.initial);closeEditor();}
       }}
     />}
   </div>;
