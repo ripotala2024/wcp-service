@@ -683,6 +683,10 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 
 边缘诊断首次候选 `a3bb3462a212e1e62f9d8a92e425711513b01b81` 的 push [47534981862](https://github.com/ripotala2024/wcp-service/actions/runs/47534981862) / PR [47534986588](https://github.com/ripotala2024/wcp-service/actions/runs/47534986588) 的 core 在 bash -n 均 exit 2：替换程序把正则结尾的美元号与单引号解释为替换元字符，损坏 cleanup 片段。保留原失败日志（core 145720288521 / 145720302934），基于固定父版原脚本重新插入字面量并做原文本还原比对，其他部分保持不变。已知语法无效的候选无需继续其宿主运行，后续以新候选双轮实测为准。
 
-### 58. 项目显式范围冻结批次（预备候选，未验证）
+### 57.1. 汇总预览双轮修复验收（2026-12-05）
 
-基于 9b4fa486 独立准备 V009，不覆盖项目汇总预览双轮 CI。冻结批次仅为 SYNTHETIC_FROZEN_SCOPE，issueAllowed 恒为 false，不产生项目总造价或当前成果指针。POST /api/v1/projects/{projectId}/summary-batches 接受 commandId 和有序 members（sectionId、runId）；同项目、租户、用户、commandId 与有序范围匹配才返回原批次，范围冲突拒绝。先锁授权项目与 grant，READ_COMMITTED 获取单条 SQL 的当前工程范围及精确运行快照，原子写入批次及成员；此语义是读取时点冻结，不承诺随后仍为当前核价。历史 GET 列表最多100项、hasMore 显示是否截断，详情只读持久化快照，重新核价或输入失效不得改变历史。成员保存名称、精确两位小数文本、输入修订、配置、价率及定额资源规则引擎构建版本；复合外键禁止跨企业/项目/工程引用。冻结使用已有创建权限与项目授权；读仍需当前读权限和 grant。预览与 XLSX 后续以同一批次详情为输入，不回读当前工程价格。V009、HTTP 回归（并发重放、冲突、权限、失效历史、DB 精确计数）尚未实测；未提升正式计价或行业验收状态。
+固定候选 9b4fa4867216bfbf6948c9a344f62e4c2c5491b7：Push [47535122707](https://github.com/ripotala2024/wcp-service/actions/runs/47535122707) 与 PR [47535127645](https://github.com/ripotala2024/wcp-service/actions/runs/47535127645) attempt 2 均 completed/success，core、frontend、candidate-host-runtime 均通过。原始宿主日志 145720800082 / 145721520579 各469 HTTP/集成断言（汇总62）、108 Chromium（汇总6），大请求100/101项边界、宿主停止和卷清理均 PASS。PR attempt 1 宿主编译因 Maven Central HTTP 429 失败，保留 [原日志](https://github.com/ripotala2024/wcp-service/actions/runs/47535127645/job/145720815527)，不跳过门禁。早期 a3bb346 脚本转义失败亦保留；仅确认修复后的双轮通过，不将环境加固推断为唯一根因。证据见 [verification-9b4fa48.json](evidence/verification-9b4fa48.json)。合成预览阶段关闭，真实行业验收仍未关闭。
+
+### 58. 项目显式范围冻结批次（实施候选，未验证）
+
+基于已双轮通过的 9b4fa486 独立准备 V009，现纳入实施分支的新候选验证。冻结批次仅为 SYNTHETIC_FROZEN_SCOPE，issueAllowed 恒为 false，不产生项目总造价或当前成果指针。POST /api/v1/projects/{projectId}/summary-batches 接受 commandId 和有序 members（sectionId、runId）；同项目、租户、用户、commandId 与有序范围匹配才返回原批次，范围冲突拒绝。先锁授权项目与 grant，READ_COMMITTED 获取单条 SQL 的当前工程范围及精确运行快照，原子写入批次及成员；此语义是读取时点冻结，不承诺随后仍为当前核价。历史 GET 列表最多100项、hasMore 显示是否截断，详情只读持久化快照，重新核价或输入失效不得改变历史。成员保存名称、精确两位小数文本、输入修订、配置、价率及定额资源规则引擎构建版本；复合外键禁止跨企业/项目/工程引用。冻结使用已有创建权限与项目授权；读仍需当前读权限和 grant。预览与 XLSX 后续以同一批次详情为输入，不回读当前工程价格。V009、HTTP 回归（并发重放、冲突、权限、失效历史、DB 精确计数）尚未实测；未提升正式计价或行业验收状态。
