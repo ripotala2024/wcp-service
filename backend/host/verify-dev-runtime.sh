@@ -8,9 +8,12 @@ jar=$(find "$upstream/jeecg-boot/jeecg-module-system/jeecg-system-start/target" 
 test -f "$jar"
 work=$(mktemp -d)
 pid=
+mysql_id=
+redis_id=
 cleanup() {
   if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
-  docker rm -f wcp-mvp-mysql wcp-mvp-redis >/dev/null 2>&1 || true
+  if [[ -n "$mysql_id" ]]; then docker rm -f "$mysql_id" >/dev/null 2>&1 || true; fi
+  if [[ -n "$redis_id" ]]; then docker rm -f "$redis_id" >/dev/null 2>&1 || true; fi
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -25,8 +28,8 @@ export MYSQL_ROOT_PASSWORD WCP_APP_PASSWORD WCP_SIGNATURE_SECRET
 export MYSQL_PASSWORD="$WCP_APP_PASSWORD"
 export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
 export WCP_MYSQL_PORT=13306 WCP_REDIS_PORT=16379 WCP_HTTP_PORT=18080 WCP_UPLOAD_DIR="$work/upload"
-docker run -d --name wcp-mvp-mysql -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD -e MYSQL_DATABASE=jeecg-boot -e MYSQL_USER=wcp_app -e MYSQL_PASSWORD "$mysql_image"
-docker run -d --name wcp-mvp-redis -p 127.0.0.1:16379:6379 "$redis_image"
+mysql_id=$(docker run -d --name wcp-mvp-mysql --label wcp.disposable=true -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD -e MYSQL_DATABASE=jeecg-boot -e MYSQL_USER=wcp_app -e MYSQL_PASSWORD "$mysql_image")
+redis_id=$(docker run -d --name wcp-mvp-redis --label wcp.disposable=true -p 127.0.0.1:16379:6379 "$redis_image")
 mysql() { docker exec -i -e MYSQL_PWD wcp-mvp-mysql mysql -uroot --batch --skip-column-names --default-character-set=utf8mb4 "$@"; }
 wait_mysql() {
   for i in {1..90}; do if mysql -e 'SELECT 1' 2>/dev/null | grep -qx 1; then return; fi; sleep 1; done
