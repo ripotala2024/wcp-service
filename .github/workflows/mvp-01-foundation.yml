@@ -65,7 +65,7 @@ jobs:
           git diff --exit-code -- package-lock.json
   candidate-host-runtime:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -92,5 +92,15 @@ jobs:
           if grep -F 'SeedProjects.class' /tmp/wcp-jar-entries.txt; then exit 1; fi
           sha256sum "$jar"
           echo "Candidate host compile passed; runtime tested separately below."
-      - name: Verify disposable MySQL Redis migration startup and probes
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Install locked web dependencies and isolated browser test tool
+        run: |
+          set -euo pipefail
+          npm ci --prefix frontend --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/wcp-browser" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/wcp-browser/node_modules/playwright/cli.js" install --with-deps chromium
+          echo "WCP_PLAYWRIGHT_MODULE=$RUNNER_TEMP/wcp-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Verify disposable MySQL Redis migration startup API and browser
         run: bash backend/host/verify-dev-runtime.sh upstream
