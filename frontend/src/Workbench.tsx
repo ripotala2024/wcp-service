@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { useConfirmation } from './ConfirmationDialog';
 import { ProfessionalBookGrid, ProfessionalPriceGrid, ProfessionalFeeGrid } from './ProfessionalBookGrid';
@@ -20,6 +20,14 @@ type Trace = { run: Run; items: { itemId: string; quotaId:string; unit:string; q
 type Draft = { quantities: Record<string,string>; prices: Record<string,string>; feeState: string; rate: string };
 type Pending = { kind: string; path: string; method: string; body: string };
 type Envelope<T> = { data?: T; error?: { code?: string; runId?: string } };
+const AUTO_SAVE_DELAY=1500;
+const decimal=/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/;
+const fraction=/^(?:0(?:\.\d{1,8})?|1(?:\.0{1,8})?)$/;
+function autoEligible(delta:Change[]) {
+  return delta.length>0&&delta.length<=100&&delta.every(c=>
+    c.type==='SET_RATE'?(c.state==='ENABLED'?typeof c.value==='string'&&fraction.test(c.value):c.value===null):
+    c.value===null||(typeof c.value==='string'&&decimal.test(c.value)));
+}
 class ApiError extends Error {
   constructor(readonly status: number, code: string) { super(code); }
 }
@@ -53,6 +61,20 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   const [storageWarning,setStorageWarning]=useState(false);
   const [needsRefresh,setNeedsRefresh]=useState(false);
   const confirmation=useConfirmation();
+  const [autoEnabled,setAutoEnabled]=useState(true);
+  const [autoHeld,setAutoHeld]=useState(false);
+  const [online,setOnline]=useState(navigator.onLine);
+  const [connectionEpoch,setConnectionEpoch]=useState(0);
+  const [composing,setComposing]=useState(false);
+  const running=useRef(false);
+  const lastSaveAttempt=useRef(0);
+  const workbenchRoot=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const down=()=>setOnline(false);
+    const up=()=>{setOnline(true);setConnectionEpoch(v=>v+1);};
+    window.addEventListener('offline',down);window.addEventListener('online',up);
+    return()=>{window.removeEventListener('offline',down);window.removeEventListener('online',up);};
+  },[]);
   const pp='/api/v1/projects/'+project.id+'/sections';
   const sp=section?'/api/v1/sections/'+section.id:'';
   async function api<T>(path:string,method='GET',body?:string):Promise<T> {
@@ -64,10 +86,11 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     return json.data;
   }
   async function guarded(fn:()=>Promise<void>) {
-    setBusy(true); setMessage('');
+    if(running.current)return;
+    running.current=true;setBusy(true); setMessage('');
     try { await fn(); } catch(err) {
       setMessage('未完成：'+(err instanceof Error?err.message:'UNKNOWN')+'。未确认的输入仍保留。');
-    } finally { setBusy(false); }
+    } finally { running.current=false;setBusy(false); }
   }
   async function projectLoad() {
     const [s,c]=await Promise.all([api<Section[]>(pp),api<Config[]>('/api/v1/standards/configurations')]);
@@ -117,6 +140,9 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     const mismatch=entry&&(entry.revision!==s.inputRevision||!restored)?entry:null;
     setSection(s);setItems(i);setInputs(v);setRuns(h);setQuotas(q);setLibraryMatches(q);setSearch('');setSelectedItemId(old=>i.some(row=>row.id===old)?old:i[0]?.id??null);setTrace(null);setReport(null);setNeedsRefresh(false);
     setConflict(mismatch);setPending(entry?.commandId?savePending(id,entry):null);
+    // Reopened journals need an explicit edit/resume or original-command
+    // confirmation; don't silently send a prior session's recovered draft.
+    setAutoHeld(Boolean(entry));lastSaveAttempt.current=connectionEpoch;
     setDraft(entry&&!mismatch&&restored?restored:initial);
     if(entry)setMessage(mismatch?'本地草稿修订与服务器不一致，请核对后处理':'已恢复本地未同步草稿');
     return {section:s,runs:h};
@@ -138,8 +164,8 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   }
   const dirty=changes().length>0;
   function edit(next:Draft) {
-    if(!section)return;
-    setDraft(next);
+    if(!section||running.current||pending||conflict||needsRefresh)return;
+    setAutoHeld(false);setDraft(next);
     const delta=changes(next);
     if(!localWrite(section.id,delta.length?{revision:section.inputRevision,changes:delta,commandId:null}:null))setMessage('本地草稿存储失败，请勿关闭页面。');
   }
@@ -149,9 +175,9 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     window.addEventListener('beforeunload',warn);
     return()=>window.removeEventListener('beforeunload',warn);
   },[storageWarning,dirty,pending]);
-const volatileWork=Boolean((storageWarning&&(dirty||pending))||(pending&&pending.kind!=='save'));
+  const volatileWork=Boolean((storageWarning&&(dirty||pending))||(pending&&pending.kind!=='save'));
   function leave(action:()=>void) {
-    if(busy||confirmation.isOpen)return;
+    if(busy||running.current||confirmation.isOpen)return;
     if(volatileWork){
       confirmation.ask({title:'确认离开工作台',message:'仍有仅在内存中的未确认数据，离开可能丢失这些数据。确定离开？',confirmLabel:'确认离开',danger:true,onConfirm:action});
       return;
@@ -160,7 +186,7 @@ const volatileWork=Boolean((storageWarning&&(dirty||pending))||(pending&&pending
   }
   useImperativeHandle(ref,()=>({
     requestSessionExit(action){
-      if(busy){setMessage('操作进行中，请完成后再清除本地会话。');return;}
+      if(busy||running.current){setMessage('操作进行中，请完成后再清除本地会话。');return;}
       if(confirmation.isOpen)return;
       confirmation.ask({
         title:'确认清除本地会话',
@@ -174,14 +200,14 @@ const volatileWork=Boolean((storageWarning&&(dirty||pending))||(pending&&pending
     const initial=baseDraft(items,inputs);
     const next=reapply?applyChanges(initial,conflict.changes):initial;
     if(!next){setMessage('部分目标已不存在，不能重新应用，请记录本地值后放弃草稿。');return;}
-confirmation.ask({
+    confirmation.ask({
       title:reapply?'确认重新应用草稿':'确认放弃本地草稿',
       message:reapply?'已核对服务器值与本地值？重新应用只生成未保存修改，仍须手动保存。':'确定放弃此工程的本地草稿？此操作不会修改服务器上的数据。',
       confirmLabel:reapply?'确认重新应用':'确认放弃',danger:!reapply,
       onConfirm:()=>{
         const delta=changes(next);
         if(!localWrite(section.id,delta.length?{revision:section.inputRevision,changes:delta,commandId:null}:null)){setMessage('本地草稿存储失败。');return;}
-        setDraft(next);setConflict(null);setMessage(reapply?'已重新应用草稿，尚未保存':'已放弃草稿');
+        setDraft(next);setConflict(null);setAutoHeld(reapply);setMessage(reapply?'已重新应用草稿，尚未保存':'已放弃草稿');
       }
     });
   }
@@ -198,6 +224,7 @@ confirmation.ask({
     catch {throw new Error('服务端已确认'+label+'，但回读失败，请从数据库重新读取');}
   }
   async function execute(p:Pending) {
+    if(p.kind==='save')lastSaveAttempt.current=connectionEpoch;
     setPending(p);
     try {
       if(p.kind==='create') {
@@ -225,6 +252,7 @@ confirmation.ask({
     } catch(err) {
       // Rejected commands are safe to edit. Network/5xx ambiguity requires exact original retry.
       if(p.kind==='save'&&err instanceof ApiError&&['REVISION_CONFLICT','INVALID_INPUT'].includes(err.message)) {
+        setAutoHeld(true);
         const body=JSON.parse(p.body) as {expectedRevision:string;changes:Change[]};
         if(localWrite(resultSection(p.path),{revision:body.expectedRevision,changes:body.changes,commandId:null})) {
           setPending(null);
@@ -242,6 +270,7 @@ confirmation.ask({
   }
   function resultSection(path:string) { return path.split('/')[4]; }
   function command(kind:string,path:string,method:string,body:Record<string,unknown>) {
+    if(running.current||pending||conflict||needsRefresh||confirmation.isOpen)return;
     const commandId=crypto.randomUUID();
     if(kind==='save'&&section) {
       const entry:Journal={revision:section.inputRevision,changes:changes(),commandId};
@@ -251,6 +280,49 @@ confirmation.ask({
     void guarded(()=>execute({kind,path,method,body:JSON.stringify({...body,commandId})}));
   }
   const blocked=busy||pending!==null||conflict!==null||needsRefresh;
+  const delta=changes();
+  const canAuto=autoEligible(delta);
+  const draftSignature=JSON.stringify(delta);
+  const automaticAction=useRef<()=>void>(()=>{});
+  automaticAction.current=()=>{
+    if(!autoEnabled||!online||!navigator.onLine||running.current||busy||confirmation.isOpen||composing||!section||storageWarning||needsRefresh)return;
+    if(pending?.kind==='save'){
+      if(connectionEpoch<=lastSaveAttempt.current)return;
+      // A reconnect can retry a single original request, even when a
+      // restored pending journal has an old revision. The receipt is checked
+      // before CAS by the server. Do not generate a replacement command.
+      try{
+        const original=readJournal(key(section.id));
+        const p=original?.commandId?savePending(section.id,original):null;
+        if(!p||p.path!==pending.path||p.body!==pending.body){setAutoHeld(true);setMessage('本地待确认命令已变化，请重新核对。');lastSaveAttempt.current=connectionEpoch;return;}
+      }catch{setStorageWarning(true);return;}
+      void guarded(()=>execute(pending));return;
+    }
+    if(pending||conflict||autoHeld||!canAuto)return;
+    try{
+      const original=readJournal(key(section.id));
+      if(!original||original.commandId||original.revision!==section.inputRevision||JSON.stringify(original.changes)!==draftSignature){
+        setAutoHeld(true);setMessage('本地草稿已变化，自动保存暂停，请核对。');return;
+      }
+    }catch{setStorageWarning(true);return;}
+    command('save',sp+'/inputs','PATCH',{expectedRevision:section.inputRevision,changes:delta});
+  };
+  const scheduleAuto=autoEnabled&&online&&!busy&&!storageWarning&&!needsRefresh&&!confirmation.isOpen&&!composing&&!!section&&
+    (pending?.kind==='save'?connectionEpoch>lastSaveAttempt.current:!pending&&!conflict&&!autoHeld&&canAuto);
+  useEffect(()=>{
+    if(!scheduleAuto)return;
+    let timer:number;
+    function tick(){
+      // A canvas overlay can still be cancelled with Escape; don't save
+      // its intermediate value before the editing session actually ends.
+      if(workbenchRoot.current?.querySelector('.vtable-cell-editor')){
+        timer=window.setTimeout(tick,AUTO_SAVE_DELAY);return;
+      }
+      automaticAction.current();
+    }
+    timer=window.setTimeout(tick,AUTO_SAVE_DELAY);
+    return()=>window.clearTimeout(timer);
+  },[scheduleAuto,draftSignature,section?.id,section?.inputRevision,connectionEpoch,pending?.body]);
   const editBlocked=blocked||!draft;
   const current=runs.find(v=>v.current);
   const validCurrent=current&&!dirty&&!pending&&!conflict&&!needsRefresh?current.run:null;
@@ -279,9 +351,10 @@ confirmation.ask({
     }
     const delta=changes(next);
     if(delta.length>100||!localWrite(section.id,delta.length?{revision:section.inputRevision,changes:delta,commandId:null}:null))return false;
-    setDraft(next);return true;
+    setAutoHeld(false);setDraft(next);return true;
   }
-  return <section className="workbench" aria-label="项目工作台">
+  return <section ref={workbenchRoot} className="workbench" aria-label="项目工作台"
+    onCompositionStartCapture={()=>setComposing(true)} onCompositionEndCapture={()=>setComposing(false)}>
     {confirmation.element}
     <header className="wb-header"><div><h2>{project.name}</h2><small>单位工程 / 沿海预算 · 合成数据</small></div><button disabled={busy} onClick={()=>leave(onClose)}>关闭工作台</button></header>
     {message&&<p role="status" className="message">{message}</p>}
@@ -291,6 +364,7 @@ confirmation.ask({
       <button disabled={busy||!!pending} onClick={()=>reviewConflict(true)}>核对后重新应用草稿</button> <button disabled={busy||!!pending} onClick={()=>reviewConflict(false)}>放弃本地草稿</button></section>}
     {pending&&<p className="warning">命令待确认。请重试原请求，避免重复提交。 <button disabled={busy} onClick={()=>void guarded(()=>execute(pending))}>重试原命令</button></p>}
     <div className="section-bar">
+      <label><input type="checkbox" aria-label="自动保存" checked={autoEnabled} disabled={busy} onChange={e=>{setAutoEnabled(e.target.checked);if(e.target.checked&&!pending&&!conflict)setAutoHeld(false);}}/>自动保存</label>
       <label>单位工程 <select value={section?.id??''} disabled={blocked} onChange={ev=>{const id=ev.target.value;leave(()=>{if(id)void guarded(async()=>{await load(id);});else{setSection(null);setDraft(null);}});}}>
         <option value="">请选择</option>{sections.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>
@@ -303,6 +377,7 @@ confirmation.ask({
     {section&&inputs&&draft&&<>
       <div className="toolbar"><strong>{section.name}</strong><span>修订 {section.inputRevision}</span><span data-testid="calc-state">{dirty||pending||conflict||needsRefresh?'未同步 · 结果不可作为当前':section.calculationState}</span>
         <button disabled={blocked||!dirty} onClick={()=>command('save',sp+'/inputs','PATCH',{expectedRevision:section.inputRevision,changes:changes()})}>保存输入</button>
+        <span className="autosave-state" data-testid="autosave-state">{!autoEnabled?'手动保存模式':!online?'离线 · 本地保留':pending?'待确认 · 保留原命令':conflict?'修订冲突 · 自动保存暂停':storageWarning?'本地存储失败 · 自动保存暂停':needsRefresh?'等待重新读取':autoHeld?'自动保存暂停 · 可手动保存':dirty&&!canAuto?'输入未通过校验或超过100条变更 · 自动保存暂停':dirty?'待自动保存':busy?'同步中':'自动保存已开启'}</span>
         <button disabled={blocked||dirty} onClick={()=>command('calculate',sp+'/calculations','POST',{expectedRevision:section.inputRevision})}>执行计算</button>
         <button disabled={busy||!!pending||storageWarning&&dirty} onClick={()=>void guarded(async()=>{await load(section.id);})}>从数据库重新读取</button>
       </div>
@@ -322,7 +397,7 @@ confirmation.ask({
               onPriceChange={(id,value)=>{if(!editBlocked&&inputs.resources.some(r=>r.id===id))edit({...draft,prices:{...draft.prices,[id]:value}});}} onBatchChange={applyPriceBatch}/>
               <div className="professional-edit"><label>当前资源 <select aria-label="专业表格资源" value={selectedResource?.id??''} onChange={e=>setSelectedResourceId(e.target.value)}>{priceRows.map(r=><option key={r.id} value={r.id}>{r.index} · {r.kind} · {r.name}</option>)}</select></label>
               {selectedResource&&<label>采用价格 <input aria-label="专业表格采用价格" inputMode="decimal" value={draft.prices[selectedResource.id]??''} disabled={editBlocked} onChange={e=>edit({...draft,prices:{...draft.prices,[selectedResource.id]:e.target.value}})}/></label>}
-              <small>双击采用价格或聚焦表格后按 F2 编辑，上下键选择资源。可在编辑器粘贴单列多行价格（空值表示缺价）；整批校验通过后写入同一草稿，不自动保存。</small></div></>:<div className="grid-scroll"><table><thead><tr><th>子目</th><th>资源</th><th>标准耗量</th><th>单位</th><th>标准基价</th><th>采用价格</th></tr></thead><tbody>{inputs.resources.map(r=><tr key={r.id}><td>{items.findIndex(i=>i.id===r.itemId)+1}</td><td>{r.name}</td><td>{r.consumptionPerBasis}</td><td>{r.unit}</td><td>{r.basePrice}</td><td><input aria-label={'采用价格 '+(items.findIndex(i=>i.id===r.itemId)+1)+' '+r.kind} inputMode="decimal" value={draft.prices[r.id]??''} disabled={editBlocked} onChange={ev=>edit({...draft,prices:{...draft.prices,[r.id]:ev.target.value}})}/></td></tr>)}</tbody></table></div>}
+              <small>双击采用价格或聚焦表格后按 F2 编辑，上下键选择资源。可在编辑器粘贴单列多行价格（空值表示缺价）；整批校验通过后写入同一草稿，按当前保存模式提交。</small></div></>:<div className="grid-scroll"><table><thead><tr><th>子目</th><th>资源</th><th>标准耗量</th><th>单位</th><th>标准基价</th><th>采用价格</th></tr></thead><tbody>{inputs.resources.map(r=><tr key={r.id}><td>{items.findIndex(i=>i.id===r.itemId)+1}</td><td>{r.name}</td><td>{r.consumptionPerBasis}</td><td>{r.unit}</td><td>{r.basePrice}</td><td><input aria-label={'采用价格 '+(items.findIndex(i=>i.id===r.itemId)+1)+' '+r.kind} inputMode="decimal" value={draft.prices[r.id]??''} disabled={editBlocked} onChange={ev=>edit({...draft,prices:{...draft.prices,[r.id]:ev.target.value}})}/></td></tr>)}</tbody></table></div>}
             {priceRows.length===0&&<p className="empty-grid">尚无资源，请先套用定额。</p>}
           </>}
           {tab==='fee'&&<><div className="sheet-heading"><h3>施工取费</h3><span>合成演示费用 · 比例 0—1</span><div className="grid-mode"><button aria-pressed={feeMode==='accessible'} onClick={()=>setFeeMode('accessible')}>可访问取费表</button><button aria-pressed={feeMode==='professional'} onClick={()=>setFeeMode('professional')}>专业取费表</button></div></div>

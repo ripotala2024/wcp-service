@@ -250,6 +250,12 @@ test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_resource_instance i JOIN w
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_item_adopt_receipt i JOIN wcp_section s ON s.id=i.section_id WHERE s.name='Synthetic capacity boundary section'")" = 100
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE name='Synthetic capacity boundary section' AND input_revision=100 AND calculation_state='NOT_CALCULATED'")" = 1
 echo 'WCP-CAPACITY DATABASE_NO_OVERFLOW_OR_DUPLICATE PASS'
+node backend/host/test/autosave-smoke.mjs
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE name='Synthetic capacity boundary section' AND input_revision=105 AND calculation_state='NOT_CALCULATED'")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_input_save_receipt r JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic capacity boundary section'")" = 5
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item i JOIN wcp_section s ON s.id=i.section_id WHERE s.name='Synthetic capacity boundary section' AND i.adopted_revision=1 AND i.quantity=15")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item i JOIN wcp_section s ON s.id=i.section_id WHERE s.name='Synthetic capacity boundary section' AND i.adopted_revision=2 AND i.quantity=3")" = 1
+echo 'WCP-AUTOSAVE DATABASE_REVISIONS_AND_RECEIPTS PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15

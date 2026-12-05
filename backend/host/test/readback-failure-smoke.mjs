@@ -99,6 +99,7 @@ async function committedThenReadFails(kind){
 try{
   step('LOGIN');await signIn(page,'wcp_mvp_a','91001');
   step('OPEN_PROJECT');await page.getByRole('row').filter({has:page.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
+  await page.getByLabel('自动保存',{exact:true}).uncheck();
   const select=page.getByRole('combobox',{name:'单位工程',exact:true});
   await page.getByRole('option',{name:sectionName,exact:true}).waitFor({state:'attached'});
   step('SELECT_SECTION');

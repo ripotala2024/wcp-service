@@ -40,6 +40,7 @@ async function screenshot(name){if(process.env.WCP_VISUAL_DIR){mkdirSync(process
 const projectName='Synthetic browser project', sectionName='Synthetic browser coastal section';
 async function openProject() {
   await page.getByRole('row').filter({has:page.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
+  await page.getByLabel('自动保存',{exact:true}).uncheck();
   await page.getByLabel('单位工程名称').waitFor();
 }
 async function status(text) { await page.getByRole('status').filter({hasText:text}).waitFor(); }

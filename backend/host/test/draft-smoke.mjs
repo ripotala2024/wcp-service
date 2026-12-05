@@ -60,6 +60,7 @@ const page=await context.newPage();page.setDefaultTimeout(20000);
 const projectName='Synthetic browser project', sectionName='Synthetic browser coastal section';
 async function open(p) {
   await p.getByRole('row').filter({has:p.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
+  await p.getByLabel('自动保存',{exact:true}).uncheck();
   await p.getByRole('option',{name:sectionName,exact:true}).waitFor({state:'attached'});
   await p.getByRole('combobox',{name:'单位工程',exact:true}).selectOption({label:sectionName});
   await p.getByLabel('工程量 1',{exact:true}).waitFor();

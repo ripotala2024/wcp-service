@@ -43,6 +43,7 @@ jobs:
           node --check backend/host/test/reference-storage-smoke.mjs
           node --check backend/host/test/reference-roundtrip-smoke.mjs
           node --check backend/host/test/readback-failure-smoke.mjs
+          node --check backend/host/test/autosave-smoke.mjs
           node --test backend/host/tools/reference-import.test.mjs
       - name: Compile and test independent core
         run: |

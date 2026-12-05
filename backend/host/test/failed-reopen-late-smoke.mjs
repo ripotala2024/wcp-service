@@ -39,6 +39,7 @@ async function fresh() {
   const page=await context.newPage();page.setDefaultTimeout(20000);
   await signIn(page,'wcp_mvp_a','91001');
   await page.getByRole('row').filter({has:page.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
+  await page.getByLabel('自动保存',{exact:true}).uncheck();
   await page.getByRole('option',{name:sectionName,exact:true}).waitFor({state:'attached'});
   await page.getByRole('combobox',{name:'单位工程',exact:true}).selectOption({label:sectionName});
   await page.getByLabel('工程量 1',{exact:true}).waitFor();
