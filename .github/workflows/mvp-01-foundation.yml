@@ -43,7 +43,9 @@ jobs:
           npm -v
           test "$(npm -v)" = 10.9.2
           if ! test -f package-lock.json; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
+            # Public package metadata only; capture initial lock for review, never credentials.
+            sed 's/^/WCP_LOCK_LINE:/' package-lock.json
           fi
           sha256sum package-lock.json
       - name: Clean install and build
