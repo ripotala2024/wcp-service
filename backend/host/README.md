@@ -90,3 +90,20 @@ POST /api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-rate-reference/{kind}/cand
 ### 固定来源费率个人归档（V013，候选）
 
 沿用 V012 个人运行、租户/用户/命令唯一键和统一本人历史，不将固定来源费率伪装为手填场景。V013 增加明确 rate_origin 和固定 V011 原 UTF-8 payload / RATE_CATALOG / RATE_BINDINGS 三组实际字节及 SHA256，旧 V012 行默认手填且保留原 scenario-1/指纹；单行事务完成全部依赖，不发布部分记录。来源留存 POST /api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs/create-source/{kind}，正文 commandId、request（原来源 preview 完整请求）、expectedInputSha256、expectedRateProofSha256（上次完整预览所得）；当前数据/决策不一致409，原命令幂等回读，跨模式命令冲突。共用 GET 列表/详情及 POST replay。历史读取用冻结的 V011 原始字节和原完整场景重新构造候选/决策/计划/输入及核对历史回执，不查询现行目录，不执行费用算术；明确重放才用冻结 V007 来源重算双价格、原JDK核和DAG全回执。回传选中原行及证据指纹，不向页面输出原始整库字节。所有参考flags false，不变更正式工程及出具。真实授权目录、行业费率审阅/专业策略仍待核；每运行完整闭包独立保存的容量、保留/去重策略未批准为生产存储。
+
+### 实际授权来源费率运行纵向验证（候选）
+
+新增 `WCP_AUTHORIZED_RATE_SCENARIO` 可选本地场景文件，仅在 `WCP_VERIFY_PINNED_REFERENCE=1` 和明确授权的固定原目录下启用。文件要求仓库之外的绝对真实普通文件、严格有界 UTF-8、JSON.stringify 紧凑 JSON（可有结尾换行；禁止重复键），实际原始SHA256留作本地证据。格式 `WCP-AUTHORIZED-SOURCE-RATE-SCENARIO-1`：
+
+- 顶层 schemaVersion、sourceRevision（固定 d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc）、authorizationRef、scopeReviewRef、expectedQuotaPayloadSha256、expectedRatePayloadSha256、scenario。两个摘要必须独立核对实际固定 V007/V011 导入投影，授权/范围引用必须为真实记录。
+- scenario：quantity（正数）、marketPrices（两条实际资源 sourceId/price，非伪行）、amountScale（0–8）、rateCoefficient（1）、otherRegulatoryAmount、specialTaxAmount（0）、equipmentAmount（0）、rates（11项完整费态）。
+- 每个 NOT_COUNTED 行为 feeCode/state/reviewRef；每个 APPLIED 行为 feeCode/state/key/sourceId/choice/reviewRef；key 只含 rateProjectId、feeType、feeRateName、distanceBand、regionCode、otherCondition 原始字段（空源值明确空字符串），choice 仅 UNIQUE_EXACT 或 REVIEWED_CANDIDATE，至少一个实际计取源行。操作者须先核定真实适用范围和明确选择，工具不生成费率决策，不传手填百分数给来源引擎。
+
+```sh
+WCP_VERIFY_PINNED_REFERENCE=1 \
+WCP_AUTHORIZED_REFERENCE_DIR=/authorized/standard-rules-v0 \
+WCP_AUTHORIZED_RATE_SCENARIO=/authorized/source-rate-scenario.json \
+bash backend/host/verify-dev-runtime.sh /path/to/fresh-jeecg-checkout
+```
+
+只在已有一次性环境、真实V007/V011原文件回读通过之后执行实际候选、逐项原行/比例/证据核验、独立实现参考对拍、V013实际字节归档、历史读取/重算/幂等/隔离。未提供时明确 NOT_RUN；普通CI不读取真实源目录/场景，不上传原始费率或工程数据。该机械实际来源闭环不构成专家适用性批准、不替代独立G05或正式出具。

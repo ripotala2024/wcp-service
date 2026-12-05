@@ -1,7 +1,7 @@
 name: WCP MVP-01 foundation
 on:
   push:
-    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host, prep/mvp-01-reference-run-ui, prep/mvp-01-ordinary-rate-host, prep/mvp-01-ordinary-rate-ui, prep/mvp-01-source-rate-archive, prep/mvp-01-source-rate-archive-ui]
+    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host, prep/mvp-01-reference-run-ui, prep/mvp-01-ordinary-rate-host, prep/mvp-01-ordinary-rate-ui, prep/mvp-01-source-rate-archive, prep/mvp-01-source-rate-archive-ui, prep/mvp-01-authorized-source-rate-run]
     paths: ['backend/**','frontend/**','docs/architecture/wcp/evidence/**','.github/workflows/mvp-01-foundation.yml']
   pull_request:
     branches: [main]
@@ -54,6 +54,8 @@ jobs:
           node --check backend/host/test/ordinary-reference-run-smoke.mjs
           node --check backend/host/test/ordinary-rate-bound-smoke.mjs
           node --check backend/host/test/ordinary-rate-bound-browser-smoke.mjs
+          node --check backend/host/test/authorized-source-rate-run-smoke.mjs
+          node --test backend/host/tools/authorized-source-rate-scenario.test.mjs
           node --check backend/host/tools/coastal-rate-reference-store.mjs
           node --check backend/host/test/xs-adoption-smoke.mjs
           node --test backend/host/tools/reference-import.test.mjs

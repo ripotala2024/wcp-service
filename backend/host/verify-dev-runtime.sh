@@ -5,7 +5,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 # Fail before creating any disposable resource if explicit source mode is malformed.
 case "${WCP_VERIFY_PINNED_REFERENCE:-0}" in
-  0) [[ -z "${WCP_AUTHORIZED_REFERENCE_DIR:-}" ]] || { echo 'WCP-REFERENCE SOURCE_MODE_INVALID' >&2; exit 1; } ;;
+  0) [[ -z "${WCP_AUTHORIZED_REFERENCE_DIR:-}" && -z "${WCP_AUTHORIZED_RATE_SCENARIO:-}" ]] || { echo 'WCP-REFERENCE SOURCE_MODE_INVALID' >&2; exit 1; } ;;
   1) [[ -n "${WCP_AUTHORIZED_REFERENCE_DIR:-}" && -d "$WCP_AUTHORIZED_REFERENCE_DIR" ]] || { echo 'WCP-REFERENCE AUTHORIZED_DIRECTORY_REQUIRED' >&2; exit 1; } ;;
   *) echo 'WCP-REFERENCE SOURCE_MODE_INVALID' >&2; exit 1 ;;
 esac
@@ -283,6 +283,12 @@ if [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 1 ]]; then
   node backend/host/test/reference-roundtrip-smoke.mjs --authorized-source "$WCP_AUTHORIZED_REFERENCE_DIR"
   node backend/host/test/rate-reference-smoke.mjs --authorized-source "$WCP_AUTHORIZED_REFERENCE_DIR"
   node backend/host/test/ordinary-reference-smoke.mjs --authorized-source "$WCP_AUTHORIZED_REFERENCE_DIR"
+  if [[ -n "${WCP_AUTHORIZED_RATE_SCENARIO:-}" ]]; then
+    node backend/host/test/authorized-source-rate-run-smoke.mjs "$WCP_AUTHORIZED_REFERENCE_DIR" "$WCP_AUTHORIZED_RATE_SCENARIO"
+    echo 'WCP-ORDINARY-RATE-BOUND REAL_PINNED_SOURCE_ARCHIVE_REPLAY PASS (explicit reference scenario, not G05)'
+  else
+    echo 'WCP-ORDINARY-RATE-BOUND REAL_PINNED_SOURCE_ARCHIVE_REPLAY NOT_RUN (explicit authorized scenario required)'
+  fi
   echo 'WCP-ORDINARY-REFERENCE REAL_PINNED_SOURCE_TO_REFERENCE_FEES PASS (not industry golden)'
   test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot WHERE tenant_id=91001 AND evidence_kind='REFERENCE_ONLY' AND SHA2(payload,256)=payload_sha256")" = 1
   test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot")" = 2
@@ -294,6 +300,7 @@ elif [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 0 && -z "${WCP_AUTHORIZED_REFERENC
   echo 'WCP-REFERENCE REAL_PINNED_STORAGE_AND_HTTP NOT_RUN (explicit authorized source required)'
   echo 'WCP-RATE-REFERENCE REAL_PINNED_STORAGE_AND_HTTP NOT_RUN (explicit authorized source required)'
   echo 'WCP-ORDINARY-REFERENCE REAL_PINNED_SOURCE_TO_REFERENCE_FEES NOT_RUN (explicit authorized source required)'
+  echo 'WCP-ORDINARY-RATE-BOUND REAL_PINNED_SOURCE_ARCHIVE_REPLAY NOT_RUN (explicit authorized source and scenario required)'
 else
   echo 'WCP-REFERENCE INVALID_REAL_SOURCE_OPT_IN' >&2; exit 1
 fi
