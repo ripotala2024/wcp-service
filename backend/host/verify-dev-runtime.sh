@@ -306,6 +306,9 @@ echo 'WCP-AUTOSAVE DATABASE_REVISIONS_AND_RECEIPTS PASS'
 python3 backend/host/test/section-lease-smoke.py
 python3 backend/host/test/project-summary-smoke.py
 node backend/host/test/project-summary-smoke.mjs
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project_calc_run r JOIN wcp_project p ON p.id=r.project_id WHERE p.name='Synthetic explicit summary project'")" = 3
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project_run_member m JOIN wcp_project p ON p.id=m.project_id WHERE p.name='Synthetic explicit summary project'")" = 5
+echo 'WCP-PROJECT-SUMMARY-BROWSER DATABASE_EXACT_FREEZE_RECOVERY PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15

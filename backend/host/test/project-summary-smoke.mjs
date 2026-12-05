@@ -156,6 +156,7 @@ try{
   await panel.getByRole('alert').filter({hasText:'FREEZE_LOCAL_LOCK_OCCUPIED'}).waitFor();
   assert.equal(replayPosts,0);
   await page.evaluate(()=>window.__wcpTestUnlock());
+  await page.waitForFunction(async k=>!(await navigator.locks.query()).held.some(l=>l.name===k),localKey);
   pass('SUMMARY_FREEZE_LOCK_BLOCKS_COMPETING_RETRY');
   await panel.getByRole('button',{name:'原样重试待确认冻结',exact:true}).click();
   await frozen.waitFor();

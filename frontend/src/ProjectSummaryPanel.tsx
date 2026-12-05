@@ -116,7 +116,8 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
           if(!parseFreeze(raw))throw new Error('INVALID_FREEZE_JOURNAL');
           // Durable intent first; a storage failure must not send a new command.
           localStorage.setItem(key,raw);
-          if(!sameFreeze(parseFreeze(localStorage.getItem(key))!,intent))throw new Error('FREEZE_JOURNAL_CHANGED');
+          const written=parseFreeze(localStorage.getItem(key));
+          if(!written||!sameFreeze(written,intent))throw new Error('FREEZE_JOURNAL_CHANGED');
         }
         setPending(intent);setJournalError(false);
         const value=await request<Frozen>(controller,intent,batches);
