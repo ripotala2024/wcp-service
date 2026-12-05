@@ -548,3 +548,21 @@ V007 新增独立 `wcp_reference_snapshot`，以企业、参考配置、定额�
 父候选 `da797fc8c04be432301f608e7a14add4421a6f16` 的 [push 47513429209](https://github.com/ripotala2024/wcp-service/actions/runs/47513429209) / [PR 47513434759](https://github.com/ripotala2024/wcp-service/actions/runs/47513434759) 均 core/frontend success、host failure。原始宿主 job 145653612674 / 145653631252 日志显示旧 240 HTTP、基础浏览器10项及 workbench 前28项通过，最后 VTABLE_FEE_ZERO_ESCAPE_DISABLED_GUARD 后出现 TimeoutError，未到 REPORT_PREVIEW_FROZEN_CURRENT、下载、后续草稿/参考导入/并发及 report-smoke。根因静态检查：backend/host/test/nginx.conf 的默认拒绝路由仅允许计算运行与 /trace，新 /report 和 /report.xlsx 未列入允许集合，Vite 代理本身覆盖 /api/v1/calculations。缺陷明确存在，原失败日志未记录实际 HTTP 状态，故仍需复测证明修复闭环。
 
 本轮最小修复仅扩展精确计算运行 GET 路由允许集合（/report、/report[.]xlsx），不开放任意后缀、写方法、直连宿主或额外上游接口；原服务端租户/项目授权、当前有效快照检查、冻结结果、XLSX 数据和原断言不变。新增浏览器报表步骤及响应状态日志、HTTP 200 断言，不输出凭据或响应体；report-smoke 新增同租户无项目授权、POST、未知后缀拒绝，不降低既有门禁。新候选尚待实际 CI；报表及行业验收不提前标记通过。D-041、AD-002 PROPOSED、Draft 保持，实际来源导入、AC-14、原生 Harness、独立 review、完整视觉与 Office 客户端兼容仍待核。
+
+## 41. 报表双轮实测闭合、完整固定来源核验与原生回读门禁（2026-12-05）
+
+最新固定父候选 `8c303afba853928acd51ee9603231ff45d2eee5c` [push 47516027081](https://github.com/ripotala2024/wcp-service/actions/runs/47516027081) / [PR 47516030934](https://github.com/ripotala2024/wcp-service/actions/runs/47516030934) 均三 job completed/success；实际读取 host 145661656409 / 145663169156 原始日志，均原 240 HTTP + 25 参考 + 36 行锁 + 31 报表（332 HTTP/集成），71 Chromium（10+35+12+14），REPORT PREVIEW_HTTP_STATUS 200、XLSX_HTTP_STATUS 200、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS，截图工件 15931331621 / 15931062633 上传。§40 失败保留、边缘路由修复实测闭合；合成报表不替代正式行业模板及真实 Office 客户端验收。
+
+本轮通过授权 GitHub connector 从固定 wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc 五个 blob 读取**完整** UTF-8 内容，在隔离 V8 内存重新编码并计算 Git blob SHA-1（先用 SHA-1 abc 已知向量自检）；所有长度及哈希均与固定源清单一致：
+
+| 原始文件 | 实际字节 | 实际 Git blob SHA-1 |
+| --- | ---: | --- |
+| 定额库.csv | 1043 | 55d32f0b29eadedeccb6dd8d3ea26025f7706e6f |
+| 定额目录.csv | 2052853 | 01652a0e03d7ed6f37f4b27b7dcc20a7fe8febee |
+| 工料机.csv | 1425380 | 98733c4ff0feb249d6692dc25a6ab01424275d8e |
+| 工料机类型.csv | 1636 | 057bfea0859eee4aeb388cd416cc8e6779ea9a46 |
+| 标准消耗.csv | 8294537 | 37ba1796c460115a8cc8b588636381791d1788df |
+
+直接执行固定候选 reference-import.mjs 中原样提取的 parseCsv/mapReference 函数，完整五文件解析与有界 10248 映射 PASS：两条普通资源、一条基价伪行排除、100m²，adoptionAllowed/calculationAllowed 均 false。仅内存修改目标消耗行 317669 的消耗量为空，再执行相同映射，实际拒绝 MISSING_DECIMAL / 消耗量 / 317669。没有输出原始文件、资源明细、或将真实数据写入服务仓库；未改变源仓库。不同于 §27 的局部行探针，本次完整文件哈希及映射通过；不冒充 Node 原生 CLI、真实 MySQL 写入及授权 HTTP 回读证据，不等于全库导入或 AC-14。
+
+新增 reference-roundtrip-smoke.mjs，默认 CI 使用同一独立合成 fixture，按真实 API 核对映射来源字段、完整资源与排除行、payload SHA-256、重复存储、搜索、授权 viewer、跨租户/写拒绝及禁止采用/修订不变。原始 source 路径只有显式设置 WCP_VERIFY_PINNED_REFERENCE=1 与 WCP_AUTHORIZED_REFERENCE_DIR 指向有权原始文件目录时，才在 disposable MySQL 中经 importPinned/storePinned 做同一验证，默认记录 NOT_RUN，绝不自动从私库取数据。实际源只进入临时 DB，未增加生产入口或放宽参考配置，日志仅固定阶段和结果，不输出断言值、原始数据、路径或凭据。真实源原生完整运行仍需已授权本地检出、独立临时环境与显式执行；本轮未运行。新增普通 CI 候选未取得运行结果。AC-03/06 真实来源哈希与映射证据已补充、原生回读仍 PARTIAL；AC-14 真实行业金标、规则核定、原生 Harness/独立 review/完整视觉仍未闭合。D-041、AD-002 PROPOSED、Draft PR 保持，不生产放行。

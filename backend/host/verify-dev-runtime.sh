@@ -218,6 +218,26 @@ test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_current_result c J
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_calc_run WHERE command_id='lock-stale-calc'")" = 0
 echo 'WCP-LOCK-RACE DATABASE_AND_CURRENT_POINTER PASS'
 python3 backend/host/test/report-smoke.py
+node backend/host/test/reference-roundtrip-smoke.mjs --synthetic
+# Native real-source verification is opt-in only in an authorized local
+# disposable environment. Normal CI must never fetch or log source data.
+if [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 1 ]]; then
+  : "${WCP_AUTHORIZED_REFERENCE_DIR:?explicit authorized original source directory required}"
+  test -d "$WCP_AUTHORIZED_REFERENCE_DIR"
+  node backend/host/test/reference-roundtrip-smoke.mjs --authorized-source "$WCP_AUTHORIZED_REFERENCE_DIR"
+  test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_reference_snapshot WHERE tenant_id=91001 AND evidence_kind='REFERENCE_ONLY' AND quota_code='10248'")" = 1
+  test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_reference_snapshot')" = 2
+  echo 'WCP-REFERENCE REAL_PINNED_STORAGE_AND_HTTP PASS (reference only)'
+elif [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 0 && -z "${WCP_AUTHORIZED_REFERENCE_DIR:-}" ]]; then
+  echo 'WCP-REFERENCE REAL_PINNED_STORAGE_AND_HTTP NOT_RUN (explicit authorized source required)'
+else
+  echo 'WCP-REFERENCE INVALID_REAL_SOURCE_OPT_IN' >&2; exit 1
+fi
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_quota')" = 1
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_resource')" = 3
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE profile_version_id='REF-COASTAL-BUDGET-01'")" = 0
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item WHERE quota_id IN ('10248','TEST-REF-001')")" = 0
+echo 'WCP-REFERENCE ROUNDTRIP_NO_ADOPTION PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15
