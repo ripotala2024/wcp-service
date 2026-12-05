@@ -779,7 +779,11 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 
 预备分支同步 §65.2 修复及原失败记录，补 Chromium 实际下载文件的内外 ZIP/XML 解析及精确文件数量、名称、选择顺序。仍需 §65.2 同 SHA 双轮闭合后再接入。
 
-### 67. 真实沿海预算取费来源结构清查（独立预备候选，未验证）
+### 66.2. 单位工程及历史项目 Excel 批量输出真实双轮闭合（2026-12-05）
+
+固定候选 6dc219fbd6ddb006a304ca3ec25a2dd0d61b2c65：Push [47544644066](https://github.com/ripotala2024/wcp-service/actions/runs/47544644066) / PR [47544648533](https://github.com/ripotala2024/wcp-service/actions/runs/47544648533) attempt1 三 job completed/success。原始宿主 145750416308 / 145750431322 各690 HTTP/集成（汇总204，新增32；XS79）、130 Chromium（汇总19，新增3；XS7）；实际分文件ZIP与单表逐份字节一致、顺序/文件名/数目和内外ZIP/XML、当前指针/陈旧/待算/非法范围/限额/撤权整批拒绝、零写入、真实浏览器单元与历史多批下载、原回归、停止及临时卷清理 PASS。归档 [verification-6dc219f.json](evidence/verification-6dc219f.json)。仅合成分文件研发机制闭合；FR-18/19正式模板适用、真实行业取数、Office客户端及生产资源预算仍未通过对应验收。
+
+### 67. 真实沿海预算取费来源结构清查（实施候选，未验证）
 
 固定 wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc 发布数据/标准规则-v0 的11文件 blob/字节清单（依据、关联、费用、费率标准/项目/条件/单元、工程类别及3精度文件）；新增离线 coastal-fee-source-audit.mjs，复用原 CSV 解析器，只读审计 CN.19Water.Coastal.JJB 的阶段1与 CN-19Water-Coastal-FL 的结构，明确 raw 复合键重复、树父引用/循环、条件/费率/类别引用、代码错配、缺失费率和可发布标记；仅输出固定身份、计数和结构状态，不输出原公式及费率值，不写源或 DB，不执行公式，不推断费率命中。普通 CI 仅作者合成结构反例；实际原文件须显式授权目录、文件类型/字节/Git blob SHA 校验。源包“可发布”是来源行状态，并非本系统可采用或出具批准。即使 STRUCTURE_OK，adoptionAllowed/calculationAllowed/issueAllowed 恒 false；OQ-02/03/04/16/17/19、G05、真实原生回读及正式模板仍独立阻断。此切片不修改任何行业规则。代码未运行，实际固定源观察和可重复验证待后续归档。
 
@@ -787,9 +791,9 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 
 已实际从授权 GitHub connector 读取全部11文件完整内容，独立 UTF-8 重编码及 Git blob SHA-1（abc 自检通过），全部字节数/哈希精确匹配；原样提取当前 b9325c44d67c072525387099b043712062487e13 的 parseCsv 和 inspectCoastalFeeSources 纯逻辑在隔离 V8 执行，STRUCTURE_OK。沿海预算依据1条、费率标准1条、启用关联1条；费用定义26、费率项目15、条件9、费率单元1428、工程类别42。6维原始费率复合键无重复；父链无孤儿/循环、条件/类别/费率项目引用及代码匹配无异常、费率非空十进制、所选行发布状态一致；504单元填工程等级或距离、126填所在地。基数类型计数 -1:6、0:5、1:8、6/7/8/9各1、空3。详见 [coastal-fee-source-structure.json](evidence/coastal-fee-source-structure.json)，只保留结构/计数/指纹，无源费率值或公式正文。不等于运行语义；例如 raw 复合键唯一并不证明动态条件筛选唯一或距离分段正确，空基数类型不得自动归零。发布说明明确 v0 尚不可出具、项目表/模板未入包；原文提供精度默认和中值远离零/逐项后求和观察，仍需 OQ-16 的实际适用精度及独立旧输出对拍，不能直接替代正式验收。实际文件系统原生 CLI 与授权 DB/HTTP回读均 NOT_RUN。G-05 明确尚未建立；不生成虚假沿海预算金标。
 
-本地有权原始目录可执行 `node backend/host/tools/coastal-fee-source-audit.mjs "$WCP_AUTHORIZED_REFERENCE_DIR"`；此仅结构清查。真实原生参考回读仍用已有 `WCP_VERIFY_PINNED_REFERENCE=1 WCP_AUTHORIZED_REFERENCE_DIR=... bash backend/host/verify-dev-runtime.sh upstream`，不通过普通 CI 自动复制保护数据或注入跨库凭据。此结构审计候选尚未进入原实施分支，合成 Node 测试未执行。
+本地有权原始目录可执行 `node backend/host/tools/coastal-fee-source-audit.mjs "$WCP_AUTHORIZED_REFERENCE_DIR"`；此仅结构清查。真实原生参考回读仍用已有 `WCP_VERIFY_PINNED_REFERENCE=1 WCP_AUTHORIZED_REFERENCE_DIR=... bash backend/host/verify-dev-runtime.sh upstream`，不通过普通 CI 自动复制保护数据或注入跨库凭据。此结构审计候选现纳入原实施分支，合成 Node 测试待新候选 CI。
 
-本预备分支承接批量 Excel 实施候选，仅新增结构审计工具/合成测试及其实际来源观察；须待 §66 双轮实测通过后再进入实施分支。
+§66 双轮实测闭合后，结构审计工具、合成测试、实际来源观察及 §68 纯候选匹配纳入实施分支，待新候选双轮验证。
 
 ### 68. 原始费率候选匹配及歧义诊断（预备，未验证）
 
