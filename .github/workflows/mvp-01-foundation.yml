@@ -24,7 +24,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Check runtime script syntax before build
-        run: bash -n backend/host/verify-dev-runtime.sh
+        run: |
+          bash -n backend/host/verify-dev-runtime.sh
+          bash -n backend/host/verify-mvp-contract.sh
       - name: Compile and test independent core
         run: |
           java -version

@@ -422,3 +422,37 @@ POST /api/v1/sections/{sectionId}/calculations 严格 commandId/expectedRevision
 本轮新增经 ProjectAccess 读取的 GET /api/v1/session，返回服务端 userId/tenantId；浏览器草稿按确切用户、企业、项目和单位工程隔离。打开工程须先经真实授权读取并核对作用域；localStorage 只保存增量、源修订及待确认保存 commandId，不保存 token、密码、整份服务器快照或真实行业数据。研发本地明文存储非 OS 用户间保密边界；不宣称生产级加密或多标签页协作。显式编辑同步持久化，存储失败警告，不能可靠保存待确认命令则不发送。刷新后重登同账号并打开工程恢复；不自动发送。先持久化保存命令再发请求；响应丢失按原修订、原命令和原规范化变更重放，服务端回执优先于修订冲突。服务器修订不一致时阻止自动覆盖，展示本地与服务器值，待确认命令优先重放；已确认修订冲突则保留差异、显式核对再重新应用为未保存编辑或放弃。读取失败保留草稿；修改、未确认或冲突状态不显示有效当前结果。暂不支持断网创建项目/套额/核价、跨设备草稿、自动提交、独占编辑或全量冲突合并。
 
 新增真实 Chromium 回放，离线保存失败、重新登录恢复同 commandId、同浏览器同授权工程不同账号隔离、联网重试、真实服务已提交但响应被截断、旧命令重放、两独立浏览器修订冲突、显式重应用与最终数据库数量。原 HTTP 和工作台断言不变，新增候选待运行。AC-12 与最终 readiness、实际行业 AC-14、AC-11 专项、生产信任/许可、原生契约复验及独立冷评审仍未闭合；D-041/AD-002/Draft 不变。未扩建通用后台。
+
+## 26. 断网恢复实测、首链验收盘点与研发就绪候选（2026-12-05）
+
+固定候选 `dfb987c22264b7d2d9bef22b92e8855b6a28a012` 的 [push CI 47490478732](https://github.com/ripotala2024/wcp-service/actions/runs/47490478732) / job 145581837922 与 [PR CI 47490482826](https://github.com/ripotala2024/wcp-service/actions/runs/47490482826) / job 145581850936 均三个 job success。实际原始日志各确认 45 项项目、33 项单位工程、35 项定额/套额、41 项输入、65 项计算 HTTP 断言，10 项项目、13 项工作台、12 项草稿 Chromium 断言（合计 254 项，不包含独立 core 和 DB/探针断言）；工作台最终 DB、OFFLINE_SAVE_JOURNAL、OTHER_ACCOUNT_DRAFT_ISOLATION、REOPEN_PENDING_DRAFT、RETRY_SAVED、LOST_RESPONSE_EXACT_REPLAY、REVISION_CONFLICT_NO_OVERWRITE、EXPLICIT_REAPPLY、DRAFT DATABASE_COUNT_AND_REPLAY、STOP_CONFIRMED 与 LIMITED_RUNTIME_PASS。此前 503 为预设保护，本次只将该固定版本的实测记为历史通过。
+
+### AC-01—AC-15 证据盘点
+
+范围：固定研发合成配置、普通定额 SYNTH-ARITH-001、隔离 MySQL/Redis、真实登录和浏览器；PASS 只针对下述首链机制，不代表整个 FR、全部原型或行业正确性。新增候选仍未跑完。
+
+| ID | 固定候选证据状态 | 证据与尚缺 |
+| --- | --- | --- |
+| AC-01 | PASS（合成首链） | 工程创建、配置/标准详情、真实重开及 DB 核对 |
+| AC-02 | PASS（合成首链） | 不同 itemId、独立资源、250/0/NULL 数量分别保存 |
+| AC-03 | PARTIAL | 385/396/770、倍率及资源金额通过；§4.1 reference_only 算术新增独立检查待运行，真实来源行/基价伪行导入映射未接入 |
+| AC-04 | PASS（合成首链） | HTTP/浏览器改价或数量后失效、重算与修订对应 |
+| AC-05 | PASS（合成首链） | 零率与 DISABLED 均保留独立状态、冻结依据与金额 |
+| AC-06 | PARTIAL | 缺数量/价格/费率的失败诊断与输入保留通过；缺消耗量纯内核反例新增待运行，标准导入缺项诊断尚未接入 |
+| AC-07 | PASS（后端合成） | 失败 runId、输入重新读取、保留历史成功结果；专门的失败后页面重开尚未单独回放 |
+| AC-08 | PASS（合成首链） | 改价后原 runId/trace 完整相同，浏览器重开仍显示 385.00 |
+| AC-09 | PASS（合成首链） | 项目、工程、套额、保存、核价同键重放及冲突；并发回执和 DB 数量 |
+| AC-10 | PASS（合成首链） | 409、双浏览器显示差异、人工重新应用，未自动覆盖 |
+| AC-11 | PARTIAL | 当前同步锁串行，已有旧成功重放、修订冲突及历史；本轮新增旧失败/成功重放不得覆盖新状态、运行列表当前指针与晚到旧修订新命令拒绝。真正异步独立运行晚到发布未实施/未测，不能声明全 AC-11 PASS |
+| AC-12 | PASS（合成首链） | 断网、丢响应、重登、同账号原命令、不同账号隔离、真实 DB 不重复 |
+| AC-13 | PASS（基本授权范围） | 未登录、同/跨租户、撤权及读写/历史拒绝；新增 session/history 列表专项待跑，生产信任、全量撤权缓存与 JWT 时钟专项未通过 |
+| AC-14 | BLOCKED | 无经核定的实际沿海预算独立黄金工程和完整适用价率/规则证据，不以合成结果替代 |
+| AC-15 | PARTIAL | 干净构建、迁移/启动、依赖故障恢复、停止已通过；旧正常依赖仍 503，本轮真实研发 readiness 200 与配置缺失回放待验证 |
+
+### 研发 readiness 与补充测试
+
+wcp-foundation 仅隔离研发：/health/ready 在 MySQL 连通、V001—V006 回执和必要表结构、Redis PONG 及固定合成配置/定额/三条资源依赖完整时返回 HTTP 200 status=UP、mode=SYNTHETIC_DEVELOPMENT。缺迁移、配置或依赖明确 503；live 保持独立。不要求已有用户、项目或成功计算历史，不以全量行业数据作为探针。实际行业 calculationAllowed 仍为 false，REFERENCE_ONLY 不可采用或核价，AD-002 仍 PROPOSED；200 不代表生产或行业放行。新增在真实 disposable DB 上临时关闭合成配置、恢复配置并检查 live、ready；正常启动、边缘无前缀路径及 MySQL/Redis 恢复须取得 200，保留缺迁移及依赖中断 503。最终脚本标记 SYNTHETIC_FIRST_LOOP_PASS，非 AC-14 或生产发布。
+
+补充独立 ReferenceArithmeticTest 10 项（仅 §4.1 已记录的算术，不复制定额包或实际工程；不把展示基价反推金额，不声明正式舍入政策）、缺消耗量纯内核反例；真实 HTTP 增加旧成功/失败回执晚重放、旧修订新命令拒绝、当前指针不被旧回执覆盖、失败状态保留、历史列表及会话作用域授权。保留既有项目/工作台/断网及 DB 计数测试。新增测试、readiness 和整体候选均 NOT_RUN，实际日志为准。
+
+原生契约：实际重新读取固定 Harness validator 及当前 frontmatter、architecture.md、prototype-baseline.json、blueprint-set.json；补充静态核对 9 个原型 PAGE/EVENT 引用均可解析，蓝图仍 READY，未改 frontmatter/stable ID。当前连接器不能直接运行另一私有仓库的原生 Node CLI，新增可复现命令 `bash backend/host/verify-mvp-contract.sh /path/to/pinned-lingmiao-marketplace`，要求实际干净固定检出，执行其原生只读校验；本轮机械原生复验 NOT_RUN，不能用静态核对代替。独立冷评审、完整 dev-debug/v2 原生回执、生产信任/依赖许可、真实行业金标仍未闭合；保留 Draft 与 D-041，不变更批准契约，不提前进入 dev-ship。下一步根据新候选真实证据收口研发首链，再按既有 Harness 进入 dev-verify 的适用门禁。

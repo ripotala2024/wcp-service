@@ -32,6 +32,12 @@ public final class SyntheticCalculatorTest {
         check("0.00".equals(run("0","0","ENABLED","0.1").total()));
         check("770.00".equals(SyntheticCalculator.calculate(List.of(item("A","250","30"),item("B","250","30")),new Fee("FEE-DEMO","ENABLED","0.1")).total()));
         check("0.00".equals(run("0.00000001","30","ENABLED","0.1").total()));
+        var valid=item("A","250","30");
+        var lines=new java.util.ArrayList<>(valid.resources());
+        var first=lines.get(0);
+        lines.set(0,new Resource(first.id(),first.sourceId(),first.lineId(),first.sourceRef(),first.unit(),null,first.basePrice(),first.price()));
+        var missing= SyntheticCalculator.calculate(List.of(new Item(valid.id(),valid.quotaId(),valid.sourceRef(),valid.unit(),valid.basis(),valid.quantity(),lines)),new Fee("FEE-DEMO","ENABLED","0.1"));
+        check(!missing.success()&&missing.total()==null&&missing.issues().stream().anyMatch(i->"MISSING_OR_INVALID_CONSUMPTION".equals(i.code())&&first.id().equals(i.targetId())));
         System.out.println("PASS "+count+" synthetic calculation assertions (not AC-14)");
     }
 }

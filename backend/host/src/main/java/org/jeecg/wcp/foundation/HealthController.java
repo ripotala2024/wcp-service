@@ -71,8 +71,47 @@ public final class HealthController {
         } catch (RuntimeException unavailable) {
             return down("REDIS_UNAVAILABLE");
         }
-        // Dependency recovery is not the same as a completed authenticated first loop.
-        return down("FOUNDATION_INCOMPLETE");
+        // Only this isolated profile's synthetic first loop is eligible. Do not
+        // depend on a particular user's project or a previous successful run.
+        try {
+            if (!syntheticConfigurationReady()) return down("CONFIGURATION_REQUIRED");
+        } catch (RuntimeException unavailable) {
+            return down("CONFIGURATION_REQUIRED");
+        }
+        return ResponseEntity.ok(Map.of("status","UP","mode","SYNTHETIC_DEVELOPMENT"));
+    }
+
+    private boolean syntheticConfigurationReady() {
+        // Required version identities, supported ordinary quota and exact synthetic resource closure.
+        // Actual industry calculation remains prohibited by the immutable development profile.
+        Integer profiles=healthDb.queryForObject("""
+            SELECT COUNT(*) FROM wcp_profile_version
+            WHERE id='SYNTH-COASTAL-BUDGET-01' AND professional='COASTAL' AND stage='BUDGET'
+            AND evidence_kind='SYNTHETIC' AND adoption_allowed=TRUE AND calculation_allowed=FALSE
+            AND quota_version='SYNTH-QUOTA-1' AND resource_version='SYNTH-RESOURCE-1'
+            AND rule_version='SYNTH-RULE-1'
+            """,Integer.class);
+        if (!Integer.valueOf(1).equals(profiles)) return false;
+        Integer quota=healthDb.queryForObject("""
+            SELECT COUNT(*) FROM wcp_quota
+            WHERE profile_version_id='SYNTH-COASTAL-BUDGET-01' AND id='SYNTH-ARITH-001'
+            AND unit='m3' AND basis=100
+            """,Integer.class);
+        if (!Integer.valueOf(1).equals(quota)) return false;
+        Integer lines=healthDb.queryForObject("""
+            SELECT COUNT(*) FROM wcp_quota_consumption
+            WHERE profile_version_id='SYNTH-COASTAL-BUDGET-01' AND quota_id='SYNTH-ARITH-001'
+            """,Integer.class);
+        if (!Integer.valueOf(3).equals(lines)) return false;
+        Integer resources=healthDb.queryForObject("""
+            SELECT COUNT(*) FROM wcp_quota_consumption c JOIN wcp_resource r
+            ON r.profile_version_id=c.profile_version_id AND r.id=c.resource_id
+            WHERE c.profile_version_id='SYNTH-COASTAL-BUDGET-01' AND c.quota_id='SYNTH-ARITH-001'
+            AND ((c.line_no=1 AND r.id='DEMO-LABOR' AND r.resource_kind='LABOR' AND c.consumption=0.4 AND r.base_price=100)
+              OR (c.line_no=2 AND r.id='DEMO-MATERIAL' AND r.resource_kind='MATERIAL' AND c.consumption=2 AND r.base_price=30)
+              OR (c.line_no=3 AND r.id='DEMO-MACHINE' AND r.resource_kind='MACHINE' AND c.consumption=0.2 AND r.base_price=200))
+            """,Integer.class);
+        return Integer.valueOf(3).equals(resources);
     }
 
     private ResponseEntity<Map<String, String>> down(String code) {

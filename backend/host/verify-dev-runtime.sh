@@ -117,8 +117,17 @@ nginx -c "$root/backend/host/test/nginx.conf" -p "$work/"
 edge_started=yes
 start
 check live 200 UP 100
-check ready 503 FOUNDATION_INCOMPLETE 15
+check ready 200 UP 15
 test "$(curl -fsS --max-time 10 http://127.0.0.1:18081/health/live | python3 -c 'import json,sys;print(json.load(sys.stdin)["status"])')" = UP
+test "$(curl -fsS --max-time 10 http://127.0.0.1:18081/health/ready | python3 -c 'import json,sys;print(json.load(sys.stdin)["mode"])')" = SYNTHETIC_DEVELOPMENT
+# Disposable fixture only: loss of the required configuration must fail readiness
+# even though MySQL, Redis and the migration tables are available.
+mysql jeecg-boot -e "UPDATE wcp_profile_version SET adoption_allowed=FALSE WHERE id='SYNTH-COASTAL-BUDGET-01'"
+check live 200 UP 5
+check ready 503 CONFIGURATION_REQUIRED 10
+mysql jeecg-boot -e "UPDATE wcp_profile_version SET adoption_allowed=TRUE WHERE id='SYNTH-COASTAL-BUDGET-01'"
+check ready 200 UP 15
+echo 'WCP-RUNTIME REQUIRED_CONFIGURATION_RECOVERY PASS'
 python3 backend/host/test/project-smoke.py
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project')" = 3
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_grant')" = 3
@@ -190,16 +199,16 @@ check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15
 docker start wcp-mvp-mysql >/dev/null
 wait_mysql
-check ready 503 FOUNDATION_INCOMPLETE 30
+check ready 200 UP 30
 docker stop wcp-mvp-redis >/dev/null
 check live 200 UP 10
 check ready 503 REDIS_UNAVAILABLE 15
 docker start wcp-mvp-redis >/dev/null
 wait_redis
-check ready 503 FOUNDATION_INCOMPLETE 30
+check ready 200 UP 30
 stop
 if curl -fsS --max-time 2 "http://127.0.0.1:$WCP_HTTP_PORT/jeecg-boot/health/live" >/dev/null 2>&1; then
   echo 'host still responding after stop' >&2; exit 1
 fi
 echo 'WCP-RUNTIME STOP_CONFIRMED PASS'
-echo 'WCP-RUNTIME LIMITED_RUNTIME_PASS (first loop remains incomplete; no readiness 200)'
+echo 'WCP-RUNTIME SYNTHETIC_FIRST_LOOP_PASS (not industry acceptance or production release)'

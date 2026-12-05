@@ -7,7 +7,7 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 20s
   flyway:
-    enabled: false # independent WCP migrations not implemented yet
+    enabled: false # WCP V001-V006 are applied by the independent disposable migration script
   quartz:
     auto-startup: false
   mail:
