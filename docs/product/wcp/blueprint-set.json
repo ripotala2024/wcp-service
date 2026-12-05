@@ -32,6 +32,6 @@
   "status": "DRAFT",
   "handoff": {
     "next": "dev-mvp",
-    "status": "下一目标 dev-mvp；原生清单/整套/稳定 ID/MVP 契约检查已 PASS，固定 Harness 原生架构编号门禁仍 FAIL；兼容性候选见 lingmiao-marketplace PR #86，待采纳、固定版本并复测，完成必要独立语义评审及批准。保持 DRAFT，现阶段仅实施准备；功能优先与权限专项后置不变。"
+    "status": "原生清单、整套蓝图（含原型）、架构、稳定 ID 和 MVP 契约校验均已 PASS（Harness 固定 b7b1f6fb743d6cfbe3339b5046d402001e2c9663）；等待必要独立语义评审及决策者批准。保持 DRAFT，下一目标 dev-mvp；现阶段仅实施准备，功能优先与权限专项后置不变。"
   }
 }
