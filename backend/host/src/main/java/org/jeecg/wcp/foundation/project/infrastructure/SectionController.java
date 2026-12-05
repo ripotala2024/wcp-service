@@ -24,6 +24,13 @@ public class SectionController {
     private final InputService inputs;
     private final CalculationService calculations;
     public SectionController(SectionService service,ItemService items,InputService inputs,CalculationService calculations) { this.service=service; this.items=items; this.inputs=inputs; this.calculations=calculations; }
+    @GetMapping("/session")
+    public Map<String,Object> session(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query) {
+        validate(token,query);
+        var scope=service.session(tenant);
+        return response(Map.of("userId",scope.user(),"tenantId",Integer.toString(scope.tenant())));
+    }
     @GetMapping("/standards/configurations")
     public Map<String,Object> configurations(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query) {

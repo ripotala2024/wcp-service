@@ -414,3 +414,11 @@ POST /api/v1/sections/{sectionId}/calculations 严格 commandId/expectedRevision
 定位：按超时场景保留候选来源及三项可证伪假设：H1 重开时精确 label 定位器因原生 select 内嵌 option 文本不匹配；H2 项目或单位工程目录在重开时未返回；H3 已持久化结果未被重新读取为当前。实际最小浏览器复现（本地 Python Playwright 1.57.0，Chromium 144.0.7559.96，无真实数据、非 CI 锁定 Playwright 1.56.1）：以 Workbench 中同构 label/select/option 结构，选项 role 计数 1，原 getByLabel('单位工程', exact=True) 计数 0，select_option 在 1000ms TimeoutError（RED）；保持 DOM/选项不变，仅改 getByRole('combobox', name='单位工程', exact=True)，计数 1、select_option 返回 ['123'] 且实际选中值 '123'（GREEN）。本地因果探针确认 H1 的定位器缺陷，实际原 CI 超时行未记录，故 H2/H3 仍须完整原路径复测，不把局部探针当作业务恢复证明。
 
 本次最小修复仅改 workbench-smoke.mjs 的定位器，保留原选择目标及 396.00、工程量、历史、会话与真实 DB 断言；增加不含用户输入、凭据或响应正文的 REOPEN_PROJECT/REOPEN_SECTION_OPTION/REOPEN_SECTION_SELECT/REOPEN_RESULT 步骤标记，避免再次只看到笼统超时。没有修改业务代码、数据库、算法、依赖或测试期望，没有扩大超时。新候选待实际 CI 复测，完整 dev-debug/v2 机械回执、原生契约复验、独立冷评审仍未完成。草稿持久化与冲突恢复不在本次修复中叠加，待首条浏览器链门禁通过再接入。D-041/AD-002 不变；Draft 未合并，readiness 503，真实行业 AC-14 未通过。
+
+## 25. 工作台真实恢复通过及本地保存恢复候选（2026-12-05）
+
+固定 `6117b1b64625ff414eb44098f60e38cca6f5235f` [push CI 47489769064](https://github.com/ripotala2024/wcp-service/actions/runs/47489769064) / job 145579591091 与 [PR CI 47489772750](https://github.com/ripotala2024/wcp-service/actions/runs/47489772750) / job 145579602094 均三 job success；两份原始日志各确认 REOPEN_RESULT_FROM_DB、REOPEN_INPUT_FROM_DB、REOPEN_HISTORY_FROM_DB、WCP-WORKBENCH TOTAL 13 assertions、DATABASE_COUNT PASS、STOP_CONFIRMED PASS 和 LIMITED_RUNTIME_PASS。完整原浏览器重开门禁通过，保留 §24 原失败。
+
+本轮新增经 ProjectAccess 读取的 GET /api/v1/session，返回服务端 userId/tenantId；浏览器草稿按确切用户、企业、项目和单位工程隔离。打开工程须先经真实授权读取并核对作用域；localStorage 只保存增量、源修订及待确认保存 commandId，不保存 token、密码、整份服务器快照或真实行业数据。研发本地明文存储非 OS 用户间保密边界；不宣称生产级加密或多标签页协作。显式编辑同步持久化，存储失败警告，不能可靠保存待确认命令则不发送。刷新后重登同账号并打开工程恢复；不自动发送。先持久化保存命令再发请求；响应丢失按原修订、原命令和原规范化变更重放，服务端回执优先于修订冲突。服务器修订不一致时阻止自动覆盖，展示本地与服务器值，待确认命令优先重放；已确认修订冲突则保留差异、显式核对再重新应用为未保存编辑或放弃。读取失败保留草稿；修改、未确认或冲突状态不显示有效当前结果。暂不支持断网创建项目/套额/核价、跨设备草稿、自动提交、独占编辑或全量冲突合并。
+
+新增真实 Chromium 回放，离线保存失败、重新登录恢复同 commandId、同浏览器同授权工程不同账号隔离、联网重试、真实服务已提交但响应被截断、旧命令重放、两独立浏览器修订冲突、显式重应用与最终数据库数量。原 HTTP 和工作台断言不变，新增候选待运行。AC-12 与最终 readiness、实际行业 AC-14、AC-11 专项、生产信任/许可、原生契约复验及独立冷评审仍未闭合；D-041/AD-002/Draft 不变。未扩建通用后台。

@@ -179,6 +179,12 @@ test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE name='Synthe
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_calc_run')" = 9
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_section_current_result')" = 2
 echo 'WCP-WORKBENCH DATABASE_COUNT PASS'
+node backend/host/test/draft-smoke.mjs
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE name='Synthetic browser coastal section' AND input_revision=7 AND calculation_state='STALE'")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_item i JOIN wcp_section s ON s.id=i.section_id WHERE s.name='Synthetic browser coastal section' AND i.quantity=600")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_input_save_receipt r JOIN wcp_section s ON s.id=r.section_id WHERE s.name='Synthetic browser coastal section'")" = 6
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_grant')" = 4
+echo 'WCP-DRAFT DATABASE_COUNT_AND_REPLAY PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15

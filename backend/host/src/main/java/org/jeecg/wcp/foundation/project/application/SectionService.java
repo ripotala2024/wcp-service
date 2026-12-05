@@ -19,6 +19,8 @@ public class SectionService {
         this.access=access; this.store=store; this.catalog=catalog;
     }
     @Transactional(readOnly=true)
+    public ProjectAccess.Scope session(String tenant) { return access.require(tenant,false); }
+    @Transactional(readOnly=true)
     public List<ConfigurationCatalog.Configuration> configurations(String tenant) {
         access.require(tenant,false);
         return catalog.list();

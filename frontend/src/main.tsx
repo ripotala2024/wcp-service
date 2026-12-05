@@ -5,6 +5,7 @@ import './style.css';
 
 type Project = { id: string; tenantId: string; name: string; stage: string; revision: string; status: string };
 type Login = { token: string };
+type Session = { token: string; tenant: string; userId: string };
 type Envelope<T> = { data?: T; result?: T; success?: boolean; error?: { code?: string }; code?: number };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -25,7 +26,7 @@ function App() {
   const [captcha, setCaptcha] = useState('');
   const [challenge, setChallenge] = useState('');
   const [image, setImage] = useState('');
-  const [session, setSession] = useState<{ token: string; tenant: string } | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<Project | null>(null);
   const [name, setName] = useState('');
@@ -61,7 +62,10 @@ function App() {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Version': 'v3' },
         body: JSON.stringify({ username, password, captcha, checkKey: challenge })
       });
-      const s = { token: data.token, tenant };
+      const provisional = { token: data.token, tenant };
+      const identity = await request<{userId:string;tenantId:string}>('/api/v1/session',{headers:headers(provisional)});
+      if(!identity.userId || identity.tenantId!==tenant) throw new Error('INVALID_SESSION_SCOPE');
+      const s:Session = {...provisional,userId:identity.userId};
       // Do not persist credentials or tokens in browser storage.
       await read(s);
       setSession(s); setPassword(''); setCaptcha(''); setCommand(crypto.randomUUID());
@@ -99,7 +103,7 @@ function App() {
     </form> : <>
       <h2>项目列表</h2>
       <p>当前企业：{session.tenant} <button disabled={busy} onClick={() => {
-        if (selected && !window.confirm('退出将清除当前内存草稿，确定退出？')) return;
+        if (selected && !window.confirm('退出将清除登录会话。本地已保存的工程草稿仍按账号隔离保留，确定退出？')) return;
         setSelected(null); setSession(null); setProjects([]); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();
       }}>清除本地会话</button></p>
       <form onSubmit={e => { e.preventDefault(); void create(); }}>
@@ -114,7 +118,7 @@ function App() {
       <table><thead><tr><th>项目名称</th><th>阶段</th><th>修订</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>{projects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td><button disabled={busy || selected !== null} onClick={() => setSelected(p)}>打开项目</button></td></tr>)}</tbody>
       </table>
-      {selected && <Workbench key={selected.id} project={selected} headers={headers(session)} onClose={() => setSelected(null)} />}
+      {selected && <Workbench key={selected.id} project={selected} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={() => setSelected(null)} />}
     </>}
   </main>;
 }

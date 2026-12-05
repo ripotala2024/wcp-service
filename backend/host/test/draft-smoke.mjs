@@ -1,0 +1,97 @@
+import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+
+// Test-only pinned Playwright installed outside the application lockfile.
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.WCP_PLAYWRIGHT_MODULE);
+const base = 'http://127.0.0.1:4173';
+const browser = await chromium.launch({ headless: true });
+let count = 0;
+function pass(label) { count++; console.log('WCP-BROWSER', label, 'PASS'); }
+async function signIn(page, user, tenant) {
+  const pending = page.waitForResponse(r => r.url().includes('/jeecg-boot/sys/randomImage/') && r.status() === 200);
+  await page.goto(base);
+  const response = await pending;
+  const key = new URL(response.url()).pathname.split('/').at(-1);
+  const prefix = createHash('md5').update(key + process.env.WCP_SIGNATURE_SECRET).digest('hex');
+  const keys = execFileSync('docker', ['exec', 'wcp-mvp-redis', 'redis-cli', '--scan', '--pattern', prefix + '*'], { encoding: 'utf8' }).trim().split('\n');
+  assert.equal(keys.length, 1);
+  const code = keys[0].slice(prefix.length);
+  assert.match(code, /^[a-z0-9]{4}$/);
+  await page.getByRole('img', { name: '登录验证码' }).waitFor();
+  assert.equal(await page.getByRole('img', { name: '登录验证码' }).evaluate(i => i.complete && i.naturalWidth > 0), true);
+  await page.getByLabel('账号').fill(user);
+  await page.getByLabel('密码').fill(process.env.WCP_PROBE_PASSWORD);
+  await page.getByLabel('企业 ID').fill(tenant);
+  await page.getByLabel('验证码', { exact: true }).fill(code);
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.getByRole('heading', { name: '项目列表' }).waitFor();
+  pass('LOGIN_' + user);
+}
+
+
+const context=await browser.newContext({viewport:{width:1440,height:960}});
+const page=await context.newPage();page.setDefaultTimeout(20000);
+const projectName='Synthetic browser project', sectionName='Synthetic browser coastal section';
+async function open(p) {
+  await p.getByRole('row').filter({has:p.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
+  await p.getByRole('option',{name:sectionName,exact:true}).waitFor({state:'attached'});
+  await p.getByRole('combobox',{name:'单位工程',exact:true}).selectOption({label:sectionName});
+  await p.getByLabel('工程量 1',{exact:true}).waitFor();
+}
+async function status(p,value){await p.getByRole('status').filter({hasText:value}).waitFor();}
+async function saved(p){await status(p,'已保存');}
+async function value(p){return p.getByLabel('工程量 1',{exact:true}).inputValue();}
+async function set(p,v){await p.getByLabel('工程量 1',{exact:true}).fill(v);}
+async function journal(p){return p.evaluate(()=>{const keys=Object.keys(localStorage);return keys.length===1&&keys[0].startsWith('wcp:draft:v1:')?JSON.parse(localStorage.getItem(keys[0])):null;});}
+function sql(statement){execFileSync('docker',['exec','-i','-e','MYSQL_PWD','wcp-mvp-mysql','mysql','-uroot','jeecg-boot'],{input:statement,stdio:['pipe','ignore','pipe']});}
+let second,grant=false;
+const revoke="DELETE FROM wcp_project_grant WHERE tenant_id=91001 AND user_id='wcp_mvp_other' AND project_id IN (SELECT id FROM wcp_project WHERE tenant_id=91001 AND name='Synthetic browser project')";
+try {
+  await signIn(page,'wcp_mvp_a','91001');await open(page);
+  assert.equal(await value(page),'250');
+  await context.setOffline(true);await set(page,'300');
+  await page.getByRole('button',{name:'保存输入'}).click();await status(page,'未完成');
+  const pending=await journal(page);assert.equal(pending.revision,'3');assert.ok(pending.commandId);
+  assert.deepEqual(Object.keys(pending).sort(),['changes','commandId','revision']);pass('OFFLINE_SAVE_JOURNAL');
+  await context.setOffline(false);
+  // Same browser origin, same granted project, different verified account: no draft restore.
+  sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) SELECT tenant_id,id,'wcp_mvp_other' FROM wcp_project WHERE tenant_id=91001 AND name='Synthetic browser project'");grant=true;
+  await signIn(page,'wcp_mvp_other','91001');await open(page);
+  assert.equal(await value(page),'250');assert.equal(await page.getByRole('button',{name:'重试原命令'}).count(),0);
+  assert.equal((await journal(page)).commandId,pending.commandId);pass('OTHER_ACCOUNT_DRAFT_ISOLATION');
+  sql(revoke);grant=false;
+  await signIn(page,'wcp_mvp_a','91001');await open(page);
+  assert.equal(await value(page),'300');assert.equal((await journal(page)).commandId,pending.commandId);pass('REOPEN_PENDING_DRAFT');
+  await page.getByRole('button',{name:'重试原命令'}).click();await saved(page);
+  assert.equal(await value(page),'300');assert.equal(await journal(page),null);pass('RETRY_SAVED');
+  await set(page,'400');
+  let committed=false;
+  const pattern='**/api/v1/sections/*/inputs';
+  const handler=async route=>{
+    if(route.request().method()!=='PATCH'){await route.continue();return;}
+    const response=await route.fetch({maxRetries:0});
+    committed=response.status()===200;await route.abort('failed');
+  };
+  await page.route(pattern,handler);await page.getByRole('button',{name:'保存输入'}).click();await status(page,'未完成');
+  assert.equal(committed,true);const lost=await journal(page);assert.ok(lost.commandId);await page.unroute(pattern,handler);
+  await signIn(page,'wcp_mvp_a','91001');await open(page);
+  await page.getByRole('heading',{name:'草稿修订冲突'}).waitFor();
+  assert.equal((await journal(page)).commandId,lost.commandId);
+  await page.getByRole('button',{name:'重试原命令'}).click();await saved(page);
+  assert.equal(await value(page),'400');assert.equal(await journal(page),null);pass('LOST_RESPONSE_EXACT_REPLAY');
+  second=await browser.newContext();const peer=await second.newPage();peer.setDefaultTimeout(20000);
+  await signIn(peer,'wcp_mvp_a','91001');await open(peer);await set(page,'600');await set(peer,'700');
+  await peer.getByRole('button',{name:'保存输入'}).click();await saved(peer);
+  await page.getByRole('button',{name:'保存输入'}).click();
+  await page.getByRole('heading',{name:'草稿修订冲突'}).waitFor();assert.equal(await value(page),'700');
+  const conflict=await journal(page);assert.equal(conflict.changes[0].value,'600');assert.equal(conflict.commandId,null);
+  assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);pass('REVISION_CONFLICT_NO_OVERWRITE');
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'核对后重新应用草稿'}).click();
+  assert.equal(await value(page),'600');await page.getByRole('button',{name:'保存输入'}).click();await saved(page);
+  assert.equal(await journal(page),null);pass('EXPLICIT_REAPPLY');
+  console.log('WCP-DRAFT TOTAL',count,'assertions');
+} catch(e){console.error('WCP-DRAFT FAIL after',count,'assertions:',e.name);process.exitCode=1;}
+finally{if(grant)sql(revoke);if(second)await second.close();await browser.close();}
