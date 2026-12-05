@@ -961,3 +961,13 @@ V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，
 ### 78. 已审阅完整图到授权本地内容寻址冻结（预备，未验证）
 
 新增独立 LocalFeeSnapshotStore（私有POSIX真实目录、0700目录、0600临时、0400最终、文件fsync/硬链接原子不覆盖/目录fsync、读取严格限额与摘要/实际文件身份、同摘要幂等不替换、损坏/链接/权限拒绝）；不存在生产持久化授权或GC。新增现有 review-fee-graph --graph-freeze 专用入口，必须先核验固定源与全部双清单、原生编译，通过后冻结PLAN并实际读回重新编译核对，输出仅逻辑及归档指纹/状态，无原公式日志。全旧CI保留，作者真实本地文件、并发单胜者、不可覆盖、损坏/链接、未审阅/编译失败无发布等反例待专用CI；真实授权源及真实审阅清单仍不可得，不启用真实规则或正式计算/出具。局部POSIX实现要求受信本地私有目录及文件系统支持，不是恶意并发多租户文件安全保证、正式保留或生产物理模型。
+
+### 78.1. 本地归档与图冻结专项实际通过（2026-12-06）
+
+固定候选 0e41fc94e12830077d9d39b27a07b80e29b92c04 [CI 47554248967](https://github.com/ripotala2024/wcp-service/actions/runs/47554248967) / [job145780723997](https://github.com/ripotala2024/wcp-service/actions/runs/47554248967/job/145780723997) attempt1 completed/success，原始 Maven BUILD SUCCESS，36+52+67+4696 Java，快照54、独立JVM重开5、本地归档22及13 Node（含新增真实审阅图Java冻结桥接）。实际私有目录、文件0400、并发单胜者/幂等、文件摘要/原inode不覆盖、损坏/符号链接/权限拒绝、未审阅或编译失败无发布、图审阅变更生成独立新计划通过。仅作者夹具及受信本地POSIX，非生产存储/真实源审批。
+
+### 79. 独立规则快照与本地归档纳入实施候选（待组合验证）
+
+前实施候选 d7fbf6de59385644fc0c261de18f7d1bfb795c99 的 Foundation [Push 47553261540](https://github.com/ripotala2024/wcp-service/actions/runs/47553261540) / [PR 47553266433](https://github.com/ripotala2024/wcp-service/actions/runs/47553266433) 各3 job attempt1 success。原始 core145777525087/145777539141 各253 Java、11 Node、14 Python G05合成及原Harness历史证据、BLOCKED/stale回归；host145777525345/145777539397 各717 HTTP/集成、141 Chromium、V001–V011迁移、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS、DISPOSABLE_STORAGE_REMOVED。独立 Expression [Push 47553261536](https://github.com/ripotala2024/wcp-service/actions/runs/47553261536) / [PR 47553266461](https://github.com/ripotala2024/wcp-service/actions/runs/47553266461) job145777524891/145777539433 每轮36+52+67+4696 Java、12 Node PASS。归档 [verification-d7fbf6d.json](evidence/verification-d7fbf6d.json)（独立四个工作流run实际检查集合，非真实required-check配置），加入原版历史证据校验。
+
+经Git compare确认预备 0e41fc94e12830077d9d39b27a07b80e29b92c04 恰以前实施 d7fbf6de59385644fc0c261de18f7d1bfb795c99 为祖先（ahead2 / behind0），14变动文件仅 expression-reference、独立CI分支触发及实施说明；承接已验证原tree而非重复编写，快照、实际独立JVM重开、私有不可覆盖归档及授权图冻结一并纳入实施分支。新增证据索引及回归后，新组合候选必须运行自身Foundation与Expression双轮；不继承父候选验证结果。正式JEECG宿主依赖、计算引擎、API/DB/UI、工程输入/结果、采用/出具均未修改。真实授权源三项native仍NOT_RUN；真实审阅26费用行/17原式、费率适用及重算、行业精度和G05独立黄金、完整视觉/AT、独立审查、实际分支保护和生产信任仍阻断，不批准正式dev-verify或合并。
