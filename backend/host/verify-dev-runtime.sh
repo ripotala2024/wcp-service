@@ -12,7 +12,9 @@ pid=
 mysql_id=
 redis_id=
 edge_started=
+web_pid=
 cleanup() {
+  if [[ -n "$web_pid" ]]; then kill "$web_pid" 2>/dev/null || true; wait "$web_pid" 2>/dev/null || true; fi
   if [[ -n "$edge_started" ]]; then nginx -s quit -c "$root/backend/host/test/nginx.conf" -p "$work/" >/dev/null 2>&1 || true; fi
   if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
   if [[ -n "$mysql_id" ]]; then docker rm -f "$mysql_id" >/dev/null 2>&1 || true; fi
@@ -110,6 +112,23 @@ test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project')" = 3
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_grant')" = 3
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_create_receipt')" = 3
 echo 'WCP-PROJECT PERSISTED_COUNTS_AND_DENIED_NO_SIDE_EFFECT PASS'
+# CI installs pinned test-only Playwright separately; never add it to runtime bundles.
+: "${WCP_PLAYWRIGHT_MODULE:?test-only Playwright module path required}"
+test -d "$WCP_PLAYWRIGHT_MODULE"
+(cd frontend && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4173 --strictPort) >"$work/web.log" 2>&1 &
+web_pid=$!
+for i in {1..30}; do
+  if curl -fsS --max-time 2 http://127.0.0.1:4173/ >/dev/null; then break; fi
+  kill -0 "$web_pid"
+  sleep 1
+done
+curl -fsS --max-time 2 http://127.0.0.1:4173/ >/dev/null
+node backend/host/test/browser-smoke.mjs
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project')" = 4
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_grant')" = 4
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_create_receipt')" = 4
+test "$(mysql jeecg-boot -e \"SELECT COUNT(*) FROM wcp_project WHERE tenant_id=91001 AND name='Synthetic browser project'\")" = 1
+echo 'WCP-BROWSER DATABASE_COUNT PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15
