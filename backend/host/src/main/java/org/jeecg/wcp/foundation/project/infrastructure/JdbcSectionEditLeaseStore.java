@@ -81,6 +81,7 @@ public class JdbcSectionEditLeaseStore implements SectionEditLeaseStore {
         return true;
     }
     @Override public void requireCurrent(ProjectAccess.Scope scope,String section,Proof proof) {
+        if(proof==null)throw new Conflict(Reason.LOST);
         verified(scope,section,proof);
     }
     private Row verified(ProjectAccess.Scope scope,String section,Proof proof) {
