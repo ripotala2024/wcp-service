@@ -590,3 +590,9 @@ V007 新增独立 `wcp_reference_snapshot`，以企业、参考配置、定额�
 本轮按已授权修复范围处理 RV-01/02。RV-01 套额/计算确认后先置 needsRefresh、清除旧报表并结束待确认命令，再读取真实数据；回读失败明确区分服务端已确认/读取失败，旧当前金额隐藏，编辑/套额/核价/预览/导出阻断，仅重新读取成功才恢复。旧修订的明确 409 也要求刷新。保持保存命令原持久化重放策略，未叠加自动保存或新 API。新增实际 Chromium 在原有报表/锁竞争回归之后，拦截真实 POST 已提交 200 后的 GET 并使其失败，验证计算/套额两条路径的失效/禁用/重新读取恢复及实际 MySQL 修订15、12次运行、2子目（原修订14/11运行检查仍保留），不重复提交。
 
 RV-02 统一 ItemStore.MAX_ITEMS=100，在既有授权工程行锁及回执/修订检查之后、任何写入之前，以当前 locking read 检查子目上限，避免 REPEATABLE_READ 的早期授权快照；超限 422 CALCULATION_LIMIT，普通列表对历史超限明确失败而非静默截断，计算仍拒绝超过上限。新增真实100/101边界：独立合成工程99条→并发两请求争最后一席→200/409→新修订下超限422→新/旧回执重放→100条全部可读、300资源、修订100、100回执及数据库无副作用。仅研发既有容量限制，不代表正式工程规模或 SLA。RV-03 及 D-021 自动保存待后续修复；本候选新增真实测试尚未执行，不能提前关闭 RV-01/02。真实原生来源回读、AC-14、完整视觉与正式独立 review 仍阻塞；D-041、AD-002 PROPOSED、Draft 不变。
+
+## 45. RV-01/02 新增回归首次失败及异步工程选择同步点修复候选（2026-12-05）
+
+固定父候选 `05c2e2fb9ac62cf69ef0553c61857d42896021e8` 的 [push 47521392326](https://github.com/ripotala2024/wcp-service/actions/runs/47521392326) / [PR 47521396403](https://github.com/ripotala2024/wcp-service/actions/runs/47521396403) 两轮 core/frontend success、candidate-host-runtime failure。原始 host 145678326564 / 145678338856 均先完成旧 339 HTTP/集成、71 Chromium、参考回读与报表；新增 readback-failure-smoke 在 LOGIN PASS 后约100ms 报 AssertionError、count=1，未取得任何新增回读断言、容量专项、最终停止证据。原日志无失败行或断言值；不能声称 RV-01/02 已通过或已精确复现该 CI 失败。
+
+依据固定源码 readback-failure-smoke.mjs L95–99 与 Workbench.tsx 受控 select/onChange 异步 load：测试原先 selectOption 后立即读取 select.inputValue，而 section 仅在多次 GET 成功后才 setSection；React 可在 busy 状态重渲染时暂时恢复空选项。最强假设为 L98 UUID 断言过早（时间与仅登录计数相符）；原日志不足以唯一确认，保留后续真实复测。最小改动先取 selectOption 实际返回的选项 UUID，再等待真实 VALID / 1425.60 / 工程量输入加载，复核 select 值及计算按钮已启用。保留所有 POST 真实成功、GET 中断、当前金额/报表/编辑禁用、重新读取、数据库无重复及容量断言。新增固定阶段和源码行日志（不打印响应/原始断言值/凭据/完整异常），便于下一轮定位。未修改业务代码、上限、数据库、依赖或扩大超时；RV-03 不在本次失败修复中叠加。新候选待真实 CI；RV-01/02 未关闭，AC-03/06、AC-14、完整视觉、正式独立 review 仍未闭合，D-041、AD-002 PROPOSED、Draft 不变。

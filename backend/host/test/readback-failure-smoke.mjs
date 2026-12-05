@@ -35,11 +35,13 @@ async function signIn(page, user, tenant) {
 const projectName='Synthetic browser project',sectionName='Synthetic browser coastal section';
 const context=await browser.newContext({viewport:{width:1440,height:960}});
 const page=await context.newPage();page.setDefaultTimeout(20000);
-let sectionId;
+let sectionId,stage='INITIAL';
+function step(name){stage=name;console.log('WCP-READBACK STEP',name);}
 const total=expected=>page.waitForFunction(v=>document.querySelector('[data-testid="current-total"]')?.textContent===v,expected);
 const state=expected=>page.waitForFunction(v=>document.querySelector('[data-testid="calc-state"]')?.textContent===v,expected);
 const status=text=>page.getByRole('status').filter({hasText:text}).waitFor();
 async function committedThenReadFails(kind){
+  step(kind.toUpperCase()+'_INSTALL_ROUTES');
   let committed=false,deniedReads=0,postCount=0,reply;
   const sectionPattern='**/api/v1/sections/'+sectionId;
   const postPattern=sectionPattern+'/'+(kind==='adopt'?'items':'calculations');
@@ -58,13 +60,17 @@ async function committedThenReadFails(kind){
   await page.route(sectionPattern,read);
   await page.route(postPattern,write);
   try{
+    step(kind.toUpperCase()+'_COMMIT');
     await page.getByRole('button',{name:kind==='adopt'?'套用定额 SYNTH-ARITH-001':'执行计算',exact:true}).click();
     await status('服务端已确认'+(kind==='adopt'?'套额':'计算')+'，但回读失败');
+    step(kind.toUpperCase()+'_CONFIRMED_READBACK_FAILURE');
     assert.equal(committed,true);assert.equal(postCount,1);assert.ok(deniedReads>0);
+    step(kind.toUpperCase()+'_RESULT_HIDDEN');
     await total('—');await state('未同步 · 结果不可作为当前');
     assert.equal(await page.getByRole('button',{name:'重试原命令'}).count(),0);
     assert.equal(await page.getByRole('button',{name:'执行计算'}).isDisabled(),true);
     assert.equal(await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).isDisabled(),true);
+    step(kind.toUpperCase()+'_REPORT_DISABLED');
     await page.getByRole('button',{name:'单位工程报表',exact:true}).click();
     assert.equal(await page.getByRole('button',{name:'预览计算明细'}).isDisabled(),true);
     assert.equal(await page.getByRole('button',{name:'导出 Excel',exact:true}).isDisabled(),true);
@@ -74,6 +80,7 @@ async function committedThenReadFails(kind){
   }finally{
     await page.unroute(sectionPattern,read);await page.unroute(postPattern,write);
   }
+  step(kind.toUpperCase()+'_RELOAD');
   await page.getByRole('button',{name:'从数据库重新读取'}).click();
   await state(kind==='adopt'?'STALE':'VALID');await total(kind==='adopt'?'—':'1425.60');
   assert.equal(await page.getByLabel('工程量 1',{exact:true}).isEnabled(),true);
@@ -90,17 +97,29 @@ async function committedThenReadFails(kind){
   pass('CONFIRMED_'+kind.toUpperCase()+'_READBACK_RECOVERY');
 }
 try{
-  await signIn(page,'wcp_mvp_a','91001');
-  await page.getByRole('row').filter({has:page.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
+  step('LOGIN');await signIn(page,'wcp_mvp_a','91001');
+  step('OPEN_PROJECT');await page.getByRole('row').filter({has:page.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
   const select=page.getByRole('combobox',{name:'单位工程',exact:true});
   await page.getByRole('option',{name:sectionName,exact:true}).waitFor({state:'attached'});
-  await select.selectOption({label:sectionName});sectionId=await select.inputValue();
-  assert.match(sectionId,/^[a-f0-9-]{36}$/);
+  step('SELECT_SECTION');
+  const selected=await select.selectOption({label:sectionName});
+  assert.equal(selected.length,1);assert.match(selected[0],/^[a-f0-9-]{36}$/);
+  sectionId=selected[0];
+  // React controls select.value from the asynchronously loaded section. The
+  // selection event can temporarily restore the previous (empty) value.
+  // Wait for the actual read model and controls to agree before reading it.
+  step('WAIT_AUTHORITATIVE_SECTION');
   await state('VALID');await total('1425.60');
+  await page.getByLabel('工程量 1',{exact:true}).waitFor();
+  assert.equal(await select.inputValue(),sectionId);
+  assert.equal(await page.getByRole('button',{name:'执行计算',exact:true}).isEnabled(),true);
   await committedThenReadFails('calculate');
   await committedThenReadFails('adopt');
   console.log('WCP-READBACK-FAILURE TOTAL',count,'assertions');
 }catch(e){
-  console.error('WCP-READBACK-FAILURE FAIL after',count,'assertions:',e.name);
+  // Report a fixed stage and the exact source line, never assertion values,
+  // URLs, response bodies, credentials or full exception messages.
+  const sourceLine=String(e.stack??'').match(/readback-failure-smoke\.mjs:(\d+):(\d+)/);
+  console.error('WCP-READBACK-FAILURE FAIL after',count,'assertions:',e.name,'stage='+stage,'line='+(sourceLine?.[1]??'unknown'));
   process.exitCode=1;
 }finally{await browser.close();}
