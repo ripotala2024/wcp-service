@@ -89,10 +89,13 @@ export function createServerEditLease(headers:Record<string,string>,notify:(s:Se
       }
     });
   }
-  function renew():Promise<boolean>{
+  function renew(requireConfirmation=true):Promise<boolean>{
     if(disposed||!held)return Promise.resolve(false);
     const old=held,ticket=generation;
-    publish(old.id,'checking',true);
+    // A normal heartbeat need not interrupt an in-cell editor while the
+    // previous proof is still conservatively valid. Reconnect, expiry, or
+    // an already uncertain lease must remain fail-closed during confirmation.
+    if(requireConfirmation||state.phase!=='held'||performance.now()>=old.deadline)publish(old.id,'checking',true);
     return serial(async()=>{
       if(disposed||generation!==ticket||held?.proof.leaseId!==old.proof.leaseId)return false;
       return renewHeld(old,ticket);
