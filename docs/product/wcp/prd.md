@@ -147,4 +147,4 @@ prototypeVersion: "wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc:index.html#
 | OQ-18 | VTable 专业交互验收、正式版本及辅助前端库选择？ | [未决问题唯一台账](open-questions.md) |
 | OQ-19 | 自主领域模型、来源映射及工程实例/结果存储契约如何设计？ | [未决问题唯一台账](open-questions.md) |
 
-本稿未进行完整字段、计算及报表的逐项核对，不替代 Feature Map、功能详细规格或实施验收；不自动决定技术栈、完整蓝图、任务或代码。原型实际运行仍 NOT_RUN；2026-12-05 原生整套蓝图及原型引用检查已 PASS，原生架构门禁因稳定补零编号未通过，详见[蓝图审计记录](../../architecture/wcp/evidence/blueprint-audit-20261205.md)。本次 V1.4 仅追溯结构整理，不新增业务批准。
+本稿未进行完整字段、计算及报表的逐项核对，不替代 Feature Map、功能详细规格或实施验收；不自动决定技术栈、完整蓝图、任务或代码。原型实际运行仍 NOT_RUN；2026-12-05 原生整套蓝图及原型引用检查已 PASS，采用 Harness 固定主干 b7b1f6fb 后原生架构门禁及稳定 ID 检查均已 PASS；必要独立语义评审与整套批准仍未完成，详见[蓝图审计记录](../../architecture/wcp/evidence/blueprint-audit-20261205.md)。本次 V1.4 仅追溯结构整理，不新增业务批准。

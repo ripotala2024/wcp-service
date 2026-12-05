@@ -16,14 +16,14 @@ discoveryRef: discovery:wcp
 
 同账号跨企业差异权限、撤权缓存专项和完整角色管理体验不再阻塞首条业务链；AD-002 仍为 PROPOSED，不由局部验证自动转为生产批准。首链实施建议沿已验证候选宿主接入，但完整安全、许可、迁移及实际业务验收各按受影响范围处理，不重新扩展权限主线。
 
-新增[蓝图清单](../../product/wcp/blueprint-set.json)仍为 DRAFT，新增[首条业务链实施契约](mvp-base.md)为实施草稿。单文件格式校验不替代整套蓝图校验、必要评审或真实运行。当前工作是首条沿海预算链的数据和实现衔接，不把全部后置 OQ 合并为开发门槛。
+[蓝图清单](../../product/wcp/blueprint-set.json)仍为 DRAFT，[首条业务链实施契约](mvp-base.md)为实施草稿。Harness 固定主干 b7b1f6fb 的原生清单、整套蓝图、架构、稳定 ID 及 MVP 契约校验已全部 PASS；机械通过不替代必要独立评审、批准或真实运行。当前工作是首条沿海预算链的数据和实现衔接，不把全部后置 OQ 合并为开发门槛。
 
 ## 1. 架构输入与决策权威
 
 - [产品简报 V1.1](../../product/wcp/product-brief.md)、[PRD V1.4](../../product/wcp/prd.md)、[功能地图 V0.6](../../product/wcp/feature-map.md)。
 - [原型基线](../../prototypes/wcp/prototype-baseline.json)：设计承接已批准，实际浏览器状态和视觉验收 NOT_RUN。
 - [发现决策](../../product/wcp/discovery-record.md) D-001–D-040；特别是 D-020 要求批判性审查历史技术方案。历史架构中的技术栈、双引擎、离线实现及旧 DDL 不是本项目的已采纳约束。
-- 灵妙 Harness：固定于 lingmiao-marketplace@bd00c65f，[ADR-0006 §五](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/docs/decisions/0006-aib-native-prototype-driven-workflow.md#L133-L160)、[dev-blueprint 架构契约](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-blueprint/references/artifact-composition.md)、[dev-mvp](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-mvp/SKILL.md)。
+- 灵妙 Harness：文档形成基线 lingmiao-marketplace@bd00c65f，当前原生机械校验固定于 [b7b1f6fb](https://github.com/ripotala2024/lingmiao-marketplace/tree/b7b1f6fb743d6cfbe3339b5046d402001e2c9663)；历史方法依据：[ADR-0006 §五](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/docs/decisions/0006-aib-native-prototype-driven-workflow.md#L133-L160)、[dev-blueprint 架构契约](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-blueprint/references/artifact-composition.md)、[dev-mvp](https://github.com/ripotala2024/lingmiao-marketplace/blob/bd00c65fb1502378430804a895d3fe15a4a74034/plugins/lingmiao-ai-bridge/skills/dev-mvp/SKILL.md)。
 
 绿地项目，以客户内部沿海三阶段试用为近期交付目标，长期面向行业多企业 SaaS。优先降低业务计算错误与数据一致性风险，而非假定大规模分布式负载。目标日期不等于已证明交付可行性。
 
@@ -252,4 +252,4 @@ Harness 对绿地项目默认建议单进程模块化单体、六边形边界、
 
 ## 7. 当前状态及交接
 
-总体架构仍为讨论稿。2026-12-05 已完成架构条目顺序与字段形式整理，13 个 AD 稳定 ID 与原决策保留。清单与整套蓝图原生校验、稳定 ID 检查通过；固定 Harness 原生架构校验因补零 ID 仍 FAIL，单独候选兼容修正通过 13 项决策检查，待上游采纳及新版本固定后重跑。详见[蓝图审计记录](evidence/blueprint-audit-20261205.md)。独立冷评审及整套批准尚未完成，不自动采用 AD-002。既有 JEECG 宿主限定范围回放已结束（§0），不重新将权限专项作为串行前置。下一目标为 dev-mvp：首条沿海预算链数据映射、必要接口与精确依赖锁定、真实应用迁移/持久化、计算及追踪；门禁未闭合前仅做实施准备，保留各影响范围的 OQ 与发布门禁。
+总体架构仍为讨论稿。2026-12-05 已完成架构条目顺序与字段形式整理，13 个 AD 稳定 ID 与原决策保留。清单与整套蓝图原生校验、稳定 ID 检查通过；编号兼容修复已合入 Harness 主干，固定 b7b1f6fb 原生架构校验 13 项决策全部 PASS，原生回归测试 4/4 PASS。旧版失败及候选验证保留为历史证据。详见[蓝图审计记录](evidence/blueprint-audit-20261205.md)。独立冷评审及整套批准尚未完成，不自动采用 AD-002。既有 JEECG 宿主限定范围回放已结束（§0），不重新将权限专项作为串行前置。下一目标为 dev-mvp：首条沿海预算链数据映射、必要接口与精确依赖锁定、真实应用迁移/持久化、计算及追踪；门禁未闭合前仅做实施准备，保留各影响范围的 OQ 与发布门禁。

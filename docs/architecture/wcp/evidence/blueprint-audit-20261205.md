@@ -18,7 +18,7 @@
 
 原生 `blueprint-set-mechanics` 最终报告：UJ 9、FR 27、RULE 11、SM 8、OQ 19、FEAT 17、AD 13，issues 为空。稳定 ID 检查传入由原始提交 cd102496 检出的四个历史文档，并非以 create 冒充 update。
 
-原生架构门禁报告：13 个 INVALID_DECISION_ID（补零 ID）和 NO_ARCHITECTURE_DECISIONS，decisionCount 为 0。原生 MVP 门禁附实际 architecture.md 与 prototype-baseline.json，issues 为空、hostVerification NOT_RUN。
+旧固定版本原生架构门禁报告（历史）：13 个 INVALID_DECISION_ID（补零 ID）和 NO_ARCHITECTURE_DECISIONS，decisionCount 为 0。原生 MVP 门禁附实际 architecture.md 与 prototype-baseline.json，issues 为空、hostVerification NOT_RUN。
 
 ## 3. 文档修订与兼容修复
 
@@ -26,10 +26,19 @@
 - PRD：补 19 个 OQ 主题索引；open-questions.md 仍为唯一问题责任、状态、证据及阻塞范围台账。已批准产品需求不变。
 - 总体架构：按原 ID 顺序组织条目，AD-005 诊断配套标题改为引用；标准化 AD-002 Rule 字段形式，候选含义、审批、证据、AD-001 至 AD-013 均保留。
 - 清单：正式目标改为 dev-mvp，保持 DRAFT；本次未采纳新技术路线。
-- 兼容性：原生正则拒绝前导零，候选只允许正整数的前导零，保留原数字安全/唯一/升序等全部校验；不把 AD-001 改名为 AD-1，不替换固定校验器。候选脚本与回归测试保存在独立审计提交 40a24596。上游修复提案 [lingmiao-marketplace PR #86](https://github.com/ripotala2024/lingmiao-marketplace/pull/86)，提交 0704eb1a，草稿，尚未采用或升级方法版本。
+- 兼容性：原生正则拒绝前导零，候选只允许正整数的前导零，保留原数字安全/唯一/升序等全部校验；不把 AD-001 改名为 AD-1，不替换固定校验器。候选脚本与回归测试保存在独立审计提交 40a24596。当时的上游修复提案 [lingmiao-marketplace PR #86](https://github.com/ripotala2024/lingmiao-marketplace/pull/86)，提交 0704eb1a；该阶段为草稿，后续正式合并和采用结果见 §5。
 
 ## 4. 安全交接与剩余阻塞
 
 现有产品级批准与 D-040 有效，尚缺独立语义评审与整套蓝图批准。本轮仅作者自查，不声称独立评审、完整 dev-debug/v2 回执、生产安全或宿主验收通过。真实沿海预算黄金数据、实际构建版本、迁移、页面、计算、持久化、试用等仍按既有实施契约和唯一 OQ 台账处理。不能因机制联通而放行未经核定真实业务结果。
 
-接续：评审并采用上游兼容修复，固定准确版本并对合并后实际文档运行原生全套校验（含原型、历史基线及 MVP），必要独立评审并由决策者批准后更新 manifest 状态。期间可继续首链数据来源/映射与独立期望准备，既有功能优先顺序不变，不重开复杂权限专项。不在本记录创建另一套任务或 OQ 台账。
+该阶段的接续计划：评审并采用上游兼容修复，固定准确版本并对合并后实际文档运行原生全套校验（含原型、历史基线及 MVP）；实际复验见 §5。仍需必要独立评审并由决策者批准后更新 manifest 状态。期间可继续首链数据来源/映射与独立期望准备，既有功能优先顺序不变，不重开复杂权限专项。不在本记录创建另一套任务或 OQ 台账。
+
+## 5. 主干修复后原生复验（2026-12-05）
+
+[Harness PR #86](https://github.com/ripotala2024/lingmiao-marketplace/pull/86) 已合并到主干 `b7b1f6fb743d6cfbe3339b5046d402001e2c9663`。与此前主干相比仅改动架构校验器、架构测试及验证命令说明；本次采用该精确提交作为 WCP 蓝图及 MVP 机械校验版本，历史生成与实验来源保持不变。
+
+- 原生架构脚本 Git blob：`c5e5bc385031bc6cb334a4b5e02e2f95e36bd84c`；上游原生架构测试 blob：`534ab198e54fc5b0635eb2ba6953762ca46c0c32`。其余四个脚本/依赖与此前固定版本一致；CI 核对全部字节，未使用候选兼容脚本。
+- [WCP CI 47465592934](https://github.com/ripotala2024/wcp-service/actions/runs/47465592934)，审计提交 `3cebfc9172b60b23c4ffaf6931f987ec135592cf`，completed/success。manifest、set（含固定原型）、architecture（decisionCount 13，issues 空）、mvp、stable_ids（实际历史四文档）均 PASS / exit 0；原生架构测试 4/4 PASS / exit 0。WCP 原生机械门禁已闭合。
+- Harness 主干全量 [CI 47465443961](https://github.com/ripotala2024/lingmiao-marketplace/actions/runs/47465443961) 仍为 failure：Node 20/22 在项目运行规则阶段报告 Unsupported schema keyword: uniqueItems，两个 Context Mode 作业成功。该问题在旧主干 CI 已存在。此次仅接受已合入且在 WCP 实际复验成功的蓝图校验修复，不声称完整工具链通过，不扩大修复范围。
+- WCP 仍为 DRAFT：必要独立语义评审及整套蓝图批准未完成，所有 hostVerification 仍 NOT_RUN，不改变 AD-002 等候选/已确认状态，也不把合成 PoC 当真实沿海业务验收。下一正式目标 dev-mvp；此前可进行不改变批准范围的首链实施准备。

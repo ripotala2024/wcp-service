@@ -26,9 +26,9 @@
 
 ## 蓝图校验收尾（2026-12-05）
 
-[本轮审计记录](docs/architecture/wcp/evidence/blueprint-audit-20261205.md)：原生 blueprint-contract、blueprint-set（含原型）及 mvp-contract 均 PASS；使用实际历史四文档基线执行稳定 ID 检查也 PASS。原生 architecture-mechanics 仍 FAIL：固定 Harness 版本不识别现有 AD-001 至 AD-013。独立最小兼容性修正已通过 9 项回归与 13 项架构决策检查，提交至 [Harness 草稿 PR #86](https://github.com/ripotala2024/lingmiao-marketplace/pull/86)，尚未被采纳，原生失败不得改写为通过。
+[本轮审计记录](docs/architecture/wcp/evidence/blueprint-audit-20261205.md)：[Harness PR #86](https://github.com/ripotala2024/lingmiao-marketplace/pull/86) 已合入主干，蓝图及 MVP 机械门禁固定使用 `lingmiao-marketplace@b7b1f6fb743d6cfbe3339b5046d402001e2c9663`。已执行 [CI 47465592934](https://github.com/ripotala2024/wcp-service/actions/runs/47465592934)，原生 blueprint-contract、blueprint-set（含原型）、architecture-mechanics（13 项决策）、mvp-contract 及历史四文档稳定 ID 校验全部 PASS，原生架构测试 4/4 PASS。旧固定版本失败保留为历史证据。Harness 全量 CI 仍受既有 uniqueItems 规则问题阻塞，不宣称全量工具链通过。
 
-蓝图清单保持 DRAFT，正式下一阶段修正为 dev-mvp。尚需方法维护者采纳兼容修复、锁定新版本并重跑原生门禁，以及必要独立语义评审和决策者批准；其间仅进行不改变既有架构/业务决定的首链数据与实施准备。当前无 WCP 业务实现、真实数据库闭环或客户试算验收。D-040 的功能优先与复杂权限专项后置不变。
+蓝图清单保持 DRAFT，正式下一阶段修正为 dev-mvp。WCP 蓝图机械门禁已闭合，尚需必要独立语义评审和决策者批准；其间仅进行不改变既有架构/业务决定的首链数据与实施准备。当前无 WCP 业务实现、真实数据库闭环或客户试算验收。D-040 的功能优先与复杂权限专项后置不变。
 
 ## 产品文档
 
@@ -55,7 +55,7 @@
 ## 来源与方法
 
 - 领域资料：[wcp-docs@d2907c85](https://github.com/ripotala2024/wcp-docs/tree/d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc)
-- 灵妙 Harness：[lingmiao-marketplace@bd00c65f](https://github.com/ripotala2024/lingmiao-marketplace/tree/bd00c65fb1502378430804a895d3fe15a4a74034)
+- 灵妙 Harness：文档原始形成与历史实验依据 [bd00c65f](https://github.com/ripotala2024/lingmiao-marketplace/tree/bd00c65fb1502378430804a895d3fe15a4a74034)；当前蓝图及 MVP 原生校验固定为 [b7b1f6fb](https://github.com/ripotala2024/lingmiao-marketplace/tree/b7b1f6fb743d6cfbe3339b5046d402001e2c9663)（仅采纳已合入的架构编号兼容修复；不表示全部运行规则工具可用）。
 - 方法：dev-discover / dev-prototype / dev-blueprint；试验失败按 dev-debug 诊断与回放。正式文档按 Harness 目录约定存放；研究运行器及生产宿主验收尚未执行；蓝图校验的实际状态见 2026-12-05 审计记录。限定范围的实验宿主 CI 结果单独记录，不与这些门禁混同。
 
 main 当前承载产品、架构文档及脱敏验证证据，不复制原软件、逆向数据库、真实工程原始数据或定额包，技术决策与验证状态以总体架构及对应证据报告为准。正式使用和分发数据须遵守客户确认的授权范围。

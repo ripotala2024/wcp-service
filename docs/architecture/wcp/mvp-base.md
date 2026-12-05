@@ -54,7 +54,7 @@ verification:
 
 # WCP 首条沿海预算业务链实施契约
 
-**V0.1 · 实施草稿 · 2026-12-04。** 本文把已确认的功能优先顺序转为首条开发链的候选实现约定；不重新定义 PRD、不取代已有功能地图，不建立第二套任务台账。用户已批准继续收尾和编制实施契约，但不据此把本次新增接口、字段、数值精度或技术细节标为已逐项批准。整套蓝图交接仍待完成原生架构编号兼容与必要评审，本文不是已完成开发或上线的证明。
+**V0.1 · 实施草稿 · 2026-12-04。** 本文把已确认的功能优先顺序转为首条开发链的候选实现约定；不重新定义 PRD、不取代已有功能地图，不建立第二套任务台账。用户已批准继续收尾和编制实施契约，但不据此把本次新增接口、字段、数值精度或技术细节标为已逐项批准。整套蓝图机械校验已通过，交接仍待必要独立语义评审与整套批准，本文不是已完成开发或上线的证明。
 
 ## 1. 首个成果及不做什么
 
@@ -66,7 +66,7 @@ verification:
 
 ## 2. 来源、原型与适用边界
 
-文档基线为 `wcp-service@0416bed99a453ec0aed1ecf5436ddd63941e2af2`；方法固定为 `lingmiao-marketplace@bd00c65fb1502378430804a895d3fe15a4a74034`。业务资料继续引用 `wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc`，不复制真实工程、逆向库或定额包进新代码仓库。
+文档基线为 `wcp-service@0416bed99a453ec0aed1ecf5436ddd63941e2af2`；方法形成基线为 `lingmiao-marketplace@bd00c65fb1502378430804a895d3fe15a4a74034`；当前蓝图及 MVP 原生机械校验固定为 `lingmiao-marketplace@b7b1f6fb743d6cfbe3339b5046d402001e2c9663`。业务资料继续引用 `wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc`，不复制真实工程、逆向库或定额包进新代码仓库。
 
 权威输入是[产品简报](../../product/wcp/product-brief.md)、[PRD](../../product/wcp/prd.md)、[功能地图 §5](../../product/wcp/feature-map.md)、[总体架构](architecture.md)、[数据模型](data-model.md)、[逻辑模型](logical-schema.md)。原型版本及批准范围来自[原型基线](../../prototypes/wcp/prototype-baseline.json)，视图承接 PAGE-projects、PAGE-book、PAGE-glj、PAGE-fee；复用 EVENT-new-project、EVENT-open-book、EVENT-adopt-item、EVENT-change-price、EVENT-change-rate。保存状态和计算追踪的补充交互为待实现设计，不冒充原型中已批准的新状态。
 
@@ -216,7 +216,7 @@ verification:
 
 从已有原型与逻辑模型出发，先建立可重复启动的最小宿主及必要数据迁移；以 §6 的 API 接通 §1 的业务操作，再用 §9 的用例验证。无需先实现全部后台页面或全量标准数据管理。首链机制联通后接预览与真实 Excel，再扩换算、汇总、二三部分费用及概算/估算差异；这是开发顺序，不是承诺本次一次完成全部功能。
 
-本轮新增的是实施草稿和蓝图清单，尚无业务代码、数据库迁移或页面运行结果。具体组件锁定、真实沿海数据链、原生架构门禁及必要评审、第一轮运行验收仍需完成。2026-12-05 原生 MVP 契约校验（含实际 architecture.md 与 prototype-baseline.json）PASS；原生整套蓝图及稳定 ID 检查 PASS，固定版本原生架构编号门禁 FAIL。详见[蓝图审计记录](evidence/blueprint-audit-20261205.md)。单文件格式校验即使通过，清单仍保留 DRAFT，不能据此把项目准备或内部试用放行写为全部完成。
+本轮新增的是实施草稿和蓝图清单，尚无业务代码、数据库迁移或页面运行结果。具体组件锁定、真实沿海数据链、必要独立语义评审与整套批准、第一轮运行验收仍需完成。2026-12-05 原生 MVP 契约校验（含实际 architecture.md 与 prototype-baseline.json）PASS；原生整套蓝图及稳定 ID 检查 PASS，升级至固定主干 b7b1f6fb 后原生架构门禁 PASS（13 项）。详见[蓝图审计记录](evidence/blueprint-audit-20261205.md)。单文件格式校验即使通过，清单仍保留 DRAFT，不能据此把项目准备或内部试用放行写为全部完成。
 
 ## 12. 固定来源索引
 
