@@ -330,3 +330,18 @@ API 候选细化（本阶段不变更上级批准契约）：
 测试入口 `backend/host/verify-dev-runtime.sh` 在一次性 DB 中运行 V001/V002、以从实际宿主 JAR 提取的类路径编译独立 `test/SeedProjects.java`，合成账号仅在临时库生成，fixture 不打包；通过真实登录和边缘入口运行 `test/project-smoke.py`，覆盖无/坏 token、缺失/错误租户、body/query 篡改、只读角色、同企业未授权项目、创建/重复/冲突及并发同命令、两个企业相同命令键隔离、持久化数量与未开放路径。测试用 CAPTCHA 从专用临时 Redis 读取，不用于真实环境。当前 readiness 仍 fail-closed 503 FOUNDATION_INCOMPLETE，必须在受控首链写读及运行复测获得实际通过证据后才调整，不能用新代码存在替代验收。
 
 实现候选代码 SHA `d662ef484a6e58ddd832bb9ad430705be2e62a15`，[push 47473927035](https://github.com/ripotala2024/wcp-service/actions/runs/47473927035) / [PR 47473928549](https://github.com/ripotala2024/wcp-service/actions/runs/47473928549) 已触发，记录时未结束，所有本轮新增运行断言 NOT_RUN/待结果。旧 CI 仍保留，工作流新增同 ref 并发取消避免重复构建过时提交。AD-002、D-041 不变；未引入真实工程/定额包、未采购商业组件。未完成：本轮实测、浏览器操作、登录过期/撤权和生产信任、全链健康 readiness 200、单位工程/标准配置/计算/历史追踪、完整 AC-01—15、原生契约复验、独立冷评审与许可生产门禁。Draft PR #2 不合并。
+
+
+## 16. 项目写读实测闭合与扩展验收（2026-12-05）
+
+已实际读取 `d662ef484a6e58ddd832bb9ad430705be2e62a15` 的 [push CI 47473927035](https://github.com/ripotala2024/wcp-service/actions/runs/47473927035) / job 145528848510，以及 `4fff631b8c83e50d657d46ff7d6f7fd9677c9639` 的 [PR CI 47474017473](https://github.com/ripotala2024/wcp-service/actions/runs/47474017473) / job 145529160012，均为三个 job completed/success；两轮宿主原始日志各明确输出 WCP-PROJECT TOTAL 38 assertions、PERSISTED_COUNTS_AND_DENIED_NO_SIDE_EFFECT PASS 和 STOP_CONFIRMED PASS。旧的 cancelled PR run 47473928549 不作为证据。真实 MySQL 8.4.13；V002 SHA-256 9c960e5f704cb6db1265df28847402d939110e834820a0d47816957a4b5e3d59；V001/V002 首次与重复执行通过。
+
+实际观察：
+- 4 个合成账号验证码及真实 JEECG 登录通过；无/坏 token HTTP 401，缺租户 403、异租户 401、query/body 篡改 400、只读创建 403、无效名称 400。
+- 企业 A/B 各自创建 200；相同命令及并发命令同一项目，同键异内容 409，企业 B 使用相同键创建另一项目；两个企业只读取有权项目，同企业无显式项目授权及只读未授权成员列表为空。
+- 四个未开放入口 403；项目/授权/创建回执真实数据库数量均为 3；MySQL 与 Redis 中断恢复、live 独立及正常停止通过。ready 正常依赖下仍 503 FOUNDATION_INCOMPLETE。
+- 两轮 Maven BUILD SUCCESS，但日志有 xkcoding-nexus 证书过期、jvnet-nexus-releases 证书链异常的元数据下载 WARNING；不禁用 TLS 校验，不把本次可构建视为供应链完全冻结。后续审计依赖仓库、完整许可和版本。
+
+本轮在已通过的项目 API 上补充撤销项目 grant、角色 create 权限、租户成员后重放拒绝，以及移除真实 JEECG token 的服务端 Redis 会话键后访问拒绝。后者验证服务端会话失效，不是完整 JWT 时钟到期或撤权缓存专项。测试只改变一次性合成数据，恢复授权后继续；不得用于真实系统。新增真实 Chromium 脚本 `backend/host/test/browser-smoke.mjs`，覆盖真实页面验证码及登录、实际列表、创建、重新加载后重新登录并读取项目、浏览器存储无持久会话、同企业未授权/异企业项目不可见，最后验证真实数据库项目/授权/回执数量各 4。浏览器测试工具 Playwright 1.56.1 单独临时安装，不进入应用依赖锁；测试工具自身传递锁尚未固定，不宣称全供应链可重复。测试通过 Vite dev 与本地受限入口，非生产构建部署或原型视觉验收。
+
+新增测试代码 SHA `0f0a8670c24da06f080029b5533b151b05f899e6`，[push CI 47474461778](https://github.com/ripotala2024/wcp-service/actions/runs/47474461778)、[PR CI 47474466569](https://github.com/ripotala2024/wcp-service/actions/runs/47474466569) 已发起；此时尚未取得最终结果，新增撤权、失效及浏览器断言不可继承旧 38 项 PASS。保留 Draft PR #2。未开始单位工程及计价配置实现，以不在新增验收未闭合时进一步扩功能。下一有效动作：核验新增运行，必要时按 dev-debug 修复；随后沿 MOD-01/02 契约建立真实沿海预算单位工程与明确的 synthetic/reference_only 计价配置，不能将未核定规则启用为实际可计价。AC-01—15 完整验收、ready 200、真实行业规则、原生契约复验、独立冷评审及生产许可仍未放行。
