@@ -62,14 +62,14 @@ export function ProjectFeeReferencePreview({header,headers,disabled}:{header:Hea
     <form className="fee-reference-form" onSubmit={e=>{e.preventDefault();void preview();}}>
       <fieldset disabled={blocked}><legend>B 参考其他费用（显式输入）</legend>
         {rows.map((row,index)=><div className="fee-reference-row" key={row.id}><strong>参考项 {index+1}</strong>
-          <label>取值方式 {index+1}<select value={row.mode} onChange={e=>update(row.id,{mode:e.target.value as Row['mode'],value:''})}>
+          <label>取值方式 {index+1}<select aria-label={'取值方式 '+(index+1)} value={row.mode} onChange={e=>update(row.id,{mode:e.target.value as Row['mode'],value:''})}>
             <option value="MANUAL">手填金额（元）</option><option value="A_RATE">A × 参考比例</option></select></label>
           <label>参考值 {index+1}<input value={row.value} inputMode="decimal" onChange={e=>update(row.id,{value:e.target.value})}/></label>
           <button type="button" disabled={rows.length<=1} onClick={()=>{invalidate();setRows(old=>old.filter(v=>v.id!==row.id));}}>移除参考项 {index+1}</button></div>)}
         <button type="button" disabled={rows.length>=20} onClick={()=>{invalidate();setRows(old=>[...old,newRow()]);}}>添加参考费用项</button>
       </fieldset>
       <fieldset disabled={blocked}><legend>C / N / I 显式参考输入</legend>
-        <label>基本预备费取值<select value={reserveMode} onChange={e=>{invalidate();setReserveMode(e.target.value as 'MANUAL'|'RATE');setReserve('');}}>
+        <label>基本预备费取值<select aria-label="基本预备费取值" value={reserveMode} onChange={e=>{invalidate();setReserveMode(e.target.value as 'MANUAL'|'RATE');setReserve('');}}>
           <option value="MANUAL">手填金额（元）</option><option value="RATE">(A+B) × 参考比例</option></select></label>
         <label>基本预备费参考值<input value={reserve} inputMode="decimal" onChange={e=>{invalidate();setReserve(e.target.value);}}/></label>
         <label>物价上涨费（元）<input value={inflation} inputMode="decimal" onChange={e=>{invalidate();setInflation(e.target.value);}}/></label>
