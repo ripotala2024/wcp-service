@@ -148,6 +148,28 @@ start
 check live 200 UP 100
 check ready 503 MIGRATION_REQUIRED 15
 stop
+# Verify an actual V012 row survives the unchanged V013 ALTER before applying
+# the whole migration chain. This database exists only inside the labelled
+# disposable CI MySQL container and contains no real source or project data.
+mysql -e 'CREATE DATABASE wcp_v012_upgrade_probe'
+mysql wcp_v012_upgrade_probe < backend/host/migrations/V012__ordinary_reference_run.sql
+mysql wcp_v012_upgrade_probe -e "
+INSERT INTO wcp_ordinary_reference_run
+(id,tenant_id,user_id,command_id,evidence_kind,build_id,request_sha256,scenario_sha256,plan_sha256,input_sha256,
+ plan_artifact_sha256,input_artifact_sha256,receipt_sha256,scenario_bytes,plan_bytes,input_bytes,receipt_bytes)
+VALUES ('00000000-0000-0000-0000-000000000012',91001,'fixture-owner','fixture-command','SYNTHETIC_TEST',REPEAT('a',40),
+ REPEAT('b',64),SHA2(X'0102',256),REPEAT('c',64),REPEAT('d',64),SHA2(X'0304',256),SHA2(X'0506',256),SHA2(X'0708',256),
+ X'0102',X'0304',X'0506',X'0708')"
+upgrade_before=$(mysql wcp_v012_upgrade_probe -e "SELECT CONCAT_WS(':',id,tenant_id,user_id,command_id,evidence_kind,build_id,request_sha256,scenario_sha256,plan_sha256,input_sha256,plan_artifact_sha256,input_artifact_sha256,receipt_sha256,HEX(scenario_bytes),HEX(plan_bytes),HEX(input_bytes),HEX(receipt_bytes),created_at) FROM wcp_ordinary_reference_run")
+mysql wcp_v012_upgrade_probe < backend/host/migrations/V013__ordinary_source_rate_run.sql
+upgrade_after=$(mysql wcp_v012_upgrade_probe -e "SELECT CONCAT_WS(':',id,tenant_id,user_id,command_id,evidence_kind,build_id,request_sha256,scenario_sha256,plan_sha256,input_sha256,plan_artifact_sha256,input_artifact_sha256,receipt_sha256,HEX(scenario_bytes),HEX(plan_bytes),HEX(input_bytes),HEX(receipt_bytes),created_at) FROM wcp_ordinary_reference_run")
+test "$upgrade_before" = "$upgrade_after"
+test "$(mysql wcp_v012_upgrade_probe -e "SELECT COUNT(*) FROM wcp_ordinary_reference_run WHERE rate_origin='EXPLICIT_SCENARIO_PERCENTAGE_ONLY' AND rate_payload_sha256 IS NULL AND rate_catalog_sha256 IS NULL AND rate_proof_sha256 IS NULL AND rate_payload_bytes IS NULL AND rate_catalog_bytes IS NULL AND rate_proof_bytes IS NULL")" = 1
+if mysql wcp_v012_upgrade_probe -e "UPDATE wcp_ordinary_reference_run SET rate_origin='FIXED_SOURCE_SELECTION_ONLY'" >/dev/null 2>&1; then
+  echo 'WCP-RUNTIME V013_INCOMPLETE_ORIGIN_ACCEPTED' >&2; exit 1
+fi
+mysql -e 'DROP DATABASE wcp_v012_upgrade_probe'
+echo 'WCP-RUNTIME V012_TO_V013_EXISTING_ROW_EXACT_BYTES_AND_ORIGIN_CONSTRAINT PASS (physical synthetic fixture)'
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007','V008','V009','V010','V011','V012','V013')")" = 13
@@ -164,6 +186,14 @@ edge_started=yes
 start
 check live 200 UP 100
 check ready 200 UP 15
+for missing in V012 V013; do
+  mysql jeecg-boot -e "UPDATE wcp_schema_migration SET version='${missing}_FIXTURE_REMOVED' WHERE version='$missing'"
+  check live 200 UP 5
+  check ready 503 MIGRATION_REQUIRED 10
+  mysql jeecg-boot -e "UPDATE wcp_schema_migration SET version='$missing' WHERE version='${missing}_FIXTURE_REMOVED'"
+  check ready 200 UP 10
+done
+echo 'WCP-RUNTIME REFERENCE_ARCHIVE_MIGRATION_READINESS_RECOVERY PASS'
 test "$(curl -fsS --max-time 10 http://127.0.0.1:18081/health/live | python3 -c 'import json,sys;print(json.load(sys.stdin)["status"])')" = UP
 test "$(curl -fsS --max-time 10 http://127.0.0.1:18081/health/ready | python3 -c 'import json,sys;print(json.load(sys.stdin)["mode"])')" = SYNTHETIC_DEVELOPMENT
 # Disposable fixture only: loss of the required configuration must fail readiness

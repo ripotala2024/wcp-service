@@ -179,6 +179,43 @@ try{
   assert.deepEqual(ok(await get(id)),archived);
   assert.equal(counts(),before);assert.equal(runs(),archiveBaseline+2);
   mark('SOURCE_ARCHIVE_CORRUPTION_AND_NO_OFFICIAL_WRITES');
+  stage='SOURCE_FULL_SIZE_CATALOG';
+  // Construct 1428 authored cells, equal only in row count to the fixed real
+  // coastal source. Extra rows deliberately cannot match the original key.
+  const large=structuredClone(fixture);
+  while(large.cells.length<1428){
+    const n=large.cells.length;
+    large.cells.push({sourceId:'padding-'+n,key:{standardId:large.standardId,feeCode:'Aqwm',...key('Aqwm'),
+      feeRateName:'synthetic-padding-'+n},percentage:'0.00'});
+  }
+  const largeText=JSON.stringify(large),largeScenario={...scenario,expectedRatePayloadSha256:sha(largeText)};
+  setReport(largeText);
+  const lc=ok(await candidates(largeScenario));
+  const largeDecisions=lc.fees.filter(f=>f.state==='APPLIED').map(f=>({feeCode:f.feeCode,sourceId:'ord-'+f.feeCode,
+    choice:f.feeCode==='Aqwm'?'REVIEWED_CANDIDATE':'UNIQUE_EXACT',reviewRef:'fixture:large',
+    candidateSha256:f.candidates.candidateSha256}));
+  const largeBody={scenario:largeScenario,expectedPlanSha256:lc.planSha256,expectedCatalogSha256:lc.catalogSha256,selections:largeDecisions};
+  const lp=ok(await preview(largeBody));
+  assert.equal(lp.result.fee.total,p.result.fee.total);
+  assert.notEqual(lp.catalogSha256,p.catalogSha256);
+  const lcCommand={commandId:randomUUID(),request:largeBody,expectedInputSha256:lp.trace.inputSha256,expectedRateProofSha256:lp.rateProofSha256};
+  const full=ok(await save(lcCommand)),fullId=full.run.id;
+  assert.match(fullId,/^[0-9a-f-]{36}$/);
+  assert.equal(sql("SELECT COUNT(*) FROM wcp_ordinary_reference_run WHERE id='"+fullId+
+    "' AND JSON_LENGTH(CONVERT(rate_payload_bytes USING utf8mb4),'$.cells')=1428 AND OCTET_LENGTH(rate_payload_bytes)>100000 AND SHA2(rate_payload_bytes,256)=rate_payload_sha256 AND SHA2(rate_catalog_bytes,256)=rate_catalog_sha256;"),'1');
+  assert.equal((await preview(body)).status,409);
+  assert.deepEqual(ok(await get(id)),archived);
+  // Make the current V011 row unreadable, then verify no hidden live read or
+  // automatic fallback is required to reopen either retained record.
+  sql("UPDATE wcp_rate_reference_snapshot SET payload_sha256='"+'f'.repeat(64)+"'"+where+";");
+  try{
+    assert.equal((await candidates(largeScenario)).status,422);
+    assert.deepEqual(ok(await get(fullId)),full);
+    assert.deepEqual(ok(await get(fullId+'/replay',a,'91001','POST')),{...full,replayed:true});
+    assert.deepEqual(ok(await save(lcCommand)),full);
+  }finally{setReport(fixtureText);}
+  assert.equal(runs(),archiveBaseline+3);assert.equal(counts(),before);
+  mark('SOURCE_1428_AUTHORED_CELLS_FULL_ARCHIVE_AND_UNAVAILABLE_LIVE_REPLAY');
   console.log('WCP-ORDINARY-RATE-BOUND TOTAL',count,'assertions');
 }catch(e){
   const line=String(e.stack??'').match(/ordinary-rate-bound-smoke\.mjs:(\d+):(\d+)/);
