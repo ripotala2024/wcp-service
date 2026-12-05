@@ -78,3 +78,7 @@ bash backend/host/verify-dev-runtime.sh /tmp/wcp-jeecg
 脚本仍从 disposable MySQL/Redis 开始，先完成合成业务回归，再验证固定文件 Git blob SHA-1、10248 的只读来源映射、真实 MySQL 持久化/重放、授权 HTTP 来源字段、跨企业/写入拒绝及禁止采用，最后检查停止和本次容器匿名数据卷移除。仅保留候选 SHA、固定阶段 PASS/BLOCKED、计数和必要脱敏诊断；若清理失败，应在该受控 runner 检查本次创建的资源，不执行全局 volume prune。容器/卷移除不是物理介质安全擦除证明。
 
 验收判据：命令 exit 0，`WCP-REFERENCE-ROUNDTRIP REFERENCE_ONLY TOTAL 7 assertions`、`WCP-REFERENCE REAL_PINNED_STORAGE_AND_HTTP PASS (reference only)`、`WCP-RUNTIME STOP_CONFIRMED PASS`、`WCP-RUNTIME DISPOSABLE_STORAGE_REMOVED PASS` 都实际出现。任一失败或缺失仍 NOT_RUN/BLOCKED，不使用合成日志代替真实来源证据。即使成功也只闭合本次固定参考记录的来源回读，不自动启用真实标准核价或宣告 AC-14 行业黄金样本通过。
+
+### 个人普通取费参考运行归档（候选宿主）
+
+独立参考模块的固定五个 Java 源及 QLExpress 4.1.4 仅编入一次性候选宿主；正式 JDK-only 计算路径不改，不复制本地 CAS/CLI。V012 仅存个人参考场景完整原输入、来源视图、原独立核结果、计划/输入/回执原字节及摘要；租户+当前用户+命令唯一键、有限历史列表（50），新增需要既有 project:create 权限，读取须当前 project:read 且本人，未扩张 viewer 写权限。POST /api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs/create/{kind} 接受 commandId 与既有 fee-preview 完整 scenario，服务端重新验证实际来源/计算，双内核逐项一致后原子插入，重复同命令仅读回、异内容冲突。GET 同根路径列本人历史，GET /{id} 校验冻结字节及回执；POST /{id}/replay（空正文）仅同实际 build ID，独立重算冻结来源/场景与回执，不使用当前定额/费率。原手填百分数机制标明 EXPLICIT_SCENARIO_PERCENTAGE_ONLY，不是已采用标准费率；完整 V011 选定源率连接后续。所有flags false，无正式工程结果/当前指针、报表、规则发布、生产留存或清理。V012、真实原生宿主及授权待验证。

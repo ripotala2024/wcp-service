@@ -306,7 +306,7 @@ public final class FeeExecutionPlan {
 
     // Same exact validation and fingerprint used by execution and snapshot
     // rehydration; no arithmetic execution while freezing inputs.
-    static String inputFingerprint(Plan plan, Map<String,ExternalValue> supplied) {
+    public static String inputFingerprint(Plan plan, Map<String,ExternalValue> supplied) {
         return bindInputs(plan,supplied).sha256();
     }
 

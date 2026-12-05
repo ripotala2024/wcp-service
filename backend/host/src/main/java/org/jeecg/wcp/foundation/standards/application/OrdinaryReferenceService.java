@@ -45,10 +45,13 @@ public class OrdinaryReferenceService {
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Preview preview(String tenant,String kind,Map<String,Object> raw,boolean withFee){
         var scope=access.require(tenant,false);
+        return evaluate(load(scope.tenant(),kind),raw,withFee);
+    }
+    static Preview evaluate(SourceView source,Map<String,Object> raw,boolean withFee){
         if(raw==null||!raw.keySet().equals(withFee?FEE:DIRECT))throw invalid();
         String payload=string(raw,"expectedPayloadSha256"),view=string(raw,"expectedViewSha256");
         if(!payload.matches("[0-9a-f]{64}")||!view.matches("[0-9a-f]{64}"))throw invalid();
-        var source=load(scope.tenant(),kind);var q=source.quota();
+        var q=source.quota();
         if(!payload.equals(q.payloadSha256())||!view.equals(source.viewSha256()))throw new ProjectFailure(ProjectFailure.Kind.REVISION_CONFLICT);
         if(!(raw.get("marketPrices") instanceof List<?> prices)||prices.size()!=q.resources().size())throw invalid();
         var market=new HashMap<String,String>();
@@ -68,28 +71,33 @@ public class OrdinaryReferenceService {
             var direct=DualPriceReference.calculate(new DualPriceReference.Input(q.unit(),q.basis(),string(raw,"quantity"),
                 List.copyOf(lines),q.reportedBasePrice()));
             OrdinaryFeeReference.Result fee=null;
-            if(withFee){
-                if(!(raw.get("amountScale") instanceof Integer scale)||!(raw.get("rates") instanceof List<?> rates)||
-                    rates.size()!=OrdinaryFeeReference.RATE_CODES.size())throw invalid();
-                List<OrdinaryFeeReference.Rate> selected=new ArrayList<>();
-                for(Object value:rates){
-                    if(!(value instanceof Map<?,?> row)||!row.keySet().equals(Set.of("feeCode","state","percentage")))throw invalid();
-                    String code=string(row,"feeCode"),state=string(row,"state");
-                    Object amount=row.get("percentage");
-                    if(amount!=null&&!(amount instanceof String))throw invalid();
-                    selected.add(new OrdinaryFeeReference.Rate(code,OrdinaryFeeReference.RateState.valueOf(state),(String)amount));
-                }
-                fee=OrdinaryFeeReference.calculate(new OrdinaryFeeReference.Input(direct.effectiveBaseExact(),direct.effectiveMarketExact(),
-                    string(raw,"rateCoefficient"),scale,List.copyOf(selected),string(raw,"otherRegulatoryAmount"),
-                    string(raw,"specialTaxAmount"),string(raw,"equipmentAmount")));
-            }
+            if(withFee)fee=OrdinaryFeeReference.calculate(feeInput(direct,raw));
             return new Preview(MODE,false,false,false,source,direct,fee);
         }catch(IllegalArgumentException e){throw invalid();}
+    }
+    static OrdinaryFeeReference.Input feeInput(DualPriceReference.Result direct,Map<String,Object> raw){
+        if(!(raw.get("amountScale") instanceof Integer scale)||!(raw.get("rates") instanceof List<?> rates)||
+            rates.size()!=OrdinaryFeeReference.RATE_CODES.size())throw invalid();
+        List<OrdinaryFeeReference.Rate> selected=new ArrayList<>();
+        for(Object value:rates){
+            if(!(value instanceof Map<?,?> row)||!row.keySet().equals(Set.of("feeCode","state","percentage")))throw invalid();
+            String code=string(row,"feeCode"),state=string(row,"state");
+            Object amount=row.get("percentage");
+            if(amount!=null&&!(amount instanceof String))throw invalid();
+            selected.add(new OrdinaryFeeReference.Rate(code,OrdinaryFeeReference.RateState.valueOf(state),(String)amount));
+        }
+        return new OrdinaryFeeReference.Input(direct.effectiveBaseExact(),direct.effectiveMarketExact(),
+            string(raw,"rateCoefficient"),scale,List.copyOf(selected),string(raw,"otherRegulatoryAmount"),
+            string(raw,"specialTaxAmount"),string(raw,"equipmentAmount"));
     }
     private SourceView load(int tenant,String kind){
         boolean actual="REFERENCE_ONLY".equals(kind);
         if(!actual&&!"SYNTHETIC_TEST".equals(kind))throw invalid();
-        var q=catalog.find(tenant,actual?"10248":"TEST-REF-001").orElseThrow(OrdinaryReferenceService::unavailable);
+        return validateSource(catalog.find(tenant,actual?"10248":"TEST-REF-001").orElseThrow(OrdinaryReferenceService::unavailable),kind);
+    }
+    static SourceView validateSource(ReferenceCatalog.Detail q,String kind){
+        boolean actual="REFERENCE_ONLY".equals(kind);
+        if(!actual&&!"SYNTHETIC_TEST".equals(kind))throw invalid();
         if(!CONFIG.equals(q.configurationId())||!kind.equals(q.evidenceKind())||q.adoptionAllowed()||q.calculationAllowed()||
             !"m²".equals(q.unit())||!"100".equals(q.basis())||q.payloadSha256()==null||!q.payloadSha256().matches("[0-9a-f]{64}")||
             !decimal(q.reportedBasePrice())||q.resources()==null||q.resources().size()!=2||q.excludedRows()==null||q.excludedRows().size()!=1||

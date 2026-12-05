@@ -150,7 +150,7 @@ check ready 503 MIGRATION_REQUIRED 15
 stop
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
-test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007','V008','V009','V010','V011')")" = 11
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007','V008','V009','V010','V011','V012')")" = 12
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project")" = 0
 echo 'WCP-RUNTIME MIGRATION_REPEAT_AND_EMPTY_PROJECT PASS'
 mkdir -p "$work/jar" "$work/seed"
@@ -270,6 +270,7 @@ node backend/host/test/rate-reference-smoke.mjs --synthetic
 node backend/host/test/rate-reference-browser-smoke.mjs
 node backend/host/test/ordinary-reference-smoke.mjs --synthetic
 node backend/host/test/ordinary-reference-browser-smoke.mjs
+node backend/host/test/ordinary-reference-run-smoke.mjs
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot WHERE tenant_id=91001 AND evidence_kind='SYNTHETIC_TEST' AND SHA2(payload,256)=payload_sha256")" = 1
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_rate_reference_snapshot")" = 1
 echo 'WCP-RATE-REFERENCE DATABASE_AND_BROWSER_NO_ADOPTION PASS'

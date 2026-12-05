@@ -53,3 +53,6 @@ sql -e "SELECT tenant_id,section_id,item_id,adopted_revision,rule_version FROM w
 
 apply V011 migrations/V011__rate_reference_snapshot.sql
 sql -e "SELECT tenant_id,configuration_id,evidence_kind,source_repository,source_revision,payload_sha256,payload FROM wcp_rate_reference_snapshot LIMIT 0"
+
+apply V012 migrations/V012__ordinary_reference_run.sql
+sql -e "SELECT tenant_id,user_id,id,command_id,request_sha256,scenario_sha256,plan_sha256,input_sha256,receipt_sha256 FROM wcp_ordinary_reference_run LIMIT 0"

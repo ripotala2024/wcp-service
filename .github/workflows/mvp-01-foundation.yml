@@ -1,7 +1,7 @@
 name: WCP MVP-01 foundation
 on:
   push:
-    branches: [impl/mvp-01-foundation]
+    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host]
     paths: ['backend/**','frontend/**','docs/architecture/wcp/evidence/**','.github/workflows/mvp-01-foundation.yml']
   pull_request:
     branches: [main]
@@ -51,6 +51,7 @@ jobs:
           node --check backend/host/test/rate-reference-browser-smoke.mjs
           node --check backend/host/test/ordinary-reference-smoke.mjs
           node --check backend/host/test/ordinary-reference-browser-smoke.mjs
+          node --check backend/host/test/ordinary-reference-run-smoke.mjs
           node --check backend/host/tools/coastal-rate-reference-store.mjs
           node --check backend/host/test/xs-adoption-smoke.mjs
           node --test backend/host/tools/reference-import.test.mjs
@@ -130,6 +131,9 @@ jobs:
           grep -F 'BOOT-INF/classes/wcp/calculation/SyntheticCalculator.class' /tmp/wcp-jar-entries.txt
           grep -F 'BOOT-INF/classes/wcp/calculation/BuildIdentity.class' /tmp/wcp-jar-entries.txt
           grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/calculation/infrastructure/JdbcCalculationStore.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/wcp/expression/FeePlanSnapshot.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/lib/qlexpress4-4.1.4.jar' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/standards/infrastructure/OrdinaryReferenceRunController.class' /tmp/wcp-jar-entries.txt
           if grep -F 'SeedProjects.class' /tmp/wcp-jar-entries.txt; then exit 1; fi
           sha256sum "$jar"
           echo "Candidate host compile passed; runtime tested separately below."
