@@ -1,11 +1,15 @@
 import os,json,hashlib,subprocess,urllib.request,urllib.error,re,uuid,concurrent.futures
+from fixture_lease import acquire_fixture,release_fixture
 BASE="http://127.0.0.1:18081"
 PATH="/api/v1/projects"
 count=0
-def call(path, method="GET", body=None, token=None, tenant=None):
+def call(path, method="GET", body=None, token=None, tenant=None, proof=None):
     h={"Content-Type":"application/json","X-Version":"v3"}
     if token: h["X-Access-Token"]=token
     if tenant is not None: h["X-Tenant-Id"]=str(tenant)
+    if proof is not None:
+        h["X-WCP-Lease-Id"]=proof["leaseId"]
+        h["X-WCP-Lease-Fence"]=proof["fence"]
     req=urllib.request.Request(BASE+path,data=None if body is None else json.dumps(body).encode(),headers=h,method=method)
     try:
         with urllib.request.urlopen(req,timeout=30) as r: status,raw=r.status,r.read()
@@ -111,13 +115,14 @@ st,body=call(PATH+"/"+project["id"]+"/sections",token=a,tenant=91001)
 assert st==200
 section=next(s for s in body["data"] if s["name"]=="Synthetic browser coastal section")
 sid=str(uuid.UUID(section["id"]));sp="/api/v1/sections/"+sid;cp=sp+"/calculations"
+fixture_lease=acquire_fixture(call,sp,a,91001)
 assert section["inputRevision"]=="12" and section["calculationState"]=="VALID"
 st,body=call(sp+"/items",token=a,tenant=91001)
 assert st==200 and len(body["data"])==1
 item=str(uuid.UUID(body["data"][0]["id"]))
-def calculate(cmd,rev):return call(cp,"POST",{"commandId":cmd,"expectedRevision":rev},a,91001)
+def calculate(cmd,rev):return call(cp,"POST",{"commandId":cmd,"expectedRevision":rev},a,91001,fixture_lease)
 def save(cmd,rev,value):
-    return call(sp+"/inputs","PATCH",{"commandId":cmd,"expectedRevision":rev,"changes":[{"type":"SET_QUANTITY","itemId":item,"unit":"m3","value":value}]},a,91001)
+    return call(sp+"/inputs","PATCH",{"commandId":cmd,"expectedRevision":rev,"changes":[{"type":"SET_QUANTITY","itemId":item,"unit":"m3","value":value}]},a,91001,fixture_lease)
 def trace(run):return success("LOCK_TRACE",call("/api/v1/calculations/"+run["runId"]+"/trace",token=a,tenant=91001))
 def view(run):return success("LOCK_VIEW",call("/api/v1/calculations/"+run["runId"],token=a,tenant=91001))
 def current_state(revision,state):
@@ -164,3 +169,4 @@ mark("LOCK_REPLAY_OLD_IDENTICAL",success("LOCK_REPLAY_OLD",calculate("lock-calc-
 mark("LOCK_REPLAY_CANNOT_PUBLISH",view(final)["current"] is True and view(old)["current"] is False)
 mark("LOCK_REJECTED_NO_RUN",sql("SELECT COUNT(*) FROM wcp_calc_run WHERE tenant_id=91001 AND section_id='"+sid+"' AND command_id='lock-stale-calc';")=="0")
 print("WCP-LOCK-RACE TOTAL",count,"assertions",flush=True)
+release_fixture(call,sp,a,91001,fixture_lease)
