@@ -32,3 +32,5 @@ apply V002 migrations/V002__project_access.sql
 sql -e "SELECT tenant_id,project_id,user_id FROM wcp_project_grant LIMIT 0; SELECT tenant_id,user_id,command_id,request_name,project_id FROM wcp_project_create_receipt LIMIT 0"
 apply V003 migrations/V003__section_configuration.sql
 sql -e "SELECT id,profile_code,revision_code FROM wcp_profile_version LIMIT 0; SELECT id,tenant_id,project_id,profile_version_id FROM wcp_section LIMIT 0; SELECT id,tenant_id,section_id,plan_kind,revision,state FROM wcp_section_plan_version LIMIT 0; SELECT tenant_id,project_id,user_id,command_id,section_id FROM wcp_section_create_receipt LIMIT 0"
+apply V004 migrations/V004__synthetic_quota_items.sql
+sql -e "SELECT profile_version_id,id,basis FROM wcp_quota LIMIT 0; SELECT profile_version_id,id,base_price FROM wcp_resource LIMIT 0; SELECT profile_version_id,quota_id,line_no,consumption FROM wcp_quota_consumption LIMIT 0; SELECT tenant_id,section_id,id,quantity FROM wcp_section_item LIMIT 0; SELECT tenant_id,section_id,command_id,result_revision FROM wcp_item_adopt_receipt LIMIT 0"

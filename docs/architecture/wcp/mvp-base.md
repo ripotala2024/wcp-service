@@ -368,3 +368,13 @@ API 候选细化（本阶段不变更上级批准契约）：
 API 候选细化：GET /api/v1/standards/configurations；POST /api/v1/projects/{projectId}/sections 严格 body commandId/name/configurationId；GET 同路径列出授权项目单位工程（最多 100）；GET /api/v1/sections/{sectionId} 重开。所有租户来源经既有 ProjectAccess，读/写分别复用既有项目 read/create 权限，再检查项目 grant；无授权/不存在统一 403，配置不可采用 422，同作用域同命令异内容 409。项目行与 grant 锁定后读取回执，以项目为作用域串行化创建；工程、空价率版本、回执同事务，重放返回初始结果；复合 FK 约束同租户项目及工程。初始 price/rate 版本固定 revision=1 且 EMPTY，不是合法零；后续输入保存前必须增加显式当前采用指针和实际价率数据，不以最新版本隐式替代。工程初始 inputRevision="0"、DRAFT、NOT_CALCULATED。健康检查增加 V003，仍 503 FOUNDATION_INCOMPLETE。
 
 测试：原 45 项 HTTP 与浏览器保持；新增真实 API 断言覆盖配置目录只读、reference_only/未知拒绝、工程创建/重开、同键重放/冲突/并发、独立空版本、同/跨企业拒绝、撤权重放拒绝以及数据库真实行数。新候选尚未构建或运行，全部新增断言 NOT_RUN。原有通过仅归属 c726afc。项目列表内工程概要、浏览器单位工程交互、标准定额与资源实际读取、套额、输入保存及 BigDecimal 核价仍待实现；无 AC-01 整体 PASS，不启用 readiness 200。保持 Draft、D-041/AD-002 不变。完整 dev-debug/v2 回执、MVP 原生契约复验、独立冷评审及生产许可仍未通过。
+
+## 20. 单位工程实测及合成标准/独立套额增量（2026-12-05）
+
+固定候选 `994c6f4cc0151611736532b14d66a36b05e7a179` 的 [push CI 47482399186](https://github.com/ripotala2024/wcp-service/actions/runs/47482399186) job 145556152256 与 [PR CI 47482403334](https://github.com/ripotala2024/wcp-service/actions/runs/47482403334) job 145556165840 均三个 job success；原始日志各确认 V003 首次/重复迁移（SHA-256 2782ebe1ba601d775514fce0871b4608db813073e6e8e6caf27172b7e91b6d84），45 项项目 HTTP、33 项单位工程 HTTP、工程持久化及拒绝无副作用、10 项原项目 Chromium、浏览器 DB 计数、STOP_CONFIRMED 和 LIMITED_RUNTIME_PASS。仅后端单位工程验收，AC-01 页面部分未完成。
+
+本轮 V004 按 §10 SYNTH-ARITH-001 新增合成定额、三条资源、消耗关联及独立工程子目、套额命令回执。保留 V001—V003；不复制真实定额、价格或费率。资源类型和单位 day/unit/shift 是合成夹具显示标签，不是行业核定。定额、资源通过确切 profile_version_id 组合外键关联；当前单一合成配置的固定 quota/resource 版本为研发子集，并非完整标准包发布系统。reference_only 仍不可采用或查取未装载标准，calculationAllowed 仍 false。公共读取无写接口，仅在开发 profile 及现有项目读取权限下开放。
+
+API：GET /api/v1/standards/{configId}/quotas（可选 q 字面包含搜索，最多 100）；GET /api/v1/standards/{configId}/quotas/{quotaId} 返回标准基数、单位、资源耗量/基价、版本和来源；GET /api/v1/sections/{sectionId}/items（最多 100）；POST 同路径严格 commandId/expectedRevision/quotaId。工程及 grant 锁定、回执优先、修订 CAS、独立 UUID item、写入与回执同事务；同键同请求即使修订前进仍返回原响应，同键异请求 409，旧修订的新命令 409。仅采用原始不可变标准引用，未填写 quantity 为 NULL，不预填零或自动计算；资源实例身份、数量/价率覆盖及当前方案指针随下一次输入保存接入。工程读取现阶段通过独立 items 列表组合，不宣称完整造价书页面已实现。复用 ProjectAccess 与 grant，拒绝跨企业、同企业无授权、撤权重放；边缘白名单新增精确路径。健康检查 V004，ready 保持 503 FOUNDATION_INCOMPLETE。
+
+新增真实 HTTP 断言：合成标准查询/版本/资源值、参考配置拒绝、重复主动套额不同实例、同命令并发与历史重放、修订冲突、空数量、授权、撤权及数据库数量。原项目、工程、浏览器断言保留；工程初始数量断言调整为一条未修改 A 工程及一条 revision=3 工程，反映真实套额写入。新候选 CI 未运行完成，新增断言 NOT_RUN；不宣称 AC-02/03/09/13 整体通过。下一步验证新增候选，接入数量/价格/费率原子保存及纯 BigDecimal 核价，后续补浏览器首链和历史追踪。D-041、AD-002、Draft 状态不变；完整原生机械回执、冷评审、生产许可未放行。

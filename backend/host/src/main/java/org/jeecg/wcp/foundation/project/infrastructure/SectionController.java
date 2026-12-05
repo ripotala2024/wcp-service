@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.jeecg.common.constant.CommonConstant;
 import org.jeecg.wcp.foundation.project.application.ProjectFailure;
 import org.jeecg.wcp.foundation.project.application.SectionService;
+import org.jeecg.wcp.foundation.project.application.ItemService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
@@ -17,7 +18,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1")
 public class SectionController {
     private final SectionService service;
-    public SectionController(SectionService service) { this.service=service; }
+    private final ItemService items;
+    public SectionController(SectionService service,ItemService items) { this.service=service; this.items=items; }
     @GetMapping("/standards/configurations")
     public Map<String,Object> configurations(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query) {
@@ -43,6 +45,33 @@ public class SectionController {
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String sectionId) {
         validate(token,query); return response(service.get(tenant,sectionId));
     }
+    @GetMapping("/standards/{configId}/quotas")
+    public Map<String,Object> quotas(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("configId") String config) {
+        if(!query.isEmpty()&&!query.keySet().equals(Set.of("q"))) throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        validate(token,Map.of()); return response(items.quotas(tenant,config,query.getOrDefault("q","")));
+    }
+    @GetMapping("/standards/{configId}/quotas/{quotaId}")
+    public Map<String,Object> quota(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("configId") String config,@PathVariable("quotaId") String quota) {
+        validate(token,query); return response(items.quota(tenant,config,quota));
+    }
+    @GetMapping("/sections/{sectionId}/items")
+    public Map<String,Object> items(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String section) {
+        validate(token,query); return response(items.items(tenant,section));
+    }
+    @PostMapping("/sections/{sectionId}/items")
+    public Map<String,Object> adopt(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("sectionId") String section,
+        @RequestBody Map<String,Object> body) {
+        validate(token,query);
+        if(!body.keySet().equals(Set.of("commandId","expectedRevision","quotaId"))||
+            !(body.get("commandId") instanceof String command)||!(body.get("expectedRevision") instanceof String revision)||
+            !(body.get("quotaId") instanceof String quota)) throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        return response(items.adopt(tenant,section,command,revision,quota));
+    }
     private static Map<String,Object> response(Object data) { return Map.of("data",data,"requestId",UUID.randomUUID().toString()); }
     private static void validate(String token,Map<String,String> query) {
         if(token==null||token.isBlank()) throw new ProjectFailure(ProjectFailure.Kind.UNAUTHENTICATED);
@@ -52,7 +81,7 @@ public class SectionController {
     public ResponseEntity<Map<String,Object>> failure(ProjectFailure e) {
         int status=switch(e.kind()) {
             case UNAUTHENTICATED -> 401; case FORBIDDEN -> 403; case INVALID_INPUT -> 400;
-            case COMMAND_CONFLICT -> 409; case CONFIGURATION_UNAVAILABLE -> 422;
+            case COMMAND_CONFLICT, REVISION_CONFLICT -> 409; case CONFIGURATION_UNAVAILABLE -> 422;
         };
         return error(status,e.kind().name());
     }
