@@ -129,7 +129,7 @@ export function OrdinaryRateReferenceForm({headers,kind,scenario,labels}:{header
   const ready=!!candidates&&selectedRows.every(f=>!!f.candidates&&f.candidates.status!=='NO_MATCH'&&
     !!decisions[f.feeCode]&&rows(f.candidates).some(m=>m.sourceId===decisions[f.feeCode].sourceId)&&ref(decisions[f.feeCode].reviewRef));
   function editDecision(fee:string,field:keyof Decision,value:string){
-    setDecisions(old=>({...old,[fee]:{sourceId:'',reviewRef:'',...old[fee],[field]:value}}));setResult(null);setError('');
+    setDecisions(old=>({...old,[fee]:{...(old[fee]??{sourceId:'',reviewRef:''}),[field]:value}}));setResult(null);setError('');
   }
   function calculate(){
     const body=requestBody();if(!body||!ready||!candidates||!catalog)return;

@@ -31,6 +31,11 @@ if(full.status===0){
     observed.length===expected.length&&observed.every((line,i)=>line===expected[i])&&
     observed.every(line=>/^node_modules\/@visactor\/[^/]+\/.*\.d\.ts\(\d+,\d+\): error TS\d+: /.test(line));
   if(!exact){
+    // Keep application diagnostics ahead of the potentially long vendor
+    // declaration output in CI; the exact exception policy is unchanged.
+    const application=observed.filter(line=>!/^node_modules\/@visactor\/[^/]+\/.*\.d\.ts\(\d+,\d+\): error TS\d+: /.test(line));
+    console.error('WCP_VENDOR_DECLARATION_BASELINE_MISMATCH: observed='+observed.length+' expected='+expected.length+' application='+application.length);
+    for(const line of application)console.error(line);
     process.stderr.write(full.output);
     console.error('WCP_VENDOR_DECLARATION_BASELINE_MISMATCH: no exception applied');
     process.exit(1);
