@@ -122,7 +122,7 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
   const invalid=editedRow!==undefined&&(mode==='fee'?(!decimal.test(editedRow.value)||! /^(?:0(?:\.\d{1,8})?|1(?:\.0{1,8})?)$/.test(editedRow.value)):(editedRow.value!==''&&!decimal.test(editedRow.value)));
   return <div className="professional-grid-frame">
     <p id={instructionsId} className="sr-only">上下方向键选择记录。{disabled?'当前只读。':'F2 或 Enter 编辑，Escape 撤销本次编辑。'}完整表格语义和编辑可通过可访问表格模式使用。</p>
-    <p className="sr-only" aria-live="polite">{selectedRow?'当前第 '+selectedRow.index+' 行，'+(mode==='quantity'?'工程量':mode==='price'?'采用价格':'费率')+' '+(selectedRow.value||'未填写'):'尚未选中记录'}</p>
+    <p className="sr-only" aria-live="polite">{selectedRow?'当前第 '+(rows.findIndex(r=>r.id===selectedRow.id)+1)+' 行，'+(mode==='quantity'?'工程量':mode==='price'?'采用价格':'费率')+' '+(selectedRow.value||'未填写'):'尚未选中记录'}</p>
     <div className="professional-grid-host" role="region" tabIndex={0} aria-describedby={instructionsId}
       aria-keyshortcuts={disabled?'ArrowUp ArrowDown':'ArrowUp ArrowDown F2 Enter'} onKeyDownCapture={e=>{
       if(e.nativeEvent.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||active.current||!table.current||!rows.length)return;
