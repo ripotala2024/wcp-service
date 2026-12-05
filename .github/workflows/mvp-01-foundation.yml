@@ -1,7 +1,7 @@
 name: WCP MVP-01 foundation
 on:
   push:
-    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host, prep/mvp-01-reference-run-ui, prep/mvp-01-ordinary-rate-host, prep/mvp-01-ordinary-rate-ui, prep/mvp-01-source-rate-archive, prep/mvp-01-source-rate-archive-ui, prep/mvp-01-authorized-source-rate-run, prep/mvp-01-source-rate-hardening, prep/mvp-01-reference-evidence-capture]
+    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host, prep/mvp-01-reference-run-ui, prep/mvp-01-ordinary-rate-host, prep/mvp-01-ordinary-rate-ui, prep/mvp-01-source-rate-archive, prep/mvp-01-source-rate-archive-ui, prep/mvp-01-authorized-source-rate-run, prep/mvp-01-source-rate-hardening, prep/mvp-01-reference-evidence-capture, prep/mvp-01-g05-reference-diagnostics]
     paths: ['backend/**','frontend/**','docs/architecture/wcp/evidence/**','.github/workflows/mvp-01-foundation.yml']
   pull_request:
     branches: [main]
@@ -62,6 +62,7 @@ jobs:
           node --test backend/host/tools/reference-import.test.mjs
           node --test backend/host/tools/coastal-fee-source-audit.test.mjs
           python3 backend/host/tools/test-g05-intake.py
+          python3 backend/host/tools/test-g05-reference-diagnostics.py
       - name: Compile and test independent core
         run: |
           java -version

@@ -47,3 +47,22 @@ python3 backend/host/tools/g05-intake.py compare /authorized/g05-bundle /authori
 重开 JSON 由独立授权读取获得，字段严格为 scope、versions、inputSha256、candidateSha、runId、metrics（全部非 report 指标）。机械检查实际生成报表文件和实际重开 JSON 的 SHA256，分别核对候选、输入、运行身份及所有非报表指标；不从声明的编号推定重开成功。实际报表字段提取仍须独立验证，不能仅凭哈希证明其内容正确。比较机械验证绑定、指标完整、单位/精度/舍入元数据及精确十进制或显示文本，不使用浮点容差。默认仅输出计数，不打印工程身份、费率、金额、原文件路径。MECHANICALLY_COMPLETE_ONLY 或 MECHANICAL_MATCH_ONLY 都不代表旧软件正确、授权真实、完整运行或 AC-14通过。差异必须保留独立期望并依据专家裁决解释；不修改期望凑通过。原生源回读仍按现有 WCP_VERIFY_PINNED_REFERENCE=1 与授权目录命令执行。普通CI仅作者构造机制反例。
 
 证据物理隔离：源包 manifest 与七类源文件必须为不同实际文件（拒绝同一 inode 的硬链接）；observed、generated report、reopened 三者也须不同且不得复用任一源文件。独立复制后内容相同并不自动拒绝，因为真实输出可能相同，但仍须独立实际运行证据。输入、期望及重开 JSON 以本次解析的同一字节校验已声明 SHA256；所有哈希读取核查有界普通文件身份、长度和读前后元数据。仍要求操作者提供冻结、受授权的本地目录；此不是恶意并发篡改/硬件取证防护或独立来源真实性证明。
+
+## 4. 已实现参考路径的非验收诊断
+
+V013 已支持固定普通定额 10248 的参考来源选择与双内核执行，但不具备独立专业金标、行业单价/报表输出等全部G05契约。明确分开诊断和验收：`g05-reference-diagnostics.py` 不产生 G05 observed.json，不调用正式 compare，不推导缺少的 unitPrice、专项/设备费输出或旧报表内容，不以参考引擎输出替代独立期望。
+
+先按候选宿主 README 的授权来源场景与私有证据留存流程获得真实 `WCP-SOURCE-REFERENCE-EVIDENCE-1`。必须独立取得完整本协议源包（包括旧报表、独立期望、授权/审批）。授权操作者另在仓库外创建映射 `WCP-G05-REFERENCE-CROSSWALK-1`，用独立核对的原始身份绑定旧工程和固定参考运行。顶层严格字段：
+
+- schemaVersion、inputSha256（实际G05输入文件）、evidenceSha256（实际来源参考证据文件）、candidateSha（实际构建提交）、scopeReviewRef（与原授权来源场景一致）、mappingReviewRef（实际逐项映射审阅证据）、moneyUnit（本窄范围只支持元）。
+- resources、excludedRows：覆盖 G05 对应全部行，每行 id、sourceRef（保留G05原值）、hostSourceId（实际 consumptionSource.sourceId）、hostConsumptionSource、hostResourceSource（实际对象含 file/sourceId）。不得按行号/名称猜测；明确资源与伪行分别对应。
+- rates：覆盖全部11费项，每行 feeCode、sourceRef、conditionEvidenceRef（原G05输入）、hostSourceId（实际APPLIED选中V011原行ID；NOT_COUNTED为null）、reviewRef（与原授权场景对应行一致）。实际适用范围、精度、版本及对应关系由独立授权者核定；映射工具不声称核实审批真实性。
+
+```sh
+python3 backend/host/tools/g05-reference-diagnostics.py /authorized/g05-bundle \
+  /authorized/evidence/<sha256>.json /authorized/crosswalk.json \
+  --candidate <实际构建提交SHA> --evidence-sha256 <证据摘要> \
+  --crosswalk-sha256 <映射文件独立摘要> --detail-dir /authorized/private-diagnostics
+```
+
+校验原G05包完整性、所有文件不同inode、实际Node证据验证器及同摘要字节、身份交叉映射、相同数量/基数/耗量/基价/市场价/明确费态和源百分数，后从实际创建响应及独立重开响应分别提取资源数量/金额、11费项基数/计取百分数、15费项金额和9项已返回总计。只比较相同单位（资源量用原资源单位、金额元、百分数%）与 EXACT_DECIMAL 的原值，单位/模式不一致单独报告；未返回指标及所有报表项保持 UNSUPPORTED，不抄期望、无浮点容差。不验证行业舍入/精度元数据或版本适用性，所有结果标为 REFERENCE_PARTIAL_DIAGNOSTIC_ONLY / G05 BLOCKED。默认只输出聚合；可选仓库外本人0700私有目录，按摘要不覆盖发布0400明细，含双方原值和实际元数据；禁止将真实细节上传普通CI或仓库。数值/单位差异返回非零，支持项无差异也绝非验收。普通CI仅作者机制反例。
