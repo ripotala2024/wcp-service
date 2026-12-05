@@ -36,7 +36,7 @@ public final class OrdinaryFeeReference {
     public static Result calculate(Input in){
         if(in==null||in.amountScale()==null||in.amountScale()<0||in.amountScale()>8||
             in.rates()==null||in.rates().size()!=RATE_CODES.size())throw bad("INVALID_REFERENCE_INPUT");
-        BigDecimal b=decimal(in.effectiveBase()),m=decimal(in.effectiveMarket()),coefficient=decimal(in.rateCoefficient());
+        BigDecimal b=basisDecimal(in.effectiveBase()),m=basisDecimal(in.effectiveMarket()),coefficient=decimal(in.rateCoefficient());
         if(coefficient.compareTo(BigDecimal.ONE)!=0)throw bad("UNSUPPORTED_RATE_COEFFICIENT");
         if(decimal(in.specialTaxAmount()).signum()!=0||decimal(in.equipmentAmount()).signum()!=0)
             throw bad("UNSUPPORTED_SPECIAL_OR_EQUIPMENT");
@@ -82,6 +82,11 @@ public final class OrdinaryFeeReference {
         BigDecimal amount=rounded(raw,scale);
         steps.add(new Step(code,"SUM",List.copyOf(dependencies),null,null,null,null,canonical(raw),amount.toPlainString(),scale,"HALF_UP_REFERENCE"));
         return amount;
+    }
+    // Derived resource totals can be wider than individual user-entered amounts.
+    private static BigDecimal basisDecimal(String value){
+        if(value==null||!value.matches("(0|[1-9][0-9]{0,63})(\\.[0-9]{1,48})?"))throw bad("INVALID_REFERENCE_BASIS");
+        return new BigDecimal(value);
     }
     private static BigDecimal decimal(String value){
         if(value==null||!value.matches("(0|[1-9][0-9]{0,15})(\\.[0-9]{1,8})?"))throw bad("INVALID_REFERENCE_DECIMAL");
