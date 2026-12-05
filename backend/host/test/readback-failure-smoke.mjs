@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import {closeWorkbench} from './browser-lease-fixture.mjs';
 
 // Test-only pinned Playwright installed outside the application lockfile.
 const require = createRequire(import.meta.url);
@@ -116,6 +117,7 @@ try{
   assert.equal(await page.getByRole('button',{name:'执行计算',exact:true}).isEnabled(),true);
   await committedThenReadFails('calculate');
   await committedThenReadFails('adopt');
+  await closeWorkbench(page);
   console.log('WCP-READBACK-FAILURE TOTAL',count,'assertions');
 }catch(e){
   // Report a fixed stage and the exact source line, never assertion values,
