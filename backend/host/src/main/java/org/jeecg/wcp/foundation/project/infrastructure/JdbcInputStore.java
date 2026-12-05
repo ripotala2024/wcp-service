@@ -45,8 +45,16 @@ public class JdbcInputStore implements InputStore {
             rs.getString(7),decimal(rs.getBigDecimal(8)),decimal(rs.getBigDecimal(9)),decimal(rs.getBigDecimal(10))),h.price(),tenant,section,user);
         var fees=db.query("SELECT fee_code,selection_state,rate FROM wcp_rate_input WHERE tenant_id=? AND section_id=? AND plan_revision=? AND fee_code='FEE-DEMO'",
             (rs,n)->new RateInput(rs.getString(1),rs.getString(2),decimal(rs.getBigDecimal(3))),tenant,section,h.rate());
+        var adjustments=db.query("""
+            SELECT x.item_id,x.adopted_revision,x.rule_version,x.quota_factor,x.labor_factor,x.material_factor,x.machine_factor
+              FROM wcp_item_xs_input x JOIN wcp_section s ON s.tenant_id=x.tenant_id AND s.id=x.section_id
+              JOIN wcp_project_grant g ON g.tenant_id=s.tenant_id AND g.project_id=s.project_id
+             WHERE x.tenant_id=? AND x.section_id=? AND g.user_id=? ORDER BY x.item_id LIMIT 101
+            """,(rs,n)->new XsInput(rs.getString(1),rs.getString(2),rs.getString(3),
+                new InputChange.XsFactors(decimal(rs.getBigDecimal(4)),decimal(rs.getBigDecimal(5)),decimal(rs.getBigDecimal(6)),decimal(rs.getBigDecimal(7)))),tenant,section,user);
+        if(adjustments.size()>100)throw new ProjectFailure(ProjectFailure.Kind.CALCULATION_LIMIT);
         return new Snapshot(section,h.revision(),h.config(),h.priceId(),h.rateId(),resources,
-            fees.isEmpty()?new RateInput("FEE-DEMO","MISSING",null):fees.get(0));
+            fees.isEmpty()?new RateInput("FEE-DEMO","MISSING",null):fees.get(0),List.copyOf(adjustments));
     }
     private String planId(int tenant,String section,String kind,long revision) {
         return db.queryForObject("SELECT id FROM wcp_section_plan_version WHERE tenant_id=? AND section_id=? AND plan_kind=? AND revision=? FOR UPDATE",
@@ -73,6 +81,12 @@ public class JdbcInputStore implements InputStore {
             } else if("SET_PRICE".equals(c.type())) {
                 var ids=db.queryForList("SELECT id FROM wcp_resource_instance WHERE tenant_id=? AND section_id=? AND id=? FOR UPDATE",String.class,tenant,section,c.target());
                 if(ids.size()!=1) throw invalid();
+            } else if("SET_XS".equals(c.type())) {
+                var valid=db.queryForList("""
+                    SELECT id FROM wcp_section_item WHERE tenant_id=? AND section_id=? AND id=?
+                    AND profile_version_id='SYNTH-COASTAL-BUDGET-01' AND quota_id='SYNTH-ARITH-001' FOR UPDATE
+                    """,String.class,tenant,section,c.target());
+                if(valid.size()!=1)throw invalid();
             }
         }
         if(changes.stream().anyMatch(c->"SET_PRICE".equals(c.type()))) {
@@ -98,6 +112,17 @@ public class JdbcInputStore implements InputStore {
                 case "SET_RATE" -> {
                     if(!"MISSING".equals(c.unit())) db.update("INSERT INTO wcp_rate_input(tenant_id,section_id,plan_revision,fee_code,selection_state,rate) VALUES(?,?,?,?,?,?)",
                         tenant,section,rate,c.target(),c.unit(),value);
+                }
+                case "SET_XS" -> {
+                    db.update("DELETE FROM wcp_item_xs_input WHERE tenant_id=? AND section_id=? AND item_id=?",tenant,section,c.target());
+                    if(c.xs()!=null){
+                        var x=c.xs();
+                        db.update("""
+                            INSERT INTO wcp_item_xs_input(tenant_id,section_id,item_id,adopted_revision,rule_version,
+                              quota_factor,labor_factor,material_factor,machine_factor) VALUES(?,?,?,?,?,?,?,?,?)
+                            """,tenant,section,c.target(),next,InputChange.XS_RULE,new BigDecimal(x.quotaFactor()),
+                            new BigDecimal(x.laborFactor()),new BigDecimal(x.materialFactor()),new BigDecimal(x.machineFactor()));
+                    }
                 }
                 default -> throw invalid();
             }

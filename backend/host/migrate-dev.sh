@@ -47,3 +47,6 @@ sql -e "SELECT tenant_id,section_id,fence,owner_user_id,client_id,lease_id,expir
 
 apply V009 migrations/V009__project_summary_batch.sql
 sql -e "SELECT id,tenant_id,project_id,scope_hash,selected_total FROM wcp_project_calc_run LIMIT 0; SELECT tenant_id,project_id,project_run_id,member_order,source_run_id,total_amount FROM wcp_project_run_member LIMIT 0"
+
+apply V010 migrations/V010__synthetic_xs_adjustments.sql
+sql -e "SELECT tenant_id,section_id,item_id,adopted_revision,rule_version FROM wcp_item_xs_input LIMIT 0; SELECT run_id,item_id,rule_version FROM wcp_calc_xs_item LIMIT 0; SELECT run_id,item_id,instance_id,original_consumption,multiplier,effective_consumption FROM wcp_calc_xs_resource LIMIT 0"

@@ -39,8 +39,8 @@ public final class HealthController {
         }
         try {
             Integer applied = healthDb.queryForObject(
-                "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007','V008','V009')", Integer.class);
-            if (!Integer.valueOf(9).equals(applied)) return down("MIGRATION_REQUIRED");
+                "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007','V008','V009','V010')", Integer.class);
+            if (!Integer.valueOf(10).equals(applied)) return down("MIGRATION_REQUIRED");
             healthDb.queryForList("SELECT id, tenant_id FROM wcp_project LIMIT 0");
             healthDb.queryForList("SELECT project_id,user_id FROM wcp_project_grant LIMIT 0");
             healthDb.queryForList("SELECT command_id,project_id FROM wcp_project_create_receipt LIMIT 0");
@@ -67,6 +67,9 @@ public final class HealthController {
             healthDb.queryForList("SELECT tenant_id,section_id,fence,owner_user_id,client_id,lease_id,expires_at FROM wcp_section_edit_lease LIMIT 0");
             healthDb.queryForList("SELECT id,tenant_id,project_id,scope_hash,selected_total FROM wcp_project_calc_run LIMIT 0");
             healthDb.queryForList("SELECT tenant_id,project_id,project_run_id,member_order,source_run_id,total_amount FROM wcp_project_run_member LIMIT 0");
+            healthDb.queryForList("SELECT tenant_id,section_id,item_id,adopted_revision,rule_version FROM wcp_item_xs_input LIMIT 0");
+            healthDb.queryForList("SELECT run_id,item_id,rule_version FROM wcp_calc_xs_item LIMIT 0");
+            healthDb.queryForList("SELECT run_id,item_id,instance_id,original_consumption,multiplier,effective_consumption FROM wcp_calc_xs_resource LIMIT 0");
         } catch (RuntimeException unavailable) {
             return down("MIGRATION_REQUIRED");
         }

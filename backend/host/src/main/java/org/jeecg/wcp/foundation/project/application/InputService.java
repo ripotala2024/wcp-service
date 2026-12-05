@@ -9,6 +9,7 @@ import org.jeecg.wcp.foundation.project.domain.InputChange;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 @Service
 @Profile("wcp-foundation")
@@ -18,7 +19,7 @@ public class InputService {
     private final InputStore inputs;
     private final SectionEditLeaseStore leases;
     public InputService(ProjectAccess access,ItemStore items,InputStore inputs,SectionEditLeaseStore leases) { this.access=access; this.items=items; this.inputs=inputs; this.leases=leases; }
-    @Transactional(readOnly=true)
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public InputStore.Snapshot read(String tenant,String section) {
         var scope=access.require(tenant,false);
         try { section=InputChange.uuid(section); } catch(IllegalArgumentException ex) { throw invalid(); }
@@ -33,8 +34,12 @@ public class InputService {
         var locked=items.lock(scope.tenant(),scope.user(),section);
         if(!"SYNTH-COASTAL-BUDGET-01".equals(locked.configurationId())) throw new ProjectFailure(ProjectFailure.Kind.CONFIGURATION_UNAVAILABLE);
         StringBuilder s=new StringBuilder(expected);
-        for(var c:changes) s.append('|').append(c.type()).append('|').append(c.target()).append('|')
-            .append(c.unit()).append('|').append(c.value()==null?"NULL":c.value());
+        for(var c:changes){
+            s.append('|').append(c.type()).append('|').append(c.target()).append('|')
+                .append(c.unit()).append('|').append(c.value()==null?"NULL":c.value());
+            // Keep the original receipt hash for all existing change kinds.
+            if(c.xs()!=null)s.append('|').append(c.xs().canonical());
+        }
         String hash;
         try { hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.toString().getBytes(StandardCharsets.UTF_8))); }
         catch(NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
