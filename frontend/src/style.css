@@ -17,3 +17,10 @@ body{background:#f5f7fb}.workbench{border-color:#d7e0ec}.wb-header,.result-strip
 @media(max-width:900px){.workspace-grid,.drawer-grid{grid-template-columns:minmax(0,1fr)}.quota-library{min-width:0}.grid-mode{flex-wrap:wrap}}
 /* Project-level read-only summary uses the same table and result tokens. */
 .summary-grid{margin:10px 12px}.summary-grid input[type=checkbox]{width:auto;min-width:0}.summary-grid th:first-child,.summary-grid td:first-child{text-align:center;width:50px}.summary-preview .grid-scroll{margin:10px 12px}.summary-preview .message{line-height:1.6}
+
+/* Keep explicit XS reference controls inside the existing bounded drawer pane. */
+[data-testid="xs-reference-preview"] form{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:6px}
+[data-testid="xs-reference-preview"] label{display:grid;grid-template-columns:7em minmax(0,1fr);align-items:center;gap:5px;min-width:0}
+[data-testid="xs-reference-preview"] input{width:100%;min-width:0}
+[data-testid="xs-reference-preview"] .warning{padding:6px;line-height:1.5;margin-bottom:6px}
+[data-testid="xs-reference-preview"] .cost-grid{min-width:420px}
