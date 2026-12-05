@@ -261,3 +261,25 @@ AC-01 同时验证工程列表和可用配置查询、定额详情来源可读�
 - 同版本 `docs/architecture/wcp/evidence/jeecg-backend-poc.md` 与 `jeecg-host-replay-20261204.md`：限定宿主试验，不外推生产验收。
 - `wcp-docs@d2907c85`：`业务与表关系梳理/19-计算验收样例与黄金数据目录.md`，区分受控算术、真实保存和黄金样例。
 - `lingmiao-marketplace@bd00c65f`：`plugins/lingmiao-ai-bridge/skills/dev-mvp/SKILL.md`、`references/contract-example.md`；`dev-blueprint/SKILL.md` 与 `references/validation-commands.md`。
+
+
+## 13. MVP-01 工程基座实施起点（2026-12-05）
+
+开发实施分支 `impl/mvp-01-foundation` 从 main `c3583e426b5665a5ee5bec33d7683c7d668595f3` 建立。D-041、AD-002 PROPOSED、原始 stable ID 与所有业务门禁不变。本节记录实施进度，不另建任务台账。
+
+实际读取固定 Harness `b7b1f6fb743d6cfbe3339b5046d402001e2c9663` 的 dev-mvp/SKILL.md、foundation-execution、architecture-profile，并核对四个 PoC 的 HEAD、构建文件及 main 中历史回放报告。实验分支未整体合并。
+
+| PoC / 固定 HEAD | 已观察的依赖与历史证据 | 本次实施边界 |
+| --- | --- | --- |
+| jeecg-backend e4f70006bd61acf2390ee640586fa8595e07d4dc | JEECG v3.9.6 upstream 49c29032e18df784f1a75123d90647bc8f74cedb，历史父 POM 核查 Spring Boot 4.1.0 / MyBatis-Plus 3.5.16 / Shiro 3.0.0 / Connector/J 8.0.27；实际 JDK21，Maven -Pdocker；MySQL 8.4、Redis 7.4 浮动标签。CI 47206944146 31 项合成 HTTP 断言通过 | 不复制实验账号、表及逐入口授权；候选宿主采用固定上游检出和独立 WCP 源码适配；后续核对实际依赖树、精确工具链和许可 |
+| expression-engines a42599c5acb858edcd291eac0f9e93ba32a39a69 | com.alibaba:qlexpress4:4.1.4（实际 POM）；CI 47116006356 局部回放通过；精度/沙箱仍待核 | 纯 Java BigDecimal 内核先建独立编译边界；QLExpress 只在受控适配器接入时引入，不开放任意表达式 |
+| mysql-data-model 1a1a60428c01bf84ddc171f22a98fcaaedc65d0f | CI 47130063107 历史 MySQL 8.4.13，39/39 约束、7/7 对比；tag mysql:8.4 非固定摘要 | MySQL 8.4.13 候选开发补丁，正式镜像摘要、迁移、实际工程授权仍未验；不复制试验全库 |
+| professional-grids f5ee657e7b9ad802730cee37956d79ec87931edd | React/react-dom 19.1.1、Vite 7.1.2、TS 5.9.2、VTable/editors 1.26.8；CI 47121894967 历史双方 16/16；npm install 未提交传递 lock | 先建立无专业表格的最小入口，VTable 在实际表格接入时锁定，不引入 AG Grid Enterprise |
+
+历史许可信息：JEECG 根仓库 Apache-2.0、QLExpress Apache-2.0、VTable MIT；AG Grid Enterprise 商业备选不引入。此为已存证据，不是对全部传递依赖、商用授权、MySQL/Redis 镜像或可分发包的本次许可批准。JEECG Online/AI/BI 等仍可能在 classpath，禁止开放非必要入口；实际裁剪、安全、外部调用及依赖树单独待验。
+
+当前执行渠道：GitHub 连接器可读写分支；本地 OpenJDK 21.0.12.1、Node 22.16.0、npm 10.9.2 可用，未发现 Maven、Docker，registry.npmjs.org DNS 解析失败；不能声称本地完整宿主构建或生成 npm 传递锁。先提交可独立执行的纯 Java 基座边界与受控算术机制测试，宿主及前端依赖锁和 CI 验证未闭合时保留 Draft，不进入业务 feature/dev-verify 放行。主干和原批准决策不改写。
+
+最小模块安排：`backend/calculation-core` 独立纯 Java，不引入 HTTP、ORM、JEECG 或第三方脚本执行依赖；后续 `backend/host` 按固定上游宿主适配接入；`frontend` 只在 lockfile 与精确类型检查依赖落地后标为可重复构建。工程编制与标准/计算应用模块随首条真实持久化操作建立，不先建空模块。公开接口和探针仍遵循本契约；不可用依赖必须返回 ready 503，live 不依赖 DB。不得以当前未实现的探针或空页面代替首链。
+
+门禁：历史原生机械校验 PASS；本次计划更新后的原生校验 NOT_RUN，独立冷评审 NOT_RUN。宿主构建、数据库迁移、真实登录、租户隔离、HTTP 读写、健康故障回放、浏览器和 AC-01—AC-15 本次均 NOT_RUN，不能继承历史 PoC 的 PASS。实际提交与 CI 结果在 PR 和本节后续追加，不另造生产放行状态。
