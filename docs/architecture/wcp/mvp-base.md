@@ -762,3 +762,5 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 ### 65.2. 费用参考试算浏览器定位修复候选（未验证）
 
 固定候选 70ddc8fdabf30c967d5e3d8686457ee86d3efa33 的 Push [47541371431](https://github.com/ripotala2024/wcp-service/actions/runs/47541371431)，core/frontend success，宿主 [145740167343](https://github.com/ripotala2024/wcp-service/actions/runs/47541371431/job/145740167343) 已通过汇总172项（新增费用参考28）及既有前序真实 HTTP/Chromium，到 project-summary-smoke.mjs:107 的 FEE_REFERENCE 阶段精确 getByLabel('取值方式 2') 超时。未取得完整宿主通过；保留失败。最强静态假设为隐式 label 包裹 select/option 导致可访问名称与精确定位不匹配（原日志不足以证实唯一根因）。对两个下拉显式 aria-label，使用精确 combobox 角色定位、等待第二行可见、核对选值及实际 POST 状态；分阶段日志，保留全部金额、范围、零、重置、授权及无写入断言，不扩大超时或改公式。此为最小修复，需同 SHA 双轮实测闭合。原 PR 47541376580 运行结果须独立保留；后续批量 Excel 候选不得覆盖修复。
+
+同 SHA PR [47541376580](https://github.com/ripotala2024/wcp-service/actions/runs/47541376580) 宿主 [145740183779](https://github.com/ripotala2024/wcp-service/actions/runs/47541376580/job/145740183779) 亦在 FEE_REFERENCE line=107 超时；两轮均完成172项汇总 HTTP（新增28），后续 XS采用专项及完整浏览器总数未到达。证据归档 [verification-70ddc8f.json](evidence/verification-70ddc8f.json)，保留 FAIL，修复候选不得继承未执行的通过证据。已确认两轮失败后推进最小修复，不叠加批量输出。

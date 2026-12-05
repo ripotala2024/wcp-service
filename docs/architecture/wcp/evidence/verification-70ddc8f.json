@@ -1,0 +1,227 @@
+{
+  "evidence": [
+    {
+      "evidenceId": "EV-MVP01-CI-PUSH",
+      "kind": "ci",
+      "commandOrUrl": "https://github.com/ripotala2024/wcp-service/actions/runs/47541371431",
+      "status": "FAIL",
+      "observedAt": "2026-12-05T16:26:06Z",
+      "sourceRevision": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47541371431",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47541371431/job/145740167343"
+      ],
+      "observation": "Core and frontend passed; real host reached 172 summary HTTP assertions (28 added fee reference) before browser timeout at project-summary-smoke.mjs:107.",
+      "ci": {
+        "provider": "github-actions",
+        "runId": "47541371431",
+        "headSha": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+        "status": "completed",
+        "conclusion": "failure",
+        "requiredChecks": [
+          "core",
+          "frontend",
+          "candidate-host-runtime"
+        ],
+        "checks": [
+          {
+            "name": "core",
+            "headSha": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "frontend",
+            "headSha": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "candidate-host-runtime",
+            "headSha": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+            "status": "completed",
+            "conclusion": "failure"
+          }
+        ]
+      },
+      "reason": "Host stopped at fee reference browser select locator timeout; full regression not passed."
+    },
+    {
+      "evidenceId": "EV-MVP01-CI-PR",
+      "kind": "ci",
+      "commandOrUrl": "https://github.com/ripotala2024/wcp-service/actions/runs/47541376580",
+      "status": "FAIL",
+      "observedAt": "2026-12-05T16:26:06Z",
+      "sourceRevision": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47541376580",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47541376580/job/145740183779"
+      ],
+      "observation": "Core and frontend passed; real host reached 172 summary HTTP assertions (28 added fee reference) before browser timeout at project-summary-smoke.mjs:107.",
+      "ci": {
+        "provider": "github-actions",
+        "runId": "47541376580",
+        "headSha": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+        "status": "completed",
+        "conclusion": "failure",
+        "requiredChecks": [
+          "core",
+          "frontend",
+          "candidate-host-runtime"
+        ],
+        "checks": [
+          {
+            "name": "core",
+            "headSha": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "frontend",
+            "headSha": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "candidate-host-runtime",
+            "headSha": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+            "status": "completed",
+            "conclusion": "failure"
+          }
+        ]
+      },
+      "reason": "Host stopped at fee reference browser select locator timeout; full regression not passed."
+    },
+    {
+      "evidenceId": "EV-MVP01-RUNTIME",
+      "kind": "integration",
+      "commandOrUrl": "bash backend/host/verify-dev-runtime.sh upstream",
+      "status": "FAIL",
+      "observedAt": "2026-12-05T16:26:06Z",
+      "sourceRevision": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47541371431/job/145740167343",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47541376580/job/145740183779"
+      ],
+      "observation": "Both completed 579 preceding HTTP/integration assertions including 172 summary (28 fee reference); parent/child sums, exact reference values, zero, auth, bounded tree, history and no writes passed. Full host failed at the new browser probe; subsequent XS adoption tests not reached.",
+      "acceptanceRefs": [
+        "AC-01",
+        "AC-02",
+        "AC-04",
+        "AC-05",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "AC-13",
+        "AC-15"
+      ],
+      "exitCode": 1,
+      "reason": "Both host jobs stopped before completing all browser and subsequent XS adoption regression."
+    },
+    {
+      "evidenceId": "EV-MVP01-BROWSER",
+      "kind": "browser",
+      "commandOrUrl": "backend/host/test/workbench-smoke.mjs and other runtime Chromium probes",
+      "status": "FAIL",
+      "observedAt": "2026-12-05T16:26:06Z",
+      "sourceRevision": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47541371431/job/145740167343",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47541376580/job/145740183779"
+      ],
+      "observation": "Both reached prior frozen history reopen then timed out at the second fee row mode select. New fee browser result, subsequent recovery and XS adoption regression not completed. Accessible-name hypothesis, not proven sole cause.",
+      "acceptanceRefs": [
+        "AC-01",
+        "AC-04",
+        "AC-07",
+        "AC-08",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ],
+      "reason": "Both timeouts at stage FEE_REFERENCE line 107, exact select label locator; no full browser total."
+    },
+    {
+      "evidenceId": "EV-MVP01-REAL-REFERENCE",
+      "kind": "integration",
+      "commandOrUrl": "WCP_VERIFY_PINNED_REFERENCE=1 bash backend/host/verify-dev-runtime.sh upstream",
+      "status": "NOT_RUN",
+      "observedAt": "2026-12-05T16:26:06Z",
+      "sourceRevision": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+      "required": true,
+      "artifacts": [],
+      "reason": "Full source hash and V8 mapping observed separately in §41. Native real-source storage and authenticated API roundtrip explicitly NOT_RUN; ordinary CI uses synthetic data.",
+      "acceptanceRefs": [
+        "AC-03",
+        "AC-06"
+      ],
+      "owner": "研发/授权源文件操作者",
+      "next": "在有权原始文件与一次性环境执行专用真实回读"
+    },
+    {
+      "evidenceId": "EV-MVP01-GOLDEN",
+      "kind": "test",
+      "commandOrUrl": "Independent approved coastal budget golden project",
+      "status": "BLOCKED",
+      "observedAt": "2026-12-05T16:26:06Z",
+      "sourceRevision": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+      "required": true,
+      "artifacts": [],
+      "reason": "No approved independent complete golden project, fee/rate/rounding rules or release scope. Synthetic output is not an industry gold reference.",
+      "acceptanceRefs": [
+        "AC-14"
+      ],
+      "owner": "业务专家与产品负责人",
+      "next": "核定 OQ-02/03/04/16/17/19 并补真实固定输入和逐项期望"
+    },
+    {
+      "evidenceId": "EV-MVP01-VISUAL",
+      "kind": "visual",
+      "commandOrUrl": "Fixed approved prototype runtime comparison",
+      "status": "NOT_RUN",
+      "observedAt": "2026-12-05T16:26:06Z",
+      "sourceRevision": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+      "required": true,
+      "artifacts": [],
+      "reason": "Runtime screenshot artifacts retained; complete original prototype running comparison, IME and accessibility validation not complete.",
+      "acceptanceRefs": [],
+      "owner": "产品/研发",
+      "next": "完成固定原型状态级视觉和适用交互复核"
+    },
+    {
+      "evidenceId": "EV-MVP01-HARNESS",
+      "kind": "static",
+      "commandOrUrl": "Full pinned Harness validate-evidence.mjs",
+      "status": "NOT_RUN",
+      "observedAt": "2026-12-05T16:26:06Z",
+      "sourceRevision": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+      "required": true,
+      "artifacts": [],
+      "reason": "Pinned native MVP and evidence rejection regression previously executed; full candidate-specific evidence handoff has not been run. Required non-PASS evidence remains.",
+      "acceptanceRefs": [],
+      "owner": "研发",
+      "next": "执行本候选原版 evidence gate，不将阻断回归视为交付通过"
+    },
+    {
+      "evidenceId": "EV-MVP01-POLICY",
+      "kind": "manual",
+      "commandOrUrl": "GitHub branch protection / required checks policy",
+      "status": "BLOCKED",
+      "observedAt": "2026-12-05T16:26:06Z",
+      "sourceRevision": "70ddc8fdabf30c967d5e3d8686457ee86d3efa33",
+      "required": true,
+      "artifacts": [],
+      "reason": "Workflow-defined jobs observed, branch protection visibility not established. No formal shipping authorization.",
+      "acceptanceRefs": [],
+      "owner": "仓库管理员",
+      "next": "核对真实分支保护及发布门禁"
+    }
+  ]
+}
