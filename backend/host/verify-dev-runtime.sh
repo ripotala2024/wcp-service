@@ -3,6 +3,12 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
+# Fail before creating any disposable resource if explicit source mode is malformed.
+case "${WCP_VERIFY_PINNED_REFERENCE:-0}" in
+  0) [[ -z "${WCP_AUTHORIZED_REFERENCE_DIR:-}" ]] || { echo 'WCP-REFERENCE SOURCE_MODE_INVALID' >&2; exit 1; } ;;
+  1) [[ -n "${WCP_AUTHORIZED_REFERENCE_DIR:-}" && -d "$WCP_AUTHORIZED_REFERENCE_DIR" ]] || { echo 'WCP-REFERENCE AUTHORIZED_DIRECTORY_REQUIRED' >&2; exit 1; } ;;
+  *) echo 'WCP-REFERENCE SOURCE_MODE_INVALID' >&2; exit 1 ;;
+esac
 upstream=${1:?fresh built upstream checkout required}
 jar=$(find "$upstream/jeecg-boot/jeecg-module-system/jeecg-system-start/target" -maxdepth 1 -name 'jeecg-system-start-3.9.6.jar' | head -n1)
 test -f "$jar"
@@ -120,7 +126,7 @@ PY
   echo "WCP-RUNTIME $path expected $expected_status/$expected_code actual HTTP $actual FAIL"
   # Never dump arbitrary response bodies, environment, or full upstream logs.
   if [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 0 ]]; then
-  grep -E 'APPLICATION FAILED|Caused by:|Exception' "$work/host.log" | sed -E 's/(password|secret|token|credential)[=:][^ ,;]+/\1=[redacted]/Ig' | tail -n 12 | cut -c1-250 || true
+    grep -E 'APPLICATION FAILED|Caused by:|Exception' "$work/host.log" | sed -E 's/(password|secret|token|credential)[=:][^ ,;]+/\1=[redacted]/Ig' | tail -n 12 | cut -c1-250 || true
   else
     echo 'WCP-RUNTIME HOST_DETAIL_WITHHELD (authorized reference mode)' >&2
   fi
