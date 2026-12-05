@@ -1089,3 +1089,11 @@ Git compare 54f7a37e72fbf5fc0699f7de7ab258dab79443f8 相对 07285c8915ffca5c0f90
 #### 94.1. 证据读回边界与费态闭包复核
 
 原证据读取改为既定尺寸+1有界文件描述符读取，要求规范JSON包字节（重复属性或非规范重编码拒绝）；额外核对11费态、计取源/决策/追踪一一对应、明确不计无比例依赖、原百分数/实际比例/来源指纹、请求原键。普通CI私有证据增加不含宿主认证环境的独立Node进程离线校验，仍不把机械一致当签名、真实行业验收或正式报表。待固定候选实际CI。
+
+### 94.2 / 95.1. 私有原始证据与非验收诊断的原生验证进度
+
+固定 76e338c8a60f9d860fbfffd45b4e4e78a452081a [47561708249](https://github.com/ripotala2024/wcp-service/actions/runs/47561708249) attempt1 三job成功。宿主145804237689原生捕获作者1428费率单元真实MySQL七组归档字节、三次不同实际HTTP回执、私有0400内容寻址文件、幂等/错摘要/候选/复用响应/旧文件损坏拒绝；来源费率12组、原回归、停止与清理通过。原生真实授权源四组NOT_RUN。诊断候选 a6093c24a0c8101a34f026d0ba09eff50790bd8d [47562000607](https://github.com/ripotala2024/wcp-service/actions/runs/47562000607) core145805166060六项新Python机制测试、frontend成功，宿主因后继同分支候选取消，不宣称通过；保留原记录。后继 9e32f0eb936393f601dac026d6f1c6062ffc5bc2 [47562334198](https://github.com/ripotala2024/wcp-service/actions/runs/47562334198) core145806309913 原14+新6 Python、frontend145806310079均success，宿主145806310146仍运行，新增闭包及独立进程验证尚待该固定候选完成。 真实证据、G05诊断及正式报表仍未执行。
+
+### 96. 实际运行证据留存与独立G05部分诊断纳入实施候选
+
+前实施 457c5654e24ecdfc8588c83480a47e80da36b4b8 Foundation [Push 47561183529](https://github.com/ripotala2024/wcp-service/actions/runs/47561183529) / [PR 47561188485](https://github.com/ripotala2024/wcp-service/actions/runs/47561188485) attempt1双轮三job成功，各253 Java、16 Node、14 Python、736 HTTP/集成、148 Chromium，V001–V013首次/重复、真实物理V012旧行升级/就绪恢复、作者1428单元全目录归档与live源不可读仍重放、停止与临时卷清理通过。Expression [Push 47561183460](https://github.com/ripotala2024/wcp-service/actions/runs/47561183460) / [PR 47561188456](https://github.com/ripotala2024/wcp-service/actions/runs/47561188456) 各5017 Java/15 Node通过。归档 [verification-457c565.json](evidence/verification-457c565.json)，历史原版门禁纳入。Git compare 9e32f0eb936393f601dac026d6f1c6062ffc5bc2 相对前实施 ahead3/behind0，12文件均授权验证、证据采集、非验收诊断及文档/CI；不修改正式API/DB/规则执行或工作台。新组合候选四工作流必须按实际SHA重新验证，独立表达式CI触发补充两证据工具，不能继承前候选通过。原资料库 wcp-docs main仍为d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc，树存在既有4个非空工程DB blob（含重复目录）、固定《19-计算验收样例与黄金数据目录》仍明确 G-05 尚未建立；本轮只检查目录和文档，不擅自复制DB、不声称已完成实际工程盘点或有独立金标。实际源、专家选择/适用条件、真实26费行/17表达式、专业舍入与分派、正式报表/单价、独立G05、视觉/AT、独立审查/分支保护/生产信任仍阻断；D-041、AD-002 PROPOSED、Draft保持，不合并。私人证据保留需明确授权目录，单文件保存真实源可能含敏感数据，不上传普通CI。数值诊断不核定行业精度/元数据、不生成G05正式观察或验收；跨版本引擎、生产容量/保留策略未批准。
