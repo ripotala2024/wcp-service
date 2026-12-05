@@ -8,6 +8,9 @@ on:
     paths: ['backend/**','frontend/**','.github/workflows/mvp-01-foundation.yml']
 permissions:
   contents: read
+concurrency:
+  group: wcp-foundation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   core:
     runs-on: ubuntu-24.04
@@ -85,6 +88,8 @@ jobs:
           jar tf "$jar" > /tmp/wcp-jar-entries.txt
           grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/HealthController.class' /tmp/wcp-jar-entries.txt
           grep -F 'BOOT-INF/classes/application-wcp-foundation.yml' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/project/infrastructure/ProjectController.class' /tmp/wcp-jar-entries.txt
+          if grep -F 'SeedProjects.class' /tmp/wcp-jar-entries.txt; then exit 1; fi
           sha256sum "$jar"
           echo "Candidate host compile passed; runtime tested separately below."
       - name: Verify disposable MySQL Redis migration startup and probes
