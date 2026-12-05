@@ -10,7 +10,7 @@ public interface ProjectSummaryStore {
                String inputRevision,String calculationState,String configurationId,
                String priceVersionId,String rateVersionId,String runId,String runRevision,
                String runStatus,String runConfigurationId,String runPriceVersionId,String runRateVersionId,
-               String ruleVersion,String engineVersion,String buildId,String total) {}
+               String quotaVersion,String resourceVersion,String ruleVersion,String engineVersion,String buildId,String total) {}
     Optional<ProjectInfo> project(int tenant,String user,String projectId);
     List<Row> sections(int tenant,String user,String projectId,int limit);
 }

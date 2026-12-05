@@ -24,13 +24,13 @@ public class JdbcProjectSummaryStore implements ProjectSummaryStore {
 
     @Override public List<Row> sections(int tenant,String user,String projectId,int limit) {
         // Do not drop an incomplete section because its adoption or current pointer is absent.
-        // All reads participate in the service's repeatable-read transaction.
+        // The single SQL read provides a consistent section snapshot in the service transaction.
         return db.query("""
             SELECT s.id AS section_id,s.name AS section_name,s.professional,s.stage,s.input_revision,
                    s.calculation_state,s.profile_version_id,p.id AS price_id,f.id AS rate_id,
                    r.id AS run_id,r.input_revision AS run_revision,r.status AS run_status,
                    r.configuration_id AS run_configuration_id,r.price_version_id AS run_price_id,
-                   r.rate_version_id AS run_rate_id,r.rule_version,r.engine_version,r.build_id,r.total_amount
+                   r.rate_version_id AS run_rate_id,r.quota_version,r.resource_version,r.rule_version,r.engine_version,r.build_id,r.total_amount
             FROM wcp_section s
             JOIN wcp_project_grant g ON g.tenant_id=s.tenant_id AND g.project_id=s.project_id
             LEFT JOIN wcp_section_adoption a ON a.tenant_id=s.tenant_id AND a.section_id=s.id
@@ -44,7 +44,7 @@ public class JdbcProjectSummaryStore implements ProjectSummaryStore {
               rs.getString("professional"),rs.getString("stage"),rs.getString("input_revision"),
               rs.getString("calculation_state"),rs.getString("profile_version_id"),rs.getString("price_id"),rs.getString("rate_id"),
               rs.getString("run_id"),rs.getString("run_revision"),rs.getString("run_status"),rs.getString("run_configuration_id"),
-              rs.getString("run_price_id"),rs.getString("run_rate_id"),rs.getString("rule_version"),rs.getString("engine_version"),
+              rs.getString("run_price_id"),rs.getString("run_rate_id"),rs.getString("quota_version"),rs.getString("resource_version"),rs.getString("rule_version"),rs.getString("engine_version"),
               rs.getString("build_id"),rs.getString("total_amount")),tenant,user,projectId,limit);
     }
 }

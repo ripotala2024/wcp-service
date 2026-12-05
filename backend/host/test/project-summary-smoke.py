@@ -123,12 +123,54 @@ reject("SUMMARY_OTHER_PROJECT_MEMBER_REJECTED",preview([{"sectionId":foreign_sec
 sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+pid+"','wcp_mvp_view');")
 mark("SUMMARY_AUTHORIZED_VIEWER_READ_ONLY",ok("SUMMARY_VIEWER_PREVIEW",preview([m1,m2],viewer))["selectedSectionTotal"]=="1155.00")
 mark("SUMMARY_PREVIEW_HAS_NO_DB_SIDE_EFFECT",db_counts()==before)
+batch_endpoint=pp+"/summary-batches"
+def freeze(command,members,token=a,tenant=91001,path=batch_endpoint):
+    return call(path,"POST",{"commandId":command,"members":members},token,tenant)
+def batch_counts():
+    return sql("SELECT CONCAT((SELECT COUNT(*) FROM wcp_project_calc_run WHERE project_id='"+pid+"'),':',(SELECT COUNT(*) FROM wcp_project_run_member WHERE project_id='"+pid+"'));")
+mark("BATCH_EMPTY_BEFORE_FREEZE",batch_counts()=="0:0")
+reject("BATCH_VIEWER_WRITE_REJECTED",freeze("viewer-batch",[m1],viewer),403,"FORBIDDEN")
+reject("BATCH_UNGRANTED_WRITE_REJECTED",freeze("other-batch",[m1],other),403,"FORBIDDEN")
+reject("BATCH_FOREIGN_WRITE_REJECTED",freeze("foreign-batch",[m1],foreign,91002),403,"FORBIDDEN")
+reject("BATCH_EMPTY_REJECTED",freeze("empty-batch",[]),400,"INVALID_INPUT")
+reject("BATCH_DUPLICATE_REJECTED",freeze("duplicate-batch",[m1,m1]),400,"INVALID_INPUT")
+reject("BATCH_PENDING_REJECTED",freeze("pending-batch",[m1,{"sectionId":s3,"runId":str(uuid.uuid4())}]),422,"CONFIGURATION_UNAVAILABLE")
+reject("BATCH_CROSS_PROJECT_REJECTED",freeze("other-project-batch",[{"sectionId":foreign_section,"runId":r1["runId"]}]),403,"FORBIDDEN")
+reject("BATCH_CLIENT_AMOUNT_REJECTED",freeze("client-batch",[{**m1,"total":"0.00"}]),400,"INVALID_INPUT")
+mark("BATCH_INVALID_WRITES_ATOMIC",batch_counts()=="0:0")
+with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    futures=[pool.submit(freeze,"freeze-two",[m2,m1]) for _ in range(2)]
+    frozen1,frozen2=[ok("BATCH_CONCURRENT_FREEZE",f.result()) for f in futures]
+mark("BATCH_CONCURRENT_IDEMPOTENCY",frozen1==frozen2 and batch_counts()=="1:2")
+header=frozen1["header"]
+bid=str(uuid.UUID(header["batchId"]))
+detail=batch_endpoint+"/"+bid
+mark("BATCH_FROZEN_HEADER",header["projectId"]==pid and header["mode"]=="SYNTHETIC_FROZEN_SCOPE" and header["issueAllowed"] is False and header["selectedCount"]==2 and header["unselectedCount"]==1 and header["selectedSectionTotal"]=="1155.00" and re.fullmatch("[0-9a-f]{64}",header["scopeHash"]))
+mark("BATCH_FROZEN_MEMBERS",[(m["order"],m["sectionId"],m["runId"],m["total"]) for m in frozen1["members"]]==[(1,s2,r2["runId"],"770.00"),(2,s1,r1["runId"],"385.00")] and all(m["quotaVersion"]=="SYNTH-QUOTA-1" and m["resourceVersion"]=="SYNTH-RESOURCE-1" and re.fullmatch("[0-9a-f]{40}",m["buildId"]) for m in frozen1["members"]))
+mark("BATCH_READ_EXACT",ok("BATCH_DETAIL",call(detail,token=a,tenant=91001))==frozen1)
+mark("BATCH_VIEWER_READ_EXACT",ok("BATCH_VIEWER_DETAIL",call(detail,token=viewer,tenant=91001))==frozen1)
+history=ok("BATCH_HISTORY",call(batch_endpoint,token=a,tenant=91001))
+mark("BATCH_HISTORY_EXACT",history["projectId"]==pid and history["hasMore"] is False and history["batches"]==[header])
+reject("BATCH_OTHER_READ_REJECTED",call(detail,token=other,tenant=91001),403,"FORBIDDEN")
+reject("BATCH_FOREIGN_READ_REJECTED",call(detail,token=foreign,tenant=91002),403,"FORBIDDEN")
+reject("BATCH_WRONG_PROJECT_READ_REJECTED",call(PATH+"/"+foreign_project["id"]+"/summary-batches/"+bid,token=a,tenant=91001),403,"FORBIDDEN")
+reject("BATCH_REORDER_CONFLICT",freeze("freeze-two",[m1,m2]),409,"COMMAND_CONFLICT")
+reject("BATCH_DELETE_REJECTED",call(detail,"DELETE",token=a,tenant=91001),403)
+mark("BATCH_NO_SECTION_SIDE_EFFECT",db_counts()==before and batch_counts()=="1:2")
+sql("DELETE FROM wcp_project_grant WHERE tenant_id=91001 AND project_id='"+pid+"' AND user_id='wcp_mvp_view';")
+try:
+    reject("BATCH_REVOKED_READ_REJECTED",call(detail,token=viewer,tenant=91001),403,"FORBIDDEN")
+finally:
+    sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+pid+"','wcp_mvp_view');")
 sp="/api/v1/sections/"+s1
 lease=acquire_fixture(call,sp,a,91001)
 try:
     rerun=ok("SUMMARY_RERUN_SAME_REVISION",call(sp+"/calculations","POST",{"commandId":"summary-rerun","expectedRevision":r1["inputRevision"]},a,91001,lease))
     assert rerun["runId"]!=r1["runId"] and rerun["total"]==r1["total"]
     reject("SUMMARY_OLD_CURRENT_POINTER_REJECTED",preview([m1,m2]),409,"REVISION_CONFLICT")
+    reject("BATCH_OLD_POINTER_NEW_COMMAND_REJECTED",freeze("old-run",[m2,m1]),409,"REVISION_CONFLICT")
+    mark("BATCH_REPLAY_AFTER_RERUN",ok("BATCH_REPLAY",freeze("freeze-two",[m2,m1]))==frozen1)
+    mark("BATCH_HISTORICAL_AFTER_RERUN",ok("BATCH_READ_AFTER_RERUN",call(detail,token=a,tenant=91001))==frozen1)
     current=member(s1,rerun)
     mark("SUMMARY_NEW_CURRENT_POINTER_ACCEPTED",ok("SUMMARY_REFRESHED_PREVIEW",preview([current,m2]))["selectedSectionTotal"]=="1155.00")
     changes=[{"type":"SET_QUANTITY","itemId":item1,"unit":"m3","value":"251"}]
@@ -136,10 +178,14 @@ try:
     stale={r["sectionId"]:r for r in ok("SUMMARY_STALE_CANDIDATES",candidates())["sections"]}[s1]
     mark("SUMMARY_STALE_AMOUNT_HIDDEN",stale["availability"]=="STALE" and stale["total"] is None and stale["runId"] is None)
     reject("SUMMARY_STALE_BLOCKS_WHOLE_PREVIEW",preview([current,m2]),422,"CONFIGURATION_UNAVAILABLE")
+    reject("BATCH_STALE_NEW_COMMAND_REJECTED",freeze("stale-run",[current,m2]),422,"CONFIGURATION_UNAVAILABLE")
+    mark("BATCH_REPLAY_WHILE_STALE",ok("BATCH_STALE_REPLAY",freeze("freeze-two",[m2,m1]))==frozen1)
     mark("SUMMARY_EXPLICIT_OTHER_SECTION_STILL_VALID",ok("SUMMARY_OTHER_ONLY",preview([m2]))["selectedSectionTotal"]=="770.00")
     restored=ok("SUMMARY_RESTORE_INPUT",call(sp+"/inputs","PATCH",{"commandId":"summary-restore","expectedRevision":updated["inputRevision"],"changes":[{**changes[0],"value":"250"}]},a,91001,lease))
     final=ok("SUMMARY_RECALCULATE",call(sp+"/calculations","POST",{"commandId":"summary-final","expectedRevision":restored["inputRevision"]},a,91001,lease))
     mark("SUMMARY_RECALCULATED_EXACT",ok("SUMMARY_RESTORED_PREVIEW",preview([member(s1,final),m2]))["selectedSectionTotal"]=="1155.00")
 finally:release_fixture(call,sp,a,91001,lease)
 mark("SUMMARY_EXACT_DB_COUNTS",db_counts()=="4:4:6")
+mark("BATCH_EXACT_DB_COUNTS",batch_counts()=="1:2")
+mark("BATCH_FINAL_HISTORY_IMMUTABLE",ok("BATCH_FINAL_DETAIL",call(detail,token=a,tenant=91001))==frozen1)
 print("WCP-PROJECT-SUMMARY TOTAL",count,"assertions",flush=True)

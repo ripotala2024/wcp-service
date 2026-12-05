@@ -35,6 +35,29 @@ public class ProjectController {
         if(!body.keySet().equals(Set.of("members")))throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
         return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("data",summaries.preview(tenant,project,body.get("members")),"requestId",UUID.randomUUID().toString()));
     }
+    @PostMapping("/{projectId}/summary-batches")
+    public ResponseEntity<Map<String,Object>> freezeSummary(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("projectId") String project,@RequestBody Map<String,Object> body) {
+        validateRequest(token,query);
+        if(!body.keySet().equals(Set.of("commandId","members"))||!(body.get("commandId") instanceof String command))
+            throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
+        return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("data",summaries.freeze(tenant,project,command,body.get("members")),"requestId",UUID.randomUUID().toString()));
+    }
+    @GetMapping("/{projectId}/summary-batches")
+    public ResponseEntity<Map<String,Object>> summaryHistory(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("projectId") String project) {
+        validateRequest(token,query);
+        return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("data",summaries.history(tenant,project),"requestId",UUID.randomUUID().toString()));
+    }
+    @GetMapping("/{projectId}/summary-batches/{batchId}")
+    public ResponseEntity<Map<String,Object>> frozenSummary(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("projectId") String project,@PathVariable("batchId") String batch) {
+        validateRequest(token,query);
+        return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("data",summaries.frozen(tenant,project,batch),"requestId",UUID.randomUUID().toString()));
+    }
     @GetMapping
     public Map<String,Object> list(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
                                   @RequestHeader(name="X-Access-Token",required=false) String token,

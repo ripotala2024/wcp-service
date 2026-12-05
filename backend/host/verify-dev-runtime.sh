@@ -150,7 +150,7 @@ check ready 503 MIGRATION_REQUIRED 15
 stop
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
-test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007','V008')")" = 8
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007','V008','V009')")" = 9
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project")" = 0
 echo 'WCP-RUNTIME MIGRATION_REPEAT_AND_EMPTY_PROJECT PASS'
 mkdir -p "$work/jar" "$work/seed"

@@ -682,3 +682,7 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 静态复核 ProjectSummaryService 的 100 项上限抛 INVALID_INPUT 与空/重复范围使用相同异常路径；失败的 101 元素 JSON 超过 8 KiB。候选修复 CI-only Nginx 的请求体/响应临时目录及日志、PID 均绑定独立 -p 目录，显式8 KiB缓冲让大请求经过实际溢写路径；仅输出失败时的 method/status/upstream_status/request_length 有界元数据和固定临时目录权限错误标识，不记录请求内容或身份。此为根据不一致现象提出的环境加固与诊断，不宣称已证实原500根因。保留原失败用例，并加入100 distinct范围进入权限校验403、101 distinct范围400、重复超限400三项实际请求。新增候选尚待双轮实测；不改项目汇总业务规则，不降低验收门禁，不修改 Harness pin。待通过后再接入冻结批次与同批次报表。D-041、AD-002 PROPOSED、Draft 不变，行业及正式独立审查仍未闭合。
 
 边缘诊断首次候选 `a3bb3462a212e1e62f9d8a92e425711513b01b81` 的 push [47534981862](https://github.com/ripotala2024/wcp-service/actions/runs/47534981862) / PR [47534986588](https://github.com/ripotala2024/wcp-service/actions/runs/47534986588) 的 core 在 bash -n 均 exit 2：替换程序把正则结尾的美元号与单引号解释为替换元字符，损坏 cleanup 片段。保留原失败日志（core 145720288521 / 145720302934），基于固定父版原脚本重新插入字面量并做原文本还原比对，其他部分保持不变。已知语法无效的候选无需继续其宿主运行，后续以新候选双轮实测为准。
+
+### 58. 项目显式范围冻结批次（预备候选，未验证）
+
+基于 9b4fa486 独立准备 V009，不覆盖项目汇总预览双轮 CI。冻结批次仅为 SYNTHETIC_FROZEN_SCOPE，issueAllowed 恒为 false，不产生项目总造价或当前成果指针。POST /api/v1/projects/{projectId}/summary-batches 接受 commandId 和有序 members（sectionId、runId）；同项目、租户、用户、commandId 与有序范围匹配才返回原批次，范围冲突拒绝。先锁授权项目与 grant，READ_COMMITTED 获取单条 SQL 的当前工程范围及精确运行快照，原子写入批次及成员；此语义是读取时点冻结，不承诺随后仍为当前核价。历史 GET 列表最多100项、hasMore 显示是否截断，详情只读持久化快照，重新核价或输入失效不得改变历史。成员保存名称、精确两位小数文本、输入修订、配置、价率及定额资源规则引擎构建版本；复合外键禁止跨企业/项目/工程引用。冻结使用已有创建权限与项目授权；读仍需当前读权限和 grant。预览与 XLSX 后续以同一批次详情为输入，不回读当前工程价格。V009、HTTP 回归（并发重放、冲突、权限、失效历史、DB 精确计数）尚未实测；未提升正式计价或行业验收状态。

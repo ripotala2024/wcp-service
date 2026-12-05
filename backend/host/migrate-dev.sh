@@ -44,3 +44,6 @@ sql -e "SELECT tenant_id,configuration_id,quota_code,evidence_kind,payload_sha25
 
 apply V008 migrations/V008__section_edit_lease.sql
 sql -e "SELECT tenant_id,section_id,fence,owner_user_id,client_id,lease_id,expires_at FROM wcp_section_edit_lease LIMIT 0"
+
+apply V009 migrations/V009__project_summary_batch.sql
+sql -e "SELECT id,tenant_id,project_id,scope_hash,selected_total FROM wcp_project_calc_run LIMIT 0; SELECT tenant_id,project_id,project_run_id,member_order,source_run_id,total_amount FROM wcp_project_run_member LIMIT 0"
