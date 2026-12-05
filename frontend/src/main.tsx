@@ -123,7 +123,7 @@ function App() {
       <table><thead><tr><th>项目名称</th><th>阶段</th><th>修订</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>{projects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td><button disabled={busy || selected !== null || summaryProject!==null} onClick={() => setSelected(p)}>打开项目</button> <button disabled={busy || selected!==null || summaryProject!==null} onClick={()=>setSummaryProject(p)}>项目工程费汇总</button></td></tr>)}</tbody>
       </table>
-      {summaryProject&&<ProjectSummaryPanel key={summaryProject.id} project={summaryProject} headers={headers(session)} onClose={()=>setSummaryProject(null)}/>}
+      {summaryProject&&<ProjectSummaryPanel key={summaryProject.id} project={summaryProject} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={()=>setSummaryProject(null)}/>}
       {selected && <Workbench ref={workbench} key={selected.id} project={selected} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={() => setSelected(null)} />}
     </>}
   </main>;

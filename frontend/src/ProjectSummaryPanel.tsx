@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import type {Identity} from './localDraft';
+import {freezeKey,parseFreeze,sameFreeze,withFreezeLock} from './summaryFreezeJournal';
+import type {FreezeIntent,FreezeMember} from './summaryFreezeJournal';
+import {useConfirmation} from './ConfirmationDialog';
 
 type Candidate={sectionId:string;sectionName:string;inputRevision:string;calculationState:string;availability:string;
   runId:string|null;configurationId:string;pricePlanVersionId:string|null;ratePlanVersionId:string|null;
@@ -15,14 +19,17 @@ type History={projectId:string;hasMore:boolean;batches:BatchHeader[]};
 type Envelope<T>={data?:T;error?:{code?:string}};
 const states:Record<string,string>={READY:'可纳入',NOT_CALCULATED:'尚未核价',STALE:'结果已失效',FAILED:'核价失败',UNSUPPORTED:'当前范围未支持',INCONSISTENT:'结果待核对'};
 
-export function ProjectSummaryPanel({project,headers,onClose}:{project:{id:string;name:string};headers:Record<string,string>;onClose:()=>void}){
+export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:{id:string;name:string};identity:Identity;headers:Record<string,string>;onClose:()=>void}){
   const [snapshot,setSnapshot]=useState<Candidates|null>(null);
   const [selected,setSelected]=useState<string[]>([]);
   const [preview,setPreview]=useState<Preview|null>(null);
   const [frozen,setFrozen]=useState<Frozen|null>(null);
   const [history,setHistory]=useState<History|null>(null);
-  // Keep the same receipt key after an uncertain response for this exact preview.
-  const freezeIntent=useRef<{key:string;commandId:string}|null>(null);
+  const key=freezeKey(identity,project.id);
+  const [pending,setPending]=useState<FreezeIntent|null>(null);
+  const [journalError,setJournalError]=useState(false);
+  const confirmation=useConfirmation();
+  const completed=useRef<FreezeIntent|null>(null);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const running=useRef<AbortController|null>(null);
@@ -50,20 +57,26 @@ export function ProjectSummaryPanel({project,headers,onClose}:{project:{id:strin
   }
   function load(){
     if(running.current)return;
-    setSelected([]);setPreview(null);setSnapshot(null);setFrozen(null);setHistory(null);freezeIntent.current=null;
+    setSelected([]);setPreview(null);setSnapshot(null);setFrozen(null);setHistory(null);completed.current=null;
     void perform<Candidates>(undefined,value=>{
       if(value.projectId!==project.id||value.mode!=='SYNTHETIC_PREVIEW_ONLY'||value.issueAllowed)throw new Error('INVALID_SUMMARY_SCOPE');
       setSnapshot(value);
     });
   }
+  function refreshJournal(){
+    try{setPending(parseFreeze(localStorage.getItem(key)));setJournalError(false);}
+    catch{setPending(null);setJournalError(true);}
+  }
   useEffect(()=>{
-    load();
-    return()=>{running.current?.abort();running.current=null;};
-  },[project.id]);
+    refreshJournal();load();
+    const sync=(e:StorageEvent)=>{if(e.key===key||e.key===null)refreshJournal();};
+    window.addEventListener('storage',sync);
+    return()=>{window.removeEventListener('storage',sync);running.current?.abort();running.current=null;};
+  },[key]);
 
   function toggle(id:string,checked:boolean){
     if(running.current)return;
-    setPreview(null);setMessage('');setFrozen(null);freezeIntent.current=null;
+    setPreview(null);setMessage('');setFrozen(null);completed.current=null;
     setSelected(old=>checked?(old.includes(id)?old:[...old,id]):old.filter(v=>v!==id));
   }
   function calculate(){
@@ -85,18 +98,66 @@ export function ProjectSummaryPanel({project,headers,onClose}:{project:{id:strin
       throw new Error('INVALID_FROZEN_SCOPE');
     setFrozen(value);
   }
+  async function submitFreeze(members:FreezeMember[],retry:FreezeIntent|null,expectedTotal?:string){
+    if(running.current)return;
+    const controller=new AbortController();running.current=controller;setBusy(true);setMessage('');setFrozen(null);
+    try{
+      await withFreezeLock(key,async()=>{
+        if(controller.signal.aborted)return;
+        const existing=parseFreeze(localStorage.getItem(key));
+        let intent:FreezeIntent;
+        if(retry){
+          if(!existing||!sameFreeze(existing,retry))throw new Error('FREEZE_JOURNAL_CHANGED');
+          intent=existing;
+        }else{
+          if(existing)throw new Error('FREEZE_PENDING_RECOVERY_REQUIRED');
+          intent={commandId:crypto.randomUUID(),members};
+          const raw=JSON.stringify(intent);
+          if(!parseFreeze(raw))throw new Error('INVALID_FREEZE_JOURNAL');
+          // Durable intent first; a storage failure must not send a new command.
+          localStorage.setItem(key,raw);
+          if(!sameFreeze(parseFreeze(localStorage.getItem(key))!,intent))throw new Error('FREEZE_JOURNAL_CHANGED');
+        }
+        setPending(intent);setJournalError(false);
+        const value=await request<Frozen>(controller,intent,batches);
+        if(controller.signal.aborted)return;
+        if(value.members.length!==intent.members.length||value.members.some((m,i)=>m.sectionId!==intent.members[i].sectionId||m.runId!==intent.members[i].runId||m.order!==i+1)||
+          (expectedTotal!==undefined&&value.header.selectedSectionTotal!==expectedTotal))throw new Error('FROZEN_SCOPE_MISMATCH');
+        const stored=parseFreeze(localStorage.getItem(key));
+        if(!stored||!sameFreeze(stored,intent))throw new Error('FREEZE_JOURNAL_CHANGED');
+        acceptFrozen(value);
+        localStorage.removeItem(key);completed.current=intent;setPending(null);setHistory(null);
+      });
+    }catch(err){
+      if(!controller.signal.aborted){
+        refreshJournal();
+        setMessage('冻结未确认：'+(err instanceof Error?err.message:'UNKNOWN')+'。如有待确认记录，请原样重试或核对历史；未自动创建新命令。');
+      }
+    }finally{if(running.current===controller){running.current=null;setBusy(false);}}
+  }
   function freeze(){
-    if(!preview||running.current)return;
-    const members=preview.members.map(row=>({sectionId:row.sectionId,runId:row.runId}));
-    const key=JSON.stringify(members);
-    if(freezeIntent.current?.key!==key)freezeIntent.current={key,commandId:crypto.randomUUID()};
-    const commandId=freezeIntent.current!.commandId;
-    setFrozen(null);
-    void perform<Frozen>({commandId,members},value=>{
-      if(value.members.length!==members.length||value.members.some((m,i)=>m.sectionId!==members[i].sectionId||m.runId!==members[i].runId||m.order!==i+1)||
-        value.header.selectedSectionTotal!==preview.selectedSectionTotal)throw new Error('FROZEN_SCOPE_MISMATCH');
-      acceptFrozen(value);setHistory(null);
-    },batches);
+    if(!preview||pending||journalError||running.current)return;
+    const members=preview.members.flatMap(row=>row.runId?[{sectionId:row.sectionId,runId:row.runId}]:[]);
+    if(members.length!==preview.members.length)return;
+    if(completed.current&&JSON.stringify(completed.current.members)===JSON.stringify(members))return;
+    void submitFreeze(members,null,preview.selectedSectionTotal);
+  }
+  function discardJournal(){
+    if(running.current)return;
+    let raw:string|null;
+    try{raw=localStorage.getItem(key);}catch{setMessage('本地记录不可访问；不能安全创建新冻结命令。');return;}
+    if(raw===null){refreshJournal();return;}
+    confirmation.ask({title:'清除待确认冻结记录？',message:'服务端可能已创建批次。请先核对历史；此操作仅清除当前浏览器的重试记录，不撤销、不删除服务器批次，也不能保证重新冻结不会产生另一个批次。',confirmLabel:'仅清除本地记录',danger:true,onConfirm:()=>{
+      if(running.current)return;
+      const controller=new AbortController();running.current=controller;setBusy(true);
+      void withFreezeLock(key,async()=>{
+        if(controller.signal.aborted)return;
+        if(localStorage.getItem(key)!==raw)throw new Error('FREEZE_JOURNAL_CHANGED');
+        localStorage.removeItem(key);
+        setMessage('已清除本地重试记录；服务器历史批次未变更。');
+      }).catch(e=>{if(!controller.signal.aborted)setMessage('未清除：'+(e instanceof Error?e.message:'UNKNOWN'));})
+        .finally(()=>{if(running.current===controller){refreshJournal();running.current=null;setBusy(false);}});
+    }});
   }
   function readHistory(){
     if(running.current)return;
@@ -130,6 +191,14 @@ export function ProjectSummaryPanel({project,headers,onClose}:{project:{id:strin
     <header className="wb-header"><div><h2>{project.name}</h2><small>项目级 / 第一部分工程费 · 合成预览</small></div><button onClick={onClose}>关闭项目汇总</button></header>
     <p className="warning">仅汇总明确纳入的单位工程当前有效合成结果；不包含二三部分费用、专项或完整项目总造价；互斥方案尚未建模，不可正式出具。</p>
     {message&&<p role="alert" className="warning">{message}</p>}
+    {journalError&&<p role="alert" className="warning">本地冻结记录损坏或不可访问；新冻结已阻断。请核对历史再处理本地记录。</p>}
+    {pending&&<section aria-label="待确认冻结记录" className="summary-preview">
+      <h3>待确认冻结记录</h3><p>命令 {pending.commandId} · {pending.members.length} 个单位工程。重新读取或关闭页面不会丢弃；仅按原顺序及运行 ID 重试，不自动提交。</p>
+      <ol>{pending.members.map(m=><li key={m.sectionId}>{snapshot?.sections.find(s=>s.sectionId===m.sectionId)?.sectionName??m.sectionId} · 运行 {m.runId}</li>)}</ol>
+      <button disabled={busy} onClick={()=>void submitFreeze(pending.members,pending)}>原样重试待确认冻结</button>
+    </section>}
+    {(pending||journalError)&&<button disabled={busy||confirmation.isOpen} onClick={discardJournal}>处理本地冻结记录</button>}
+    {confirmation.element}
     <div className="toolbar"><strong>明确纳入范围</strong><button disabled={busy} onClick={load}>重新读取汇总范围</button>
       <button disabled={busy||!selected.length||!snapshot} onClick={calculate}>预览所选工程费</button>
       <button disabled={busy} onClick={readHistory}>读取历史冻结批次</button>
@@ -147,7 +216,7 @@ export function ProjectSummaryPanel({project,headers,onClose}:{project:{id:strin
       <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>单位工程</th><th>修订</th><th>运行 ID</th><th>规则版本</th><th className="numeric">工程费</th></tr></thead>
         <tbody>{preview.members.map(row=><tr key={row.sectionId}><td>{row.sectionName}</td><td>{row.inputRevision}</td><td>{row.runId}</td><td>{row.ruleVersion}</td><td className="numeric">{row.total}</td></tr>)}</tbody></table></div>
       <p className="message">本预览尚未持久化；如需保留历史，须明确冻结。冻结不代表正式报表或项目总额。</p>
-      <button disabled={busy} onClick={freeze}>冻结所选工程费</button>
+      <button disabled={busy||!!pending||journalError||(completed.current!==null&&JSON.stringify(completed.current.members)===JSON.stringify(preview.members.map(m=>({sectionId:m.sectionId,runId:m.runId}))))} onClick={freeze}>冻结所选工程费</button>
     </section>}
     {history&&<section aria-label="历史冻结批次"><h3>历史冻结批次</h3>
       {history.hasMore&&<p role="status">仅显示最近100条；历史记录未删除。</p>}

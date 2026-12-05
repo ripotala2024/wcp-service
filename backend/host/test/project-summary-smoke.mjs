@@ -101,6 +101,87 @@ try{
   await panel.waitFor({state:'detached'});
   assert.equal(await projectRow.getByRole('button',{name:'打开项目',exact:true}).isEnabled(),true);
   pass('SUMMARY_BROWSER_PROJECT_SCOPE_CLOSE');
+  stage='LOST_FREEZE_RESPONSE';
+  await projectRow.getByRole('button',{name:'项目工程费汇总',exact:true}).click();
+  await chosen('A').waitFor();await chosen('A').check();await preview.click();await expectTotal('385.00');
+  let sent,committed;
+  const pattern='**/api/v1/projects/*/summary-batches';
+  const lose=async route=>{
+    if(route.request().method()!=='POST'){await route.continue();return;}
+    sent=route.request().postDataJSON();
+    const actual=await route.fetch();
+    assert.equal(actual.status(),200);
+    committed=(await actual.json()).data;
+    await route.abort();
+  };
+  await page.route(pattern,lose);
+  await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).click();
+  await panel.getByRole('alert').filter({hasText:'冻结未确认'}).waitFor();
+  assert.ok(sent?.commandId&&committed?.header.batchId);
+  const entries=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:summary-freeze:v1:')).map(k=>[k,JSON.parse(localStorage.getItem(k))]));
+  assert.equal(entries.length,1);assert.deepEqual(entries[0][1],sent);
+  const localKey=entries[0][0];
+  assert.equal(await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).isDisabled(),true);
+  pass('SUMMARY_FREEZE_INTENT_DURABLE_BEFORE_LOST_RESPONSE');
+  await page.unroute(pattern,lose);
+  await panel.getByRole('button',{name:'重新读取汇总范围',exact:true}).click();
+  await chosen('A').waitFor();
+  await panel.getByRole('region',{name:'待确认冻结记录'}).waitFor();
+  await panel.getByRole('button',{name:'关闭项目汇总',exact:true}).click();
+  await panel.waitFor({state:'detached'});
+  stage='RELOAD_RECOVERY';
+  let replayPosts=0,replayed;
+  const watch=async route=>{
+    if(route.request().method()==='POST'){replayPosts++;replayed=route.request().postDataJSON();}
+    await route.continue();
+  };
+  await page.route(pattern,watch);
+  await signIn(page,'wcp_mvp_a','91001');
+  await projectRow.getByRole('button',{name:'项目工程费汇总',exact:true}).click();
+  await chosen('A').waitFor();await panel.getByRole('region',{name:'待确认冻结记录'}).waitFor();
+  assert.equal(replayPosts,0);
+  assert.equal(await amount.count(),0);
+  await panel.getByRole('button',{name:'处理本地冻结记录',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'取消',exact:true}).click();
+  assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),localKey),sent);
+  // Hold an independent same-origin lock during a recovery click; no POST may escape.
+  const held=await page.evaluate(async k=>{
+    return new Promise(resolve=>navigator.locks.request(k,{ifAvailable:true},lock=>{
+      if(!lock){resolve(false);return;}
+      return new Promise(done=>{window.__wcpTestUnlock=done;resolve(true);});
+    }));
+  },localKey);
+  assert.equal(held,true);
+  await panel.getByRole('button',{name:'原样重试待确认冻结',exact:true}).click();
+  await panel.getByRole('alert').filter({hasText:'FREEZE_LOCAL_LOCK_OCCUPIED'}).waitFor();
+  assert.equal(replayPosts,0);
+  await page.evaluate(()=>window.__wcpTestUnlock());
+  pass('SUMMARY_FREEZE_LOCK_BLOCKS_COMPETING_RETRY');
+  await panel.getByRole('button',{name:'原样重试待确认冻结',exact:true}).click();
+  await frozen.waitFor();
+  assert.equal(replayPosts,1);assert.deepEqual(replayed,sent);
+  assert.equal(await page.getByTestId('project-frozen-id').innerText(),committed.header.batchId);
+  assert.equal(await page.getByTestId('project-frozen-total').innerText(),'385.00');
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),localKey),null);
+  await panel.getByRole('button',{name:'读取历史冻结批次',exact:true}).click();
+  await history.getByRole('button',{name:'查看冻结批次 '+committed.header.batchId,exact:true}).waitFor();
+  assert.equal(await history.getByRole('button',{name:'查看冻结批次 '+committed.header.batchId,exact:true}).count(),1);
+  pass('SUMMARY_FREEZE_EXACT_RECOVERY_AFTER_RELOAD');
+  await page.unroute(pattern,watch);
+  stage='CORRUPT_JOURNAL';
+  await panel.getByRole('button',{name:'关闭项目汇总',exact:true}).click();
+  await panel.waitFor({state:'detached'});
+  await page.evaluate(k=>localStorage.setItem(k,'{bad'),localKey);
+  await projectRow.getByRole('button',{name:'项目工程费汇总',exact:true}).click();
+  await chosen('A').waitFor();await chosen('A').check();await preview.click();await expectTotal('385.00');
+  await panel.getByRole('alert').filter({hasText:'本地冻结记录损坏或不可访问'}).waitFor();
+  assert.equal(await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).isDisabled(),true);
+  await panel.getByRole('button',{name:'处理本地冻结记录',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'仅清除本地记录',exact:true}).click();
+  await panel.getByText('已清除本地重试记录；服务器历史批次未变更。',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),localKey),null);
+  pass('SUMMARY_FREEZE_CORRUPT_JOURNAL_FAIL_CLOSED');
+  await panel.getByRole('button',{name:'关闭项目汇总',exact:true}).click();
   console.log('WCP-PROJECT-SUMMARY-BROWSER TOTAL',count,'assertions');
 }catch(e){
   const line=String(e.stack??'').match(/project-summary-smoke\.mjs:(\d+):(\d+)/);
