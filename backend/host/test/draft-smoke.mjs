@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import {closeWorkbench,expireOpenedLease} from './browser-lease-fixture.mjs';
 
 // Test-only pinned Playwright installed outside the application lockfile.
 const require = createRequire(import.meta.url);
@@ -120,6 +121,7 @@ try {
   await signIn(page,'wcp_mvp_other','91001',true);step('OPEN_OTHER_ACCOUNT_PROJECT');await open(page);
   assert.equal(await value(page),'250');assert.equal(await page.getByRole('button',{name:'重试原命令'}).count(),0);
   assert.equal((await journal(page)).commandId,pending.commandId);pass('OTHER_ACCOUNT_DRAFT_ISOLATION');
+  await closeWorkbench(page);
   sql(revoke);grant=false;
   await signIn(page,'wcp_mvp_a','91001');step('REOPEN_PENDING_PROJECT');await open(page);
   assert.equal(await value(page),'300');assert.equal((await journal(page)).commandId,pending.commandId);pass('REOPEN_PENDING_DRAFT');
@@ -135,15 +137,28 @@ try {
   };
   await page.route(pattern,handler);await page.getByRole('button',{name:'保存输入'}).click();await status(page,'未完成');
   assert.equal(committed,true);const lost=await journal(page);assert.ok(lost.commandId);await page.unroute(pattern,handler);
+  await closeWorkbench(page);
   await signIn(page,'wcp_mvp_a','91001');await open(page);
   await page.getByRole('heading',{name:'草稿修订冲突'}).waitFor();
   assert.equal((await journal(page)).commandId,lost.commandId);
   await page.getByRole('button',{name:'重试原命令'}).click();await saved(page);
   assert.equal(await value(page),'400');assert.equal(await journal(page),null);pass('LOST_RESPONSE_EXACT_REPLAY');
   second=await browser.newContext();const peer=await second.newPage();peer.setDefaultTimeout(20000);
-  await signIn(peer,'wcp_mvp_a','91001');await open(peer);await set(page,'600');await set(peer,'700');
+  // Existing draft on the first client outlives its lease. The peer can
+  // acquire only after expiry, publish, then explicitly hand off.
+  await set(page,'600');await expireOpenedLease(page);
+  await signIn(peer,'wcp_mvp_a','91001');await open(peer);await set(peer,'700');
   await peer.getByRole('button',{name:'保存输入'}).click();await saved(peer);
+  await closeWorkbench(peer);
   await page.getByRole('button',{name:'保存输入'}).click();
+  await status(page,'编辑资格已失效');
+  assert.ok((await journal(page)).commandId);
+  await page.getByRole('button',{name:'从数据库重新读取'}).click();
+  await page.getByRole('heading',{name:'草稿修订冲突'}).waitFor();
+  // Reacquired edit qualification does not authorize an old input revision.
+  await page.getByRole('button',{name:'重试原命令'}).click();
+  await status(page,'REVISION_CONFLICT');
+  await page.getByRole('button',{name:'重试原命令'}).waitFor({state:'detached'});
   await page.getByRole('heading',{name:'草稿修订冲突'}).waitFor();assert.equal(await value(page),'700');
   const conflict=await journal(page);assert.equal(conflict.changes[0].value,'600');assert.equal(conflict.commandId,null);
   assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);pass('REVISION_CONFLICT_NO_OVERWRITE');
@@ -162,6 +177,7 @@ try {
   assert.equal(await value(page),'600');await page.getByRole('button',{name:'保存输入'}).click();await saved(page);
   assert.equal(await journal(page),null);pass('EXPLICIT_REAPPLY');
   assert.equal(nativeConfirmCount,0);pass('NO_NATIVE_CONFIRM_ALERT_PROMPT');
+  await closeWorkbench(page);
   console.log('WCP-DRAFT TOTAL',count,'assertions');
 } catch(e){
   const sourceLine=String(e.stack??'').match(/draft-smoke\.mjs:(\d+):(\d+)/);
