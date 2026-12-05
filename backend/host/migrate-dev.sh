@@ -50,3 +50,6 @@ sql -e "SELECT id,tenant_id,project_id,scope_hash,selected_total FROM wcp_projec
 
 apply V010 migrations/V010__synthetic_xs_adjustments.sql
 sql -e "SELECT tenant_id,section_id,item_id,adopted_revision,rule_version FROM wcp_item_xs_input LIMIT 0; SELECT run_id,item_id,rule_version FROM wcp_calc_xs_item LIMIT 0; SELECT run_id,item_id,instance_id,original_consumption,multiplier,effective_consumption FROM wcp_calc_xs_resource LIMIT 0"
+
+apply V011 migrations/V011__rate_reference_snapshot.sql
+sql -e "SELECT tenant_id,configuration_id,evidence_kind,source_repository,source_revision,payload_sha256,payload FROM wcp_rate_reference_snapshot LIMIT 0"

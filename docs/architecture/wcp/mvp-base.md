@@ -802,3 +802,7 @@ RV-06 候选先读工程身份、修订与方案版本，再读取依赖的子�
 ### 68.2. 真实固定 raw key 统计观察（2026-12-05）
 
 实际读取与 §67.1 相同11个固定 blob，connector blob ID 精确匹配；其原始字节/哈希已在 §67.1 独立核对。本轮 V8 执行 7f8fc51b230b4ab737050b124fa06fdcba48a9d1 原样 parseCsv/inspectCoastalFeeSources 纯逻辑：924个五身份组，1428个实际 raw key 无潜在通配重叠，581条合法零费率，来源ID重复/参考百分数形态不兼容/原始键形态不兼容均0；26费用定义中17非空表达式，15费用代号亦出现于费率项目。见 [coastal-rate-candidate-structure.json](evidence/coastal-rate-candidate-structure.json)。仅对已存在 raw key 观察，不能外推任意实距、区域、空条件、默认优先级或不存在费类；不声称Java执行、真实费率选择或原生回读已通过。下一切片准备授权只读费率候选持久化与端到端验证，真实源仍显式授权，普通CI只用合成夹具。
+
+### 69. 真实来源原始费率候选只读快照（独立预备，未验证）
+
+V011 专用 wcp_rate_reference_snapshot 以 tenant/config/evidenceKind 隔离，真实固定源 REFERENCE_ONLY 与作者 SYNTHETIC_TEST 完全分开，不允许互相回退。仅显式授权11原文件全哈希/结构及参考类型校验后映射原始费率项目、类别及1428单元（sourceId/完整原始键/原百分数）；不存费用公式，未修改 V007、公共标准及已采用工程价率。实际数据不提交源代码、不自动下载；离线 operator 拒绝非 disposable DB，以精确 JSON UTF8 文本及 SHA256 存储、同指纹重放/冲突拒绝、2MiB/3000条预算，DB 检查真实/合成来源和不可采用/计算/出具状态。普通 CI 仍只用独立作者夹具，真实 native roundtrip 须显式目录。此为存储准备，需补授权查询与 Java 原始候选匹配、真实 HTTP/DB 测试及界面后才允许进入实施分支；当前 NOT_RUN，真实行业费率采用与执行未放行。
