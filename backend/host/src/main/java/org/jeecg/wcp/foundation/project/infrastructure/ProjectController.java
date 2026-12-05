@@ -43,7 +43,7 @@ public class ProjectController {
     public ResponseEntity<Map<String,Object>> failure(ProjectFailure e) {
         int status=switch(e.kind()) {
             case UNAUTHENTICATED -> 401; case FORBIDDEN -> 403;
-            case INVALID_INPUT -> 400; case COMMAND_CONFLICT -> 409;
+            case INVALID_INPUT -> 400; case COMMAND_CONFLICT -> 409; case CONFIGURATION_UNAVAILABLE -> 422;
         };
         return error(status,e.kind().name());
     }

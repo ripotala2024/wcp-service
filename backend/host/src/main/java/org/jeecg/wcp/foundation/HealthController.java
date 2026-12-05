@@ -39,11 +39,15 @@ public final class HealthController {
         }
         try {
             Integer applied = healthDb.queryForObject(
-                "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002')", Integer.class);
-            if (!Integer.valueOf(2).equals(applied)) return down("MIGRATION_REQUIRED");
+                "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003')", Integer.class);
+            if (!Integer.valueOf(3).equals(applied)) return down("MIGRATION_REQUIRED");
             healthDb.queryForList("SELECT id, tenant_id FROM wcp_project LIMIT 0");
             healthDb.queryForList("SELECT project_id,user_id FROM wcp_project_grant LIMIT 0");
             healthDb.queryForList("SELECT command_id,project_id FROM wcp_project_create_receipt LIMIT 0");
+            healthDb.queryForList("SELECT id,profile_code,revision_code FROM wcp_profile_version LIMIT 0");
+            healthDb.queryForList("SELECT id,tenant_id,project_id,profile_version_id FROM wcp_section LIMIT 0");
+            healthDb.queryForList("SELECT id,section_id,plan_kind,revision FROM wcp_section_plan_version LIMIT 0");
+            healthDb.queryForList("SELECT command_id,section_id FROM wcp_section_create_receipt LIMIT 0");
         } catch (RuntimeException unavailable) {
             return down("MIGRATION_REQUIRED");
         }

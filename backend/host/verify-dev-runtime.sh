@@ -104,7 +104,7 @@ check ready 503 MIGRATION_REQUIRED 15
 stop
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
-test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002')")" = 2
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003')")" = 3
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project")" = 0
 echo 'WCP-RUNTIME MIGRATION_REPEAT_AND_EMPTY_PROJECT PASS'
 mkdir -p "$work/jar" "$work/seed"
@@ -124,6 +124,13 @@ test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project')" = 3
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_grant')" = 3
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_create_receipt')" = 3
 echo 'WCP-PROJECT PERSISTED_COUNTS_AND_DENIED_NO_SIDE_EFFECT PASS'
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_profile_version')" = 2
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_section')" = 3
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_section_plan_version')" = 6
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_section_create_receipt')" = 3
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section_plan_version WHERE state='EMPTY' AND revision=1")" = 6
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE tenant_id=91001 AND profile_version_id='SYNTH-COASTAL-BUDGET-01' AND input_revision=0")" = 2
+echo 'WCP-SECTION PERSISTED_COUNTS_AND_DENIED_NO_SIDE_EFFECT PASS'
 # CI installs pinned test-only Playwright separately; never add it to runtime bundles.
 : "${WCP_PLAYWRIGHT_MODULE:?test-only Playwright module path required}"
 test -d "$WCP_PLAYWRIGHT_MODULE"

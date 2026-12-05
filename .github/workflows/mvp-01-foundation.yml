@@ -91,6 +91,8 @@ jobs:
           grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/HealthController.class' /tmp/wcp-jar-entries.txt
           grep -F 'BOOT-INF/classes/application-wcp-foundation.yml' /tmp/wcp-jar-entries.txt
           grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/project/infrastructure/ProjectController.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/project/infrastructure/SectionController.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/standards/infrastructure/JdbcConfigurationCatalog.class' /tmp/wcp-jar-entries.txt
           if grep -F 'SeedProjects.class' /tmp/wcp-jar-entries.txt; then exit 1; fi
           sha256sum "$jar"
           echo "Candidate host compile passed; runtime tested separately below."
