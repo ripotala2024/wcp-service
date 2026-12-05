@@ -1111,3 +1111,13 @@ Git compare 54f7a37e72fbf5fc0699f7de7ab258dab79443f8 相对 07285c8915ffca5c0f90
 ### 99. G05 实际正式报表独立单元格回读门禁（预备，未验证）
 
 固定 wcp-docs@d2907c8 文档blob1b27fa60a176c1cacb9620a707344d4b64bbcb54（角色141/yhA54，实测基准内河估算）与83dafd53155800f5d0bd796e7317fa31910dea25（报表验收闭环）表明同版本取数/逐项回读，不将内河样本直接认定沿海。补 g05-report-readback.py：独立核对实际候选XLSX/observed/映射摘要、源与观察文件不同inode、完整scope/version/run/报告、明确每个report指标A1/单位/精度元数据及独立文本锚；实际ZIP/XML bounded、literal text/shared string/exact数值；拒绝公式缓存、推测格式、宏/外链/参考工作簿标记、缺格与复用。DISPLAY_TEXT必须实际文本。再调用原完整compare，区分实际单元格差异、状态MECHANICAL_MATCH_WITH_XLSX_READBACK_ONLY（G05 BLOCKED）而非行业通过。7组作者机制测试待原生CI。真实正式模板/映射/输出/期望未提供，NOT_RUN，不增加正式出具权限。另参考工作簿补实际bookViews及CR XML转义，不改数值或冻结数据。
+
+### 97.1 / 98.1 / 99.1. 参考明细及报表回读实际验证（2026-12-06）
+
+固定 a8f460ed45bec5ebd71fb534421411f8ce8193e7 [47564378204](https://github.com/ripotala2024/wcp-service/actions/runs/47564378204) attempt1 三job成功，宿主145812686911手填/固定来源实际XLSX七表全行核对、授权及方法路径拒绝、源变化重复字节与归档损坏拒绝，手填9组/来源13组，原回归和停止清理通过。固定 f27040fe1c409a5804bd6b9d6ab0dea8c8d451b6 [47564520020](https://github.com/ripotala2024/wcp-service/actions/runs/47564520020) attempt1 三job成功，宿主145813133370手填/来源浏览器实际下载各新增1组，实际参考报表加入V2私有证据/独立Python回读，旧版1可验证、错报表绑定拒绝，合计739 HTTP/集成、150 Chromium。固定 62c2ed50502fd6ce8e21945b8591a2eb1d906154 [47564854439](https://github.com/ripotala2024/wcp-service/actions/runs/47564854439) core145814175870实际14+6+7 Python通过、frontend145814175970 success，最后观测host145814175602仍在运行，最新bookViews调整及完整组合原生回归未闭合。所有真实授权源四组NOT_RUN。正式G05单元格门禁仅作者机制验证，不是实际沿海报表。
+
+### 100. 冻结参考报表及独立真实报表回读门禁纳入实施候选
+
+前实施 6d04603b1bde57328f9794fd1cb73c40ed962e25 [Foundation Push 47562526628](https://github.com/ripotala2024/wcp-service/actions/runs/47562526628) attempt1 success；[Foundation PR 47562530814](https://github.com/ripotala2024/wcp-service/actions/runs/47562530814) attempt1宿主145806862323 Maven Central429未进入原生，attempt2同SHA host145811719137全量成功、其余core/frontend成功。两轮各253 JDK-only、16 Node、14+6 Python、737 HTTP/集成、148 Chromium，实际七类原始证据与独立离线进程、迁移/停止清理PASS；[Expression Push 47562526614](https://github.com/ripotala2024/wcp-service/actions/runs/47562526614) / [PR 47562530880](https://github.com/ripotala2024/wcp-service/actions/runs/47562530880) 各5017 Java/15 Node。归档 [verification-6d04603.json](evidence/verification-6d04603.json)，原Harness历史校验追加，保留失败记录及真实attempt。
+
+Git compare 62c2ed50502fd6ce8e21945b8591a2eb1d906154 相对前实施ahead3/behind0，19文件为冻结参考报表、工作台、证据V2、独立报表回读工具及测试/CI。纳入原tree并增加前候选证据与历史回归、独立表达式CI触发报表工具；自身四工作流须重新验证。参考明细为按冻结数据只读生成的7表非正式XLSX，不持久化为正式成果、不替代行业单价/正式模板，禁止伪造G05。真实资料已有内河估算角色141映射，沿海实际条件、精度、映射及G05仍未核定，真实原生/独立期望/正式输出缺项、视觉/AT、独立审查/分支保护/生产信任仍阻断。D-041、AD-002 PROPOSED、PR Draft不变，不合并。
