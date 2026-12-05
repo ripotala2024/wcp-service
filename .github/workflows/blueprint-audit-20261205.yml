@@ -1,0 +1,52 @@
+name: WCP pinned Harness read-only blueprint audit
+on:
+  push:
+    branches: [audit/wcp-blueprint-20261205]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify validator bytes against fixed Harness source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          node --version
+          test "$(git hash-object '.audit/harness/skills/dev-blueprint/scripts/validate-blueprint-contract.mjs')" = 'e2293e35aa38dd23bb85c9d522534d49160b8abf'
+          test "$(git hash-object '.audit/harness/skills/dev-blueprint/scripts/validate-blueprint-set.mjs')" = '4d554e552dc05e88e0aab9003f7ef4676f1d1f5c'
+          test "$(git hash-object '.audit/harness/skills/dev-blueprint/scripts/validate-blueprint.mjs')" = '81047b0d3a9fa63cf87eb7e128cee80fa7118c2c'
+          test "$(git hash-object '.audit/harness/skills/dev-mvp/scripts/validate-mvp-contract.mjs')" = 'f2aaa8b87732b78328b4446a2ac7e02e84c8c8d0'
+          test "$(git hash-object '.audit/harness/scripts/lib/contract-json.mjs')" = '4ec85805ec822761bff912b813f41618a352f81d'
+      - name: Run native read-only validators
+        shell: bash
+        run: |
+          set -uo pipefail
+          p=docs/product/wcp
+          a=docs/architecture/wcp
+          proto=docs/prototypes/wcp/prototype-baseline.json
+          b=.audit/harness/skills/dev-blueprint/scripts
+          m=.audit/harness/skills/dev-mvp/scripts
+          mkdir -p /tmp/wcp-audit
+          failed=0
+          run_check() {
+            local label="$1"; shift
+            echo "::group::$label"
+            "$@" > "/tmp/wcp-audit/$label.json" 2>&1
+            local code=$?
+            cat "/tmp/wcp-audit/$label.json"
+            echo "EXIT_CODE $label $code"
+            echo "::endgroup::"
+            if [ "$code" -ne 0 ]; then failed=1; fi
+          }
+          run_check manifest node "$b/validate-blueprint-contract.mjs" --input "$p/blueprint-set.json" --json
+          run_check set node "$b/validate-blueprint-set.mjs" --brief "$p/product-brief.md" --prd "$p/prd.md" --feature-map "$p/feature-map.md" --architecture "$a/architecture.md" --contract "$p/blueprint-set.json" --prototype-baseline "$proto" --json
+          run_check architecture node "$b/validate-blueprint.mjs" --input "$a/architecture.md" --json
+          run_check mvp node "$m/validate-mvp-contract.mjs" --input "$a/mvp-base.md" --blueprint "$a/architecture.md" --prototype-baseline "$proto" --json
+          git diff --exit-code -- docs
+          exit "$failed"
