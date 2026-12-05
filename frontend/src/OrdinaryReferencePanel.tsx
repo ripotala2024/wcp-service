@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {OrdinaryRateReferenceForm,type SourceScenario} from './OrdinaryRateReferenceForm';
 type Kind='REFERENCE_ONLY'|'SYNTHETIC_TEST';
 type Flags={mode:string;adoptionAllowed:boolean;calculationAllowed:boolean;issueAllowed:boolean};
 type Source={file:string;sourceId:string};
@@ -73,6 +74,7 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
   const [quantity,setQuantity]=useState('');
   const [prices,setPrices]=useState<Record<string,string>>({});
   const [rates,setRates]=useState(emptyRates);
+  const [rateMode,setRateMode]=useState<'MANUAL'|'SOURCE'>('MANUAL');
   const [amountScale,setAmountScale]=useState('');
   const [coefficient,setCoefficient]=useState('');
   const [otherReg,setOtherReg]=useState('');
@@ -107,8 +109,15 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
     void request<View>(kind,v=>{if(!validView(v,kind))throw new Error('INVALID_QUOTA_SOURCE');setSource(v);});
   }
   const validDirect=!!source&&decimal.test(quantity)&&source.quota.resources.every(r=>decimal.test(prices[r.consumptionSource.sourceId]??''));
-  const validFee=validDirect&&/^[0-8]$/.test(amountScale)&&one.test(coefficient)&&decimal.test(otherReg)&&zero.test(special)&&zero.test(equipment)&&
-    codes.every(code=>rates[code].state==='NOT_COUNTED'||rates[code].state==='APPLIED'&&decimal.test(rates[code].percentage));
+  const validFeeFields=validDirect&&/^[0-8]$/.test(amountScale)&&one.test(coefficient)&&decimal.test(otherReg)&&zero.test(special)&&zero.test(equipment)&&
+    codes.every(code=>rates[code].state==='NOT_COUNTED'||rates[code].state==='APPLIED');
+  const validFee=rateMode==='MANUAL'&&validFeeFields&&codes.every(code=>rates[code].state==='NOT_COUNTED'||decimal.test(rates[code].percentage));
+  const sourceScenario:SourceScenario|null=source&&validFeeFields&&rateMode==='SOURCE'?{
+    expectedPayloadSha256:source.quota.payloadSha256,expectedViewSha256:source.viewSha256,quantity,
+    marketPrices:source.quota.resources.map(r=>({sourceId:r.consumptionSource.sourceId,price:prices[r.consumptionSource.sourceId]})),
+    amountScale:Number(amountScale),rateCoefficient:coefficient,otherRegulatoryAmount:otherReg,specialTaxAmount:special,equipmentAmount:equipment,
+    rates:codes.map(feeCode=>({feeCode,state:rates[feeCode].state as 'APPLIED'|'NOT_COUNTED'}))
+  }:null;
   function calculate(withFee:boolean){
     if(!source||!validDirect||(withFee&&!validFee)||running.current)return;
     const q=source.quota,marketPrices=q.resources.map(r=>({sourceId:r.consumptionSource.sourceId,price:prices[r.consumptionSource.sourceId]}));
@@ -181,12 +190,17 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
         <button type="button" disabled={!validDirect||busy} onClick={()=>calculate(false)}>试算基价与市场价</button>
       </fieldset>
       <fieldset disabled={busy}><legend>普通施工取费（仅明确参考场景）</legend>
-        <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>费用项</th><th>计取状态</th><th>原百分数（不是比例）</th></tr></thead><tbody>
+        <label>参考费率来源方式 <select aria-label="参考费率来源方式" value={rateMode} onChange={e=>{
+          setRateMode(e.target.value as 'MANUAL'|'SOURCE');
+          setRates(old=>Object.fromEntries(codes.map(code=>[code,{state:old[code].state,percentage:''}])) as Record<Code,Rate>);
+          invalidate();
+        }}><option value="MANUAL">明确手填参考百分数</option><option value="SOURCE">固定费率库显式选择</option></select></label>
+        <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>费用项</th><th>计取状态</th><th>{rateMode==='MANUAL'?'原百分数（不是比例）':'来源方式'}</th></tr></thead><tbody>
           {codes.map(code=><tr key={code}><td>{labels[code]} · {code}</td><td><select aria-label={'参考状态 '+code} value={rates[code].state}
             onChange={e=>{setRates(old=>({...old,[code]:{state:e.target.value as Rate['state'],percentage:''}}));invalidate();}}>
             <option value="">请选择（无默认）</option><option value="APPLIED">明确计取</option><option value="NOT_COUNTED">明确不计</option></select></td>
-            <td><input aria-label={'参考百分数 '+code} value={rates[code].percentage} disabled={rates[code].state!=='APPLIED'} inputMode="decimal"
-              onChange={e=>{setRates(old=>({...old,[code]:{...old[code],percentage:e.target.value}}));invalidate();}}/></td></tr>)}
+            <td>{rateMode==='MANUAL'?<input aria-label={'参考百分数 '+code} value={rates[code].percentage} disabled={rates[code].state!=='APPLIED'} inputMode="decimal"
+              onChange={e=>{setRates(old=>({...old,[code]:{...old[code],percentage:e.target.value}}));invalidate();}}/>:rates[code].state==='APPLIED'?'明确选择原始候选':'不建立费率输入'}</td></tr>)}
         </tbody></table></div>
         <div className="fee-reference-form">
           <label>参考金额小数位（0–8）<input aria-label="参考金额小数位" value={amountScale} inputMode="numeric" onChange={e=>{setAmountScale(e.target.value);invalidate();}}/></label>
@@ -196,8 +210,12 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
           <label>设备费（仅明确0）<input aria-label="设备费" value={equipment} inputMode="decimal" onChange={e=>{setEquipment(e.target.value);invalidate();}}/></label>
         </div>
         <p>参考舍入：逐项 HALF_UP，金额位数由本次明确输入；不等于行业精度批准。</p>
-        <button type="button" disabled={busy||!validFee} onClick={()=>calculate(true)}>试算普通施工取费</button>
+        {rateMode==='MANUAL'?<button type="button" disabled={busy||!validFee} onClick={()=>calculate(true)}>试算普通施工取费</button>:
+          <p>固定来源模式不接受手填费率。先明确工程量、市场价、全部计取状态及精度，然后选择原始候选。</p>}
       </fieldset>
+      {sourceScenario&&<OrdinaryRateReferenceForm key={JSON.stringify([kind,sourceScenario])} headers={headers} kind={kind}
+        scenario={sourceScenario} labels={labels}/>}
+
       <button type="button" disabled={busy} onClick={reset}>清空参考输入</button>
       {d&&<section aria-label="双价格参考结果" data-testid="ordinary-direct-result">
         <h3>资源参考过程</h3><p>数量倍率 {d.factor} · 原标准精确基价 {d.standardBaseExact} · 源报基价 {d.reportedBaseSubtotal} · 差 {d.standardBaseDifference}</p>

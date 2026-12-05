@@ -111,6 +111,8 @@ try{
   const repeated=ok(await preview(body));
   assert.deepEqual(repeated,p);
   mark('CHANGED_RATE_SOURCE_REJECTS_OLD_CANDIDATES');
+  stage='BROWSER';
+  await import('./ordinary-rate-bound-browser-smoke.mjs');
   assert.equal(counts(),before);mark('READ_ONLY_NO_ENGINE_OR_ARCHIVE_WRITE');
   console.log('WCP-ORDINARY-RATE-BOUND TOTAL',count,'assertions');
 }catch(e){
