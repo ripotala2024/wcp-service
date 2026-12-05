@@ -1,0 +1,131 @@
+{
+  "mode": "STRUCTURE_ONLY",
+  "status": "STRUCTURE_OK",
+  "adoptionAllowed": false,
+  "calculationAllowed": false,
+  "issueAllowed": false,
+  "sourceRepository": "ripotala2024/wcp-docs",
+  "sourceRevision": "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc",
+  "sourceDirectory": "发布数据/标准规则-v0",
+  "auditRevision": "b9325c44d67c072525387099b043712062487e13",
+  "method": "Authorized connector complete fixed source UTF-8 text, independently re-encoded and Git blob SHA-1 checked with a known-vector selftest; exact committed parseCsv and inspectCoastalFeeSources function bodies executed in isolated V8. Not Node native file execution, source-to-DB/HTTP roundtrip, golden or industry acceptance.",
+  "sourceBlobs": {
+    "计价依据.csv": {
+      "bytes": 255,
+      "sha": "87a345c9f5ce0efa876dff5fbc7397b583dd7eb9"
+    },
+    "依据关联.csv": {
+      "bytes": 3179,
+      "sha": "60282d25edec21222a4e281f744d346c4bb3be23"
+    },
+    "费用项.csv": {
+      "bytes": 9426,
+      "sha": "9bafefab7df33259a04827e19f9a5588c8c9e065"
+    },
+    "费率标准.csv": {
+      "bytes": 314,
+      "sha": "249103100db017229f42a4f629eeef483c39dee9"
+    },
+    "费率项目.csv": {
+      "bytes": 3664,
+      "sha": "01bcbf2bb804858d1453d476de651756e3852665"
+    },
+    "费率条件组.csv": {
+      "bytes": 1576,
+      "sha": "e7753493ee28258cfa446ef9c25ee6df27935477"
+    },
+    "费率单元.csv": {
+      "bytes": 226197,
+      "sha": "54b94c5eee21548764d7f855d48d583d56a5116e"
+    },
+    "工程类别.csv": {
+      "bytes": 8034,
+      "sha": "220cea516d3573e428bda22e2a413788009c9a1b"
+    },
+    "计算精度默认.csv": {
+      "bytes": 266,
+      "sha": "49afd13e4f3561bc47de08b816eedcfe6137bdf2"
+    },
+    "工料机精度.csv": {
+      "bytes": 822,
+      "sha": "7e1d7c5375705a8f02e54d8450f0a0abb5d52501"
+    },
+    "精度方案.csv": {
+      "bytes": 88,
+      "sha": "b7239e9a6861011d6eade4fec7c9eb275ef506a7"
+    }
+  },
+  "profile": "CN.19Water.Coastal.JJB",
+  "stage": "BUDGET",
+  "rateStandard": "CN-19Water-Coastal-FL",
+  "counts": {
+    "feeRows": 26,
+    "rateProjects": 15,
+    "conditionRows": 9,
+    "rateCells": 1428,
+    "categories": 42,
+    "feeRoots": 11,
+    "rateRoots": 6,
+    "categoryRoots": 42
+  },
+  "checks": {
+    "profileCount": 1,
+    "standardCount": 1,
+    "activeBudgetRateLinkCount": 1,
+    "duplicateFeeIds": 0,
+    "duplicateFeeCodes": 0,
+    "duplicateRateProjectIds": 0,
+    "duplicateRateProjectCodes": 0,
+    "duplicateCategoryIds": 0,
+    "duplicateRawRateCellKeys": 0,
+    "missingFeeAncestors": 0,
+    "cyclicFeeRows": 0,
+    "missingRateAncestors": 0,
+    "cyclicRateRows": 0,
+    "missingCategoryAncestors": 0,
+    "cyclicCategoryRows": 0,
+    "orphanConditions": 0,
+    "orphanRateCells": 0,
+    "orphanCellCategories": 0,
+    "conditionCodeMismatches": 0,
+    "cellCodeMismatches": 0,
+    "missingOrNonDecimalRate": 0,
+    "nonPublishableSelectedRows": 0
+  },
+  "baseTypes": {
+    "0": 5,
+    "1": 8,
+    "6": 1,
+    "7": 1,
+    "8": 1,
+    "9": 1,
+    "(blank)": 3,
+    "-1": 6
+  },
+  "conditionDimensions": {
+    "FeeRateName": 6,
+    "GcType": 2,
+    "Gcszd": 1
+  },
+  "populatedCellDimensions": {
+    "工程类别": 1428,
+    "费率名称": 1428,
+    "工程等级或距离": 504,
+    "所在地": 126,
+    "其他条件": 0
+  },
+  "precisionRowCounts": {
+    "计算精度默认.csv": 3,
+    "工料机精度.csv": 11,
+    "精度方案.csv": 1
+  },
+  "blockers": [
+    "RULE_BINDINGS_AND_EXPRESSION_SAFETY",
+    "RATE_SELECTION_AND_BOUNDARY_POLICY",
+    "G05_INDEPENDENT_GOLDEN",
+    "REPORT_TEMPLATE_AND_ROUNDING_RECONCILIATION",
+    "AUTHORIZED_NATIVE_SOURCE_ROUNDTRIP"
+  ],
+  "nativeAudit": "NOT_RUN",
+  "industryAcceptance": "BLOCKED"
+}
