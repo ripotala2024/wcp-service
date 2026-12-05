@@ -1,0 +1,33 @@
+{
+  "mode": "EXPRESSION_SHAPE_ONLY",
+  "sourceRepository": "ripotala2024/wcp-docs",
+  "sourceRevision": "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc",
+  "sourceBlob": "9bafefab7df33259a04827e19f9a5588c8c9e065",
+  "profile": "CN.19Water.Coastal.JJB",
+  "method": "Complete fixed connector UTF-8 text and isolated V8 CSV/token-shape aggregation; source byte hash verified in prior structural audit, not repeated here.",
+  "feeRows": 26,
+  "nonemptyExpressions": 17,
+  "operatorCounts": {
+    "addition": 23,
+    "multiplication": 10,
+    "openingParenthesis": 1,
+    "closingParenthesis": 1
+  },
+  "selfTokenReferenceRows": 10,
+  "functionLikeRows": 0,
+  "unrecognizedCharacterRows": 0,
+  "expressionBaseTypeCounts": {
+    "0": 5,
+    "1": 8,
+    "6": 1,
+    "7": 1,
+    "8": 1,
+    "9": 1
+  },
+  "nativeCompilation": "NOT_RUN",
+  "realBindingReview": "NOT_RUN",
+  "industryAcceptance": "BLOCKED",
+  "adoptionAllowed": false,
+  "calculationAllowed": false,
+  "issueAllowed": false
+}
