@@ -1,6 +1,7 @@
 package wcp.expression;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -18,7 +19,7 @@ public final class FeeGraphCompileCli {
     private static void require(boolean ok){if(!ok)throw new IllegalArgumentException();}
     public static void main(String[] args) {
         try{
-            require(args.length==0);
+            require(args.length==0||(args.length==2&&args[0].equals("--store")));
             byte[] bytes=System.in.readNBytes(MAX_BYTES+1);
             require(bytes.length>0&&bytes.length<=MAX_BYTES);
             String text=new String(bytes,StandardCharsets.UTF_8);
@@ -59,7 +60,17 @@ public final class FeeGraphCompileCli {
                 defs.add(new Definition(id,sourceId,feeCode,baseType,review,op,policy));
             }
             Plan plan=FeeExecutionPlan.compile(ctx,inputs,defs);
-            System.out.println("WCP-FEE-GRAPH-COMPILE "+plan.ordered().size()+" "+plan.sha256());
+            if(args.length==0){
+                System.out.println("WCP-FEE-GRAPH-COMPILE "+plan.ordered().size()+" "+plan.sha256());
+            }else{
+                var artifact=FeePlanSnapshot.freezePlan(plan);
+                var store=new LocalFeeSnapshotStore(Path.of(args[1]));
+                var disposition=store.put(artifact);
+                // Verify actual persisted bytes and recompiled logical plan.
+                FeePlanSnapshot.restorePlan(store.read(artifact.sha256()),artifact.sha256(),plan.sha256());
+                System.out.println("WCP-FEE-GRAPH-SNAPSHOT "+plan.ordered().size()+" "+plan.sha256()+" "+
+                    artifact.sha256()+" "+disposition.name());
+            }
         }catch(Exception e){
             // Never relay source text or exception details.
             System.out.println("WCP-FEE-GRAPH-COMPILE BLOCKED");

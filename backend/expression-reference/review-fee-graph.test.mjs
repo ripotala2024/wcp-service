@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {rowsFromFeeSource,template,prepareGraph,nativeGraphCompile} from './review-fee-graph.mjs';
+import {mkdtempSync,realpathSync,chmodSync,readdirSync,readFileSync,rmSync,statSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {rowsFromFeeSource,template,prepareGraph,nativeGraphCompile,nativeGraphFreeze} from './review-fee-graph.mjs';
 import {template as bindingTemplate} from './review-bindings.mjs';
 
 const ctx={revision:'a'.repeat(40),blob:'b'.repeat(40),profile:'SYNTHETIC.BUDGET',feeCount:6,expressionCount:3};
@@ -105,4 +108,34 @@ test('actual Java graph compilation and review fingerprint binding',()=>{
   assert.throws(()=>nativeGraphCompile(invalid,cp),/GRAPH_NATIVE_COMPILE_BLOCKED/);
   const cyclic=makeBindings({cycle:true});
   assert.throws(()=>nativeGraphCompile(prepareGraph(rows,makeGraph(cyclic),cyclic,ctx),cp),/GRAPH_NATIVE_COMPILE_BLOCKED/);
+});
+
+test('reviewed graph freezes exact private archive with real Java bridge, retry and readback',()=>{
+  const cp=process.env.WCP_EXPRESSION_CLASSPATH;
+  assert.ok(cp);
+  const store=realpathSync(mkdtempSync(join(tmpdir(),'wcp-graph-archive-')));
+  chmodSync(store,0o700);
+  try{
+    const pending=prepareGraph(rows,draft,bindingDraft,ctx);
+    assert.throws(()=>nativeGraphFreeze(pending,cp,store),/GRAPH_COMPILE_NOT_READY/);
+    const b=makeBindings(),p=prepareGraph(rows,makeGraph(b),b,ctx);
+    const invalid=prepareGraph(rows,makeGraph(b,{basis:'Unknown'}),b,ctx);
+    assert.throws(()=>nativeGraphFreeze(invalid,cp,store),/GRAPH_NATIVE_FREEZE_BLOCKED/);
+    assert.deepEqual(readdirSync(store),[]);
+    const first=nativeGraphFreeze(p,cp,store);
+    assert.equal(first.archiveDisposition,'STORED');
+    assert.equal(first.planSha256,nativeGraphCompile(p,cp));
+    assert.match(first.planArtifactSha256,/^[0-9a-f]{64}$/);
+    const file=join(store,first.planArtifactSha256+'.wcp'),bytes=readFileSync(file);
+    assert.equal(sha(bytes),first.planArtifactSha256);
+    assert.equal(statSync(file).mode&0o777,0o400);
+    const inode=statSync(file).ino;
+    assert.deepEqual(nativeGraphFreeze(p,cp,store),{...first,archiveDisposition:'ALREADY_PRESENT'});
+    assert.equal(statSync(file).ino,inode);
+    const amended=prepareGraph(rows,makeGraph(b).replace('review:excluded','review:excluded2'),b,ctx);
+    const second=nativeGraphFreeze(amended,cp,store);
+    assert.notEqual(second.planArtifactSha256,first.planArtifactSha256);
+    assert.deepEqual(readFileSync(file),bytes);
+    assert.deepEqual(readdirSync(store).sort(),[first.planArtifactSha256+'.wcp',second.planArtifactSha256+'.wcp'].sort());
+  }finally{rmSync(store,{recursive:true,force:true});}
 });

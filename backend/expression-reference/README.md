@@ -80,3 +80,13 @@ bash backend/expression-reference/check.sh --graph /authorized/standard-rules-v0
 依据已确认 AD-009/D-034、AD-010/D-035 与 data-model 计算输入/运行契约，新增 FeePlanSnapshot，采用有界 canonical binary WCP-FEE-SNAPSHOT-1（长度前缀 UTF-8、固定顺序、独立 PLAN/INPUT/RECEIPT 类型；无 Java 对象反序列化）。冻结逻辑计划包含精确源文本、符号映射、源/审阅/精度/引擎/数值预算、费用树顺序、明确计与不计及计算节点。恢复必须提供独立预期 artifact SHA256 和逻辑 plan SHA；重新受控编译、检查拓扑、角色、预算、全部指纹及 canonical bytes，不接受任意脚本或未知版本。
 
 INPUT 冻结完整外部值、角色、来源引用与摘要，复用实际引擎输入校验/逻辑指纹，保留十进制文本。RECEIPT 冻结声明的 runId/scopeRef/executorRevision、两种 artifact 与逻辑计划/输入摘要，含全部节点依赖、运算追踪、费率状态/基数/比例、未舍入与金额/舍入位数。inspect 仅回读已固定历史记录；replay 在恢复后的新引擎完整计算并逐字节比较全部 receipt，不只比总价。默认预算不变，宽预算仅原作者普通参考 context。未知版本、错指纹、非canonical、长度/数量越界、重复值与公式变化拒绝。摘要不等于签名、实际代码构建证明、审批或授权；真实调用者必须从可信不可变运行记录取得 pins。无 DB/API/正式核价或报表接管；无正式留存/GC/权限或磁盘并发发布契约。普通 CI 仅作者夹具，临时目录实际写入并用独立 JVM 重开/重算。
+
+## 已审阅规则图的授权本地冻结（预备）
+
+在明确授权且非仓库、非同步目录的本地 POSIX 文件系统预先建立私有目录（0700，绝对真实路径，不经符号链接；需支持硬链接与目录 fsync）。只在前述双清单完成审阅后执行：
+
+```sh
+bash backend/expression-reference/check.sh --graph-freeze /authorized/standard-rules-v0 /authorized/private-review.tsv /authorized/private-graph.tsv /authorized/private-fee-archive
+```
+
+源固定11文件、双清单、原行/槽/图验证保持不变。Java 实际编译后冻结 PLAN，按内容 SHA256 存 `<sha256>.wcp`；0600临时文件完整写入、0400最终权限、文件fsync，原子 createLink 发布不覆盖旧文件，删除自己的临时文件并目录fsync，已存在摘要须实际读取/核验完整字节。同摘要重试 ALREADY_PRESENT，不替换 inode；不可信旧文件、符号链接、权限/摘要不符、未审阅、原生编译失败拒绝。完成后实际读取并重新编译核对逻辑计划，输出聚合、逻辑计划与归档字节指纹，不输出公式内容。真实源不进入CI；当前仅作者构造本地文件/并发/Java桥接测试。目录由受信操作者独占管理，0400、摘要、内容寻址不是签名、生产多租户授权或不可篡改介质；不支持的文件系统拒绝，不自动退化为覆盖写；保留期、清理、正式持久化及引用索引另行设计。未授权使用、规则/业务批准及正式计算/出具一律不因归档发生变化。

@@ -186,6 +186,17 @@ export function nativeGraphCompile(plan,classpath){
   require(!p.error&&p.status===0&&m&&Number(m[1])===plan.counts.computed,'GRAPH_NATIVE_COMPILE_BLOCKED');
   return m[2];
 }
+export function nativeGraphFreeze(plan,classpath,storeDirectory){
+  require(plan.status==='READY_FOR_REFERENCE_COMPILE'&&typeof classpath==='string'&&classpath.length>0,
+    'GRAPH_COMPILE_NOT_READY');
+  require(typeof storeDirectory==='string'&&storeDirectory.length>0&&resolve(storeDirectory)===storeDirectory,
+    'GRAPH_PRIVATE_STORE_ABSOLUTE_REQUIRED');
+  const p=spawnSync('java',['-cp',classpath,'wcp.expression.FeeGraphCompileCli','--store',storeDirectory],
+    {input:plan.payload,encoding:'utf8',timeout:30000,maxBuffer:64*1024,windowsHide:true});
+  const m=/^WCP-FEE-GRAPH-SNAPSHOT ([0-9]+) ([0-9a-f]{64}) ([0-9a-f]{64}) (STORED|ALREADY_PRESENT)\s*$/.exec(p.stdout??'');
+  require(!p.error&&p.status===0&&m&&Number(m[1])===plan.counts.computed,'GRAPH_NATIVE_FREEZE_BLOCKED');
+  return {planSha256:m[2],planArtifactSha256:m[3],archiveDisposition:m[4]};
+}
 function readLocal(path){
   const info=lstatSync(path);
   require(info.isFile()&&info.size>0&&info.size<=MAX_FILE,'GRAPH_MANIFEST_BUDGET');
@@ -196,8 +207,9 @@ function readLocal(path){
   return text;
 }
 function run(args){
-  const [cmd,dir,path,graphPath,cp]=args;
-  require((cmd==='template'&&args.length===3)||(cmd==='compile'&&args.length===5),'GRAPH_USAGE');
+  const [cmd,dir,path,graphPath,arg5,arg6]=args;
+  require((cmd==='template'&&args.length===3)||(cmd==='compile'&&args.length===5)
+    ||(cmd==='freeze'&&args.length===6),'GRAPH_USAGE');
   const input=readPinnedCoastalInput(dir);
   require(inspectCoastalFeeSources(input).status==='STRUCTURE_OK','SOURCE_STRUCTURE_BLOCKED');
   const rows=rowsFromFeeSource(input['费用项.csv'],FIXED);
@@ -206,9 +218,14 @@ function run(args){
     return {status:'LOCAL_UNREVIEWED_GRAPH_ONLY',sourceRows:rows.length,...FLAGS};
   }
   const bindings=readLocal(path),manifest=readLocal(graphPath),plan=prepareGraph(rows,manifest,bindings,FIXED);
-  const digest=plan.status==='READY_FOR_REFERENCE_COMPILE'?nativeGraphCompile(plan,cp):null;
-  return {status:digest?'MECHANICAL_GRAPH_COMPILED_ONLY':plan.status,sourceRevision:FIXED.revision,sourceBlob:FIXED.blob,
-    bindingReviewSha256:sha(bindings),graphReviewSha256:sha(manifest),planSha256:digest,...plan.counts,...FLAGS};
+  let frozen=null,digest=null;
+  if(plan.status==='READY_FOR_REFERENCE_COMPILE'){
+    if(cmd==='freeze'){frozen=nativeGraphFreeze(plan,arg6,arg5);digest=frozen.planSha256;}
+    else digest=nativeGraphCompile(plan,arg5);
+  }
+  return {status:frozen?'MECHANICAL_PLAN_FROZEN_ONLY':digest?'MECHANICAL_GRAPH_COMPILED_ONLY':plan.status,
+    sourceRevision:FIXED.revision,sourceBlob:FIXED.blob,bindingReviewSha256:sha(bindings),
+    graphReviewSha256:sha(manifest),planSha256:digest,...(frozen??{}),...plan.counts,...FLAGS};
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try{
