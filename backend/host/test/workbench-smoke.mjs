@@ -2,6 +2,8 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 // Test-only pinned Playwright installed outside the application lockfile.
 const require = createRequire(import.meta.url);
@@ -33,6 +35,8 @@ async function signIn(page, user, tenant) {
 
 const context=await browser.newContext({viewport:{width:1440,height:960}});
 const page=await context.newPage();page.setDefaultTimeout(20000);
+const pageErrors=[];page.on('pageerror',()=>pageErrors.push('PAGE_ERROR'));
+async function screenshot(name){if(process.env.WCP_VISUAL_DIR){mkdirSync(process.env.WCP_VISUAL_DIR,{recursive:true});await page.getByRole('region',{name:'项目工作台'}).screenshot({path:join(process.env.WCP_VISUAL_DIR,name+'.png'),animations:'disabled'});}}
 const projectName='Synthetic browser project', sectionName='Synthetic browser coastal section';
 async function openProject() {
   await page.getByRole('row').filter({has:page.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
@@ -76,6 +80,22 @@ try {
   await total('396.00');pass('REOPEN_RESULT_FROM_DB');
   await page.getByRole('button',{name:'造价书',exact:true}).click();
   assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'250');pass('REOPEN_INPUT_FROM_DB');
+  const select=page.getByRole('button',{name:'查看子目 1 明细',exact:true});
+  await select.focus();await page.keyboard.press('Enter');
+  assert.equal(await select.getAttribute('aria-pressed'),'true');
+  assert.match(await page.getByTestId('selected-item').innerText(),/SYNTH-ARITH-001/);
+  assert.equal(await page.getByTestId('selected-resources').getByRole('row').count(),3);pass('BOOK_KEYBOARD_DETAIL_LINK');
+  await page.getByLabel('查额').fill('missing');await page.getByRole('button',{name:'搜索',exact:true}).click();
+  await page.getByText('没有匹配的定额',{exact:true}).waitFor();
+  assert.match(await page.getByTestId('selected-item').innerText(),/Synthetic ordinary quota/);
+  assert.equal(await page.getByTestId('selected-resources').getByRole('row').count(),3);
+  assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'250');pass('SEARCH_DOES_NOT_ERASE_ADOPTED_METADATA');
+  await page.getByLabel('查额').fill('');await page.getByRole('button',{name:'搜索',exact:true}).click();
+  await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).waitFor();
+  await screenshot('book-1440');
+  await page.getByRole('button',{name:'工料机单价',exact:true}).click();await screenshot('resource-price-1440');
+  await page.getByRole('button',{name:'施工取费',exact:true}).click();await screenshot('fee-1440');
+  assert.deepEqual(pageErrors,[]);pass('WORKBENCH_NO_UNCAUGHT_PAGE_ERRORS');
   await page.getByRole('button',{name:'计算历史',exact:true}).click();
   await page.getByRole('button',{name:'查看修订 2 过程'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="trace-total"]')?.textContent==='385.00');pass('REOPEN_HISTORY_FROM_DB');

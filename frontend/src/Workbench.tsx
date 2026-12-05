@@ -31,6 +31,8 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
   const [draft,setDraft]=useState<Draft|null>(null);
   const [quotas,setQuotas]=useState<Quota[]>([]);
   const [search,setSearch]=useState('');
+  const [libraryMatches,setLibraryMatches]=useState<Quota[]>([]);
+  const [selectedItemId,setSelectedItemId]=useState<string|null>(null);
   const [runs,setRuns]=useState<View[]>([]);
   const [trace,setTrace]=useState<Trace|null>(null);
   const [tab,setTab]=useState('book');
@@ -102,7 +104,7 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
     const initial=baseDraft(i,v);
     const restored=entry?applyChanges(initial,entry.changes):null;
     const mismatch=entry&&(entry.revision!==s.inputRevision||!restored)?entry:null;
-    setSection(s);setItems(i);setInputs(v);setRuns(h);setQuotas(q);setTrace(null);setNeedsRefresh(false);
+    setSection(s);setItems(i);setInputs(v);setRuns(h);setQuotas(q);setLibraryMatches(q);setSearch('');setSelectedItemId(old=>i.some(row=>row.id===old)?old:i[0]?.id??null);setTrace(null);setNeedsRefresh(false);
     setConflict(mismatch);setPending(entry?.commandId?savePending(id,entry):null);
     setDraft(entry&&!mismatch&&restored?restored:initial);
     if(entry)setMessage(mismatch?'本地草稿修订与服务器不一致，请核对后处理':'已恢复本地未同步草稿');
@@ -209,6 +211,10 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
   const blocked=busy||pending!==null||conflict!==null||needsRefresh;
   const editBlocked=blocked||!draft;
   const current=runs.find(v=>v.current);
+  const validCurrent=current&&!dirty&&!pending&&!conflict&&!needsRefresh?current.run:null;
+  const selectedItem=items.find(i=>i.id===selectedItemId);
+  const selectedQuota=quotas.find(q=>q.id===selectedItem?.quotaId);
+  const selectedResources=inputs?.resources.filter(r=>r.itemId===selectedItemId)??[];
   return <section className="workbench" aria-label="项目工作台">
     <header className="wb-header"><div><h2>{project.name}</h2><small>单位工程 / 沿海预算 · 合成数据</small></div><button disabled={busy} onClick={()=>leave(onClose)}>关闭工作台</button></header>
     {message&&<p role="status" className="message">{message}</p>}
@@ -236,14 +242,28 @@ export function Workbench({ project, identity, headers, onClose }: { project: Pr
       <nav className="tabs">{[['book','造价书'],['glj','工料机单价'],['fee','施工取费'],['history','计算历史']].map(([id,label])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
       <div className="workspace-grid">
         <div className="sheet">
-          {tab==='book'&&<><h3>造价书</h3><table><thead><tr><th>序号</th><th>定额编号</th><th>工程量</th><th>单位</th></tr></thead><tbody>{items.map((i,n)=><tr key={i.id}><td>{n+1}</td><td>{i.quotaId}</td><td><input aria-label={'工程量 '+(n+1)} inputMode="decimal" value={draft.quantities[i.id]??''} disabled={editBlocked} onChange={ev=>edit({...draft,quantities:{...draft.quantities,[i.id]:ev.target.value}})}/></td><td>{quotas.find(q=>q.id===i.quotaId)?.unit??'m3'}</td></tr>)}</tbody></table>{items.length===0&&<p>请从右侧定额库套用子目。</p>}</>}
+          {tab==='book'&&<><div className="sheet-heading"><h3>造价书</h3><span>第一部分 · 工程费用 · {items.length} 条定额</span></div>
+            <div className="grid-scroll" data-testid="book-grid"><table className="cost-grid"><thead><tr><th className="row-index">序号</th><th className="quota-code">定额编号</th><th>名称</th><th>单位</th><th className="numeric">计量基数</th><th className="numeric">工程量</th></tr></thead><tbody>
+              {items.map((i,n)=>{const q=quotas.find(v=>v.id===i.quotaId);return <tr key={i.id} className={selectedItemId===i.id?'selected-row':''} onClick={()=>setSelectedItemId(i.id)}>
+                <td><button className="row-select" aria-label={'查看子目 '+(n+1)+' 明细'} aria-pressed={selectedItemId===i.id} onClick={()=>setSelectedItemId(i.id)}>{n+1}</button></td><td className="quota-code">{i.quotaId}</td><td>{q?.name??'—'}</td><td>{q?.unit??'—'}</td><td className="numeric">{q?.basis??'—'}</td>
+                <td className="numeric"><input aria-label={'工程量 '+(n+1)} inputMode="decimal" value={draft.quantities[i.id]??''} disabled={editBlocked} className={draft.quantities[i.id]!== (i.quantity??'')?'changed-value':''} onFocus={()=>setSelectedItemId(i.id)} onChange={ev=>edit({...draft,quantities:{...draft.quantities,[i.id]:ev.target.value}})}/></td></tr>;})}
+            </tbody></table>{items.length===0&&<p className="empty-grid">还没有定额子目，请从右侧定额库套用。</p>}</div>
+          </>}
           {tab==='glj'&&<><h3>工料机单价</h3><button disabled={editBlocked} onClick={()=>edit({...draft,prices:Object.fromEntries(inputs.resources.map(r=>[r.id,r.basePrice]))})}>采用全部标准基价</button><table><thead><tr><th>子目</th><th>资源</th><th>标准耗量</th><th>单位</th><th>标准基价</th><th>采用价格</th></tr></thead><tbody>{inputs.resources.map(r=><tr key={r.id}><td>{items.findIndex(i=>i.id===r.itemId)+1}</td><td>{r.name}</td><td>{r.consumptionPerBasis}</td><td>{r.unit}</td><td>{r.basePrice}</td><td><input aria-label={'采用价格 '+(items.findIndex(i=>i.id===r.itemId)+1)+' '+r.kind} inputMode="decimal" value={draft.prices[r.id]??''} disabled={editBlocked} onChange={ev=>edit({...draft,prices:{...draft.prices,[r.id]:ev.target.value}})}/></td></tr>)}</tbody></table></>}
           {tab==='fee'&&<><h3>施工取费</h3><p>FEE-DEMO（合成演示费用，比例 0—1）</p><label>计取状态 <select value={draft.feeState} disabled={editBlocked} onChange={ev=>edit({...draft,feeState:ev.target.value})}><option value="MISSING">缺失</option><option value="ENABLED">计取</option><option value="DISABLED">不计取</option></select></label> <label>费率 <input inputMode="decimal" value={draft.rate} disabled={editBlocked||draft.feeState!=='ENABLED'} onChange={ev=>edit({...draft,rate:ev.target.value})}/></label></>}
           {tab==='history'&&<><h3>计算历史</h3><table><thead><tr><th>修订</th><th>运行状态</th><th>有效性</th><th>金额</th><th>操作</th></tr></thead><tbody>{runs.map(v=><tr key={v.run.runId}><td>{v.run.inputRevision}</td><td>{v.run.status}</td><td>{v.current&&!dirty&&!pending&&!conflict&&!needsRefresh?'当前':'历史'}</td><td>{v.run.total??'—'}</td><td><button disabled={busy} onClick={()=>void guarded(async()=>setTrace(await api<Trace>('/api/v1/calculations/'+v.run.runId+'/trace')))}>查看修订 {v.run.inputRevision} 过程</button></td></tr>)}</tbody></table></>}
         </div>
-        <aside className="quota-library"><h3>标准定额库</h3><form onSubmit={ev=>{ev.preventDefault();void guarded(async()=>setQuotas(await api<Quota[]>('/api/v1/standards/'+section.configurationId+'/quotas?q='+encodeURIComponent(search))));}}><label>查额 <input value={search} onChange={ev=>setSearch(ev.target.value)}/></label><button disabled={blocked}>搜索</button></form>{quotas.map(q=><article key={q.id}><strong>{q.id}</strong><p>{q.name} · {q.basis} {q.unit}</p><small>{q.sourceRef}</small><p><button disabled={blocked||dirty} onClick={()=>command('adopt',sp+'/items','POST',{quotaId:q.id,expectedRevision:section.inputRevision})}>套用定额 {q.id}</button></p></article>)}</aside>
+        <aside className="quota-library"><h3>标准定额库</h3><form onSubmit={ev=>{ev.preventDefault();void guarded(async()=>setLibraryMatches(await api<Quota[]>('/api/v1/standards/'+section.configurationId+'/quotas?q='+encodeURIComponent(search))));}}><label>查额 <input value={search} onChange={ev=>setSearch(ev.target.value)}/></label><button disabled={blocked}>搜索</button></form>{libraryMatches.length===0&&<p className="empty-grid">没有匹配的定额</p>}{libraryMatches.map(q=><article key={q.id}><strong>{q.id}</strong><p>{q.name} · {q.basis} {q.unit}</p><small>{q.sourceRef}</small><p><button disabled={blocked||dirty} onClick={()=>command('adopt',sp+'/items','POST',{quotaId:q.id,expectedRevision:section.inputRevision})}>套用定额 {q.id}</button></p></article>)}</aside>
       </div>
-      <div className="result-strip"><strong>当前有效造价：</strong><output data-testid="current-total">{current&&!dirty&&!pending&&!conflict&&!needsRefresh?current.run.total:'—'}</output><span>标准 {section.configurationId} · 合成验证，不可出具</span></div>
+      {tab==='book'&&<section className="item-drawer" aria-label="当前定额子目详情">
+        <div className="drawer-heading"><strong>子目明细</strong><span data-testid="selected-item">{selectedItem?selectedItem.quotaId+' · '+(selectedQuota?.name??'—'):'请选择定额子目'}</span>{selectedQuota&&<small>{selectedQuota.sourceRef}</small>}</div>
+        <div className="drawer-grid">
+          <section className="drawer-pane"><h3>工料机</h3>{selectedItem?<div className="grid-scroll"><table className="cost-grid"><thead><tr><th>资源</th><th>单位</th><th className="numeric">标准耗量</th><th className="numeric">标准基价</th><th className="numeric">采用价格</th></tr></thead><tbody data-testid="selected-resources">{selectedResources.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.unit}</td><td className="numeric">{r.consumptionPerBasis}</td><td className="numeric">{r.basePrice}</td><td className={'numeric '+((draft.prices[r.id]??'')!==(r.adoptedPrice??'')?'changed-value':'')}>{draft.prices[r.id]||'—'}</td></tr>)}</tbody></table></div>:<p className="empty-grid">选中子目后显示工料机明细。</p>}</section>
+          <section className="drawer-pane deferred-pane"><h3>标准换算</h3><p>本轮仅普通子目，换算尚未接入。</p></section>
+          <section className="drawer-pane deferred-pane"><h3>调整列表</h3><p>尚未接入调整流水；保存与计算历史仍可独立查询。</p></section>
+        </div>
+      </section>}
+      <div className="result-strip"><strong>当前有效造价：</strong><output data-testid="current-total">{validCurrent?.total??'—'}</output><span>直接费 {validCurrent?.direct??'—'}</span><span>取费 {validCurrent?.fee??'—'}</span><span>标准 {section.configurationId} · 合成验证，不可出具</span></div>
       {trace&&<section className="trace"><h3>计算过程 · 修订 {trace.run.inputRevision}</h3><p>运行 {trace.run.runId} · {trace.run.engineVersion} · {trace.run.ruleVersion}</p><p>直接费 {trace.run.direct??'—'} / 取费 {trace.run.fee??'—'} / 合计 <output data-testid="trace-total">{trace.run.total??'—'}</output></p><p>{trace.roundingPolicy}；{trace.feeFormula}</p>
       {trace.issues.map((i,n)=><p key={n}>{i.code}：{i.targetId}</p>)}
       <table><thead><tr><th>定额来源</th><th>工程量</th><th>基数</th><th>倍率</th><th>直接费</th></tr></thead><tbody>{trace.items.map(i=><tr key={i.itemId}><td>{i.sourceRef}</td><td>{i.quantity??'—'}</td><td>{i.basis}</td><td>{i.factor??'—'}</td><td>{i.direct??'—'}</td></tr>)}</tbody></table>
