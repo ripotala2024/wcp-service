@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import {closeWorkbench} from './browser-lease-fixture.mjs';
+import {closeWorkbench,expireOpenedLease} from './browser-lease-fixture.mjs';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -313,6 +313,18 @@ try {
   assert.equal(await page.getByTestId('trace-total').count(),0);await total('396.00');
   await page.getByRole('button',{name:'查看修订 2 过程'}).click();await page.waitForFunction(()=>document.querySelector('[data-testid="trace-total"]')?.textContent==='385.00');pass('TRACE_CLOSE_REOPEN_FROZEN');
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);pass('NO_PERSISTED_SESSION');
+  // Even a clean read model is no longer a current result after its
+  // editor loses qualification. Simulate expiry only in the fixture DB.
+  await context.setOffline(true);
+  await expireOpenedLease(page);
+  await context.setOffline(false);
+  await page.getByRole('alert').filter({hasText:'服务端编辑资格未确认'}).waitFor();
+  await total('—');
+  assert.equal(await page.getByRole('button',{name:'执行计算'}).isDisabled(),true);
+  await page.getByRole('button',{name:'从数据库重新读取'}).click();
+  await total('396.00');
+  assert.equal(await page.getByRole('button',{name:'执行计算'}).isEnabled(),true);
+  pass('LEASE_LOSS_INVALIDATES_CLEAN_CURRENT_RESULT');
   await closeWorkbench(page);
   console.log('WCP-WORKBENCH TOTAL',count,'assertions');
 } catch(e) {
