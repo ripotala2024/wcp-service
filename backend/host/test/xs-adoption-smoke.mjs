@@ -90,7 +90,7 @@ try{
   await page.getByTestId('section-report-preview').getByRole('region',{name:'冻结换算追溯',exact:true}).waitFor();
   assert.equal(await page.getByTestId('report-total').innerText(),'772.75');
   pass('XS_ADOPTION_BROWSER_REPORT_SAME_FROZEN_TRACE');
-  await page.getByRole('button',{name:'工程造价书',exact:true}).click();
+  await page.getByRole('button',{name:'造价书',exact:true}).click();
   await page.getByRole('button',{name:'查看子目 2 明细',exact:true}).click();
   assert.match(await state.innerText(),/未采用/);
   assert.equal(await state.getByRole('button',{name:'撤销合成换算',exact:true}).count(),0);
