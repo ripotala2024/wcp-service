@@ -312,3 +312,21 @@ AC-01 同时验证工程列表和可用配置查询、定额详情来源可读�
 SHA `0c52a4b46641a6725baec9495ba29182c53a0ccf` 的 [CI 47473077152](https://github.com/ripotala2024/wcp-service/actions/runs/47473077152) 三 job completed/success。宿主 job 145526039073 原始日志已读取：03:25:34Z Maven BUILD SUCCESS；实际 MySQL 8.4.13、Redis 7.4.12；03:26:22Z live 200 UP、ready 503 MIGRATION_REQUIRED；03:26:23Z V001 applied / already applied（SHA-256 a038a826b3409b48378a85d871253ff1b4c730d24c16e49ae90d0a97230e7448），重复迁移及空项目表检查 PASS。迁移后重新启动，ready 503 FOUNDATION_INCOMPLETE；停止 MySQL 时 live 200、ready 503 MYSQL_UNAVAILABLE，恢复后 FOUNDATION_INCOMPLETE；停止 Redis 时 live 200、ready 503 REDIS_UNAVAILABLE，恢复后 FOUNDATION_INCOMPLETE；03:27:01Z STOP_CONFIRMED PASS / LIMITED_RUNTIME_PASS。此为有限运行门禁证据，不宣称 AC-15 整体 PASS 或 readiness 200。
 
 随后 75ed305、22d8c29 分别限制清理为本次新建容器及拒绝对无 disposable 标签容器执行 root 迁移。它们的复测 [push 47473259136](https://github.com/ripotala2024/wcp-service/actions/runs/47473259136)、[PR 47473298413](https://github.com/ripotala2024/wcp-service/actions/runs/47473298413) 在记录时 core/frontend PASS、候选宿主运行尚未结束，不能把旧 SHA 的 PASS 直接外推。Draft [PR #2](https://github.com/ripotala2024/wcp-service/pull/2) 已创建，未合并；主干仍为 c3583e4。下一步关闭复测后，推进真实身份、集中授权、MOD-02 项目端口与幂等创建/读取；不增加空脚手架。
+
+
+## 15. MVP-01 首个项目写读增量（2026-12-05）
+
+上一轮安全护栏 SHA `22d8c2908dc1baa95c7d543d6a7ea8de51462dfa` 的 [CI 47473259136](https://github.com/ripotala2024/wcp-service/actions/runs/47473259136) 三 job completed/success；原始宿主日志 03:29:41Z STOP_CONFIRMED PASS/LIMITED_RUNTIME_PASS。继承的是该固定 SHA 的运行证据，不外推新增业务。
+
+本轮按 MOD-02 最小项目闭环实施，不是 AC-01 的完整沿海预算单位工程。V001 不改写；V002 新增显式 `wcp_project_grant` 与 `wcp_project_create_receipt`，复合外键约束企业和项目，迁移脚本顺序处理并检查两个版本。项目领域类型纯 Java，应用服务经 ProjectAccess/ProjectStore 端口，JEECG 与 JdbcTemplate 留在宿主适配。固定上游编译期租户开关按 PoC 打开，应用仍以 Shiro 已验证身份、请求租户选择、数据库有效成员、租户内角色权限、项目授权共同判定，不信任 body/query 或全局 admin。创建项目及创建者授权、幂等回执同事务；(tenant,user,commandId) 唯一键与锁定读串行化竞争请求。重试必须重新授权，同键不同规范化名称 409；当前项目仅创建不可编辑，后续增加编辑时须冻结首次响应、补齐命令完整规范化及撤权并发验证。MySQL 无原生 RLS，复合外键防误关联不是所有读写的授权替代。
+
+API 候选细化（本阶段不变更上级批准契约）：
+
+- `POST /api/v1/projects` body 严格仅 `{"commandId":"demo-1","name":"合成项目"}`，commandId 为 1–80 ASCII 字母数字下划线/短横线；名称非空且最多 200 Unicode 码点、拒绝控制字符、去首尾空白。成功 HTTP 200，data 为 id、tenantId、name、stage=BUDGET、revision="0"、status=DRAFT 的字符串对象，requestId 为 UUID。重试返回同项目。创建项目本身不采用实际计价配置或建立工程。
+- `GET /api/v1/projects` 无查询参数，返回当前已授权项目 data 数组，初期最多 100 条、按更新时间及 ID 排序。分页/筛选及工程概要随后补充。两接口要求 X-Access-Token、X-Tenant-Id；后者仅是待验证选择，不是租户授权。前置 Shiro 拒绝暂保留宿主 401 协议，WCP 控制器拒绝为 400/401/403/409/503 + error.code/requestId；完整错误消息及上游统一 envelope 待细化。
+- `backend/host/test/nginx.conf` 提供 loopback 验证入口映射 /health/live、/health/ready、/api/v1/projects 和验证码/登录；默认拒绝其它路径。未提供生产 TLS 或全量安全验收。
+- `frontend` 最小登录、CAPTCHA、项目列表、创建/重试 UI 和开发代理，令牌仅驻内存；无原型视觉验收、持久会话或离线草稿。按真实 API 联调，不用模拟列表代替数据库。
+
+测试入口 `backend/host/verify-dev-runtime.sh` 在一次性 DB 中运行 V001/V002、以从实际宿主 JAR 提取的类路径编译独立 `test/SeedProjects.java`，合成账号仅在临时库生成，fixture 不打包；通过真实登录和边缘入口运行 `test/project-smoke.py`，覆盖无/坏 token、缺失/错误租户、body/query 篡改、只读角色、同企业未授权项目、创建/重复/冲突及并发同命令、两个企业相同命令键隔离、持久化数量与未开放路径。测试用 CAPTCHA 从专用临时 Redis 读取，不用于真实环境。当前 readiness 仍 fail-closed 503 FOUNDATION_INCOMPLETE，必须在受控首链写读及运行复测获得实际通过证据后才调整，不能用新代码存在替代验收。
+
+实现候选代码 SHA `d662ef484a6e58ddd832bb9ad430705be2e62a15`，[push 47473927035](https://github.com/ripotala2024/wcp-service/actions/runs/47473927035) / [PR 47473928549](https://github.com/ripotala2024/wcp-service/actions/runs/47473928549) 已触发，记录时未结束，所有本轮新增运行断言 NOT_RUN/待结果。旧 CI 仍保留，工作流新增同 ref 并发取消避免重复构建过时提交。AD-002、D-041 不变；未引入真实工程/定额包、未采购商业组件。未完成：本轮实测、浏览器操作、登录过期/撤权和生产信任、全链健康 readiness 200、单位工程/标准配置/计算/历史追踪、完整 AC-01—15、原生契约复验、独立冷评审与许可生产门禁。Draft PR #2 不合并。
