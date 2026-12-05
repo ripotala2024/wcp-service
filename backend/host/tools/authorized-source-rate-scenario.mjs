@@ -51,7 +51,7 @@ export function readScenario(path){
   // The contract uses JSON.stringify compact text, optionally followed by a
   // newline. This prevents silently discarded duplicate object properties.
   require(JSON.stringify(value)===text.trimEnd(),'AUTHORIZED_SCENARIO_CANONICAL_JSON');
-  return {value,sha256:sha(raw)};
+  return {value,sha256:sha(raw),raw:Buffer.from(raw)};
 }
 function readSyncBound(fd,buffer,offset,length){return readSync(fd,buffer,offset,length,null);}
 

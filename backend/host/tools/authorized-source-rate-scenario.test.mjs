@@ -51,7 +51,7 @@ test('actual local UTF-8 canonical manifest, duplicate key, symlink, size and re
   const dir=realpathSync(mkdtempSync(join(tmpdir(),'wcp-source-scenario-')));
   try{
     const path=join(dir,'scenario.json'),bytes=JSON.stringify(make())+'\n';writeFileSync(path,bytes,{mode:0o600});
-    assert.deepEqual(readScenario(path),{value:make(),sha256:sha(bytes)});
+    assert.deepEqual(readScenario(path),{value:make(),sha256:sha(bytes),raw:Buffer.from(bytes)});
     const duplicate=join(dir,'duplicate.json');writeFileSync(duplicate,'{"x":1,"x":1}');
     assert.throws(()=>readScenario(duplicate),/CANONICAL_JSON/);
     const bad=join(dir,'bad.json');writeFileSync(bad,Buffer.from([0xff]));

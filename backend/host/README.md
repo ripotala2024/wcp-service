@@ -107,3 +107,13 @@ bash backend/host/verify-dev-runtime.sh /path/to/fresh-jeecg-checkout
 ```
 
 只在已有一次性环境、真实V007/V011原文件回读通过之后执行实际候选、逐项原行/比例/证据核验、独立实现参考对拍、V013实际字节归档、历史读取/重算/幂等/隔离。未提供时明确 NOT_RUN；普通CI不读取真实源目录/场景，不上传原始费率或工程数据。该机械实际来源闭环不构成专家适用性批准、不替代独立G05或正式出具。
+
+### 授权实际运行的独立证据留存（候选）
+
+一次性验证会删除MySQL及临时卷。确需保留原始授权来源、场景、价格及计算证据时，另外明确设置 `WCP_AUTHORIZED_RATE_EVIDENCE_DIR` 为仓库外、本人拥有的绝对真实0700本地目录；授权场景与原目录仍必须同时提供，普通CI不允许该变量。仅在实际来源候选、预览、V013留存、本人GET及显式POST replay和隔离均成功后，采集三个不同requestId的实际HTTP响应原字节，以及一次性MySQL同一运行7类归档原字节（scenario/plan/input/receipt/V011 payload/catalog/proof），逐一核对实际摘要、运行/来源/选择与完整回读，再以 SHA256 内容寻址原子不覆盖发布0400 `<sha256>.json`。保留实际授权场景文件同字节；不保存认证头/密码，不打印原始值或路径。仅聚合及摘要输出。正常CI只在临时私有目录验证作者1428单元归档证据，然后销毁。
+
+离线校验：
+```sh
+node backend/host/tools/source-reference-evidence.mjs verify /authorized/evidence/<sha256>.json <sha256> <实际构建提交SHA>
+```
+使用独立保管的预期摘要/候选；验证数据完整性、原始字节与独立请求身份，并不证明HTTP真实性或审批真实性（这些仍依赖受信运行环境及独立审查），不等同数字签名、正式G05 observation或报表，不主动上传。输出目录为显式受信私人POSIX路径，原证据不允许覆盖，生产级存储、授权分发及保留期未批准。

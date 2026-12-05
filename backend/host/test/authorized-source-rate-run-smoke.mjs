@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {importPinned} from '../tools/reference-import.mjs';
 import {importPinnedRateReference} from '../tools/coastal-rate-reference-store.mjs';
 import {readScenario,validateScenario} from '../tools/authorized-source-rate-scenario.mjs';
+import {captureEvidence,readHttpResponse,readDisposableArchive,publishEvidence,checkoutRevision} from '../tools/source-reference-evidence.mjs';
 
 const root='/api/v1/standards/REF-COASTAL-BUDGET-01/',tenant='91001',base='http://127.0.0.1:18081';
 let stage='ARGUMENTS',count=0;
@@ -14,7 +15,7 @@ async function req(path,token,tenantId=tenant,method='GET',body){
   const headers={'Content-Type':'application/json','X-Version':'v3'};
   if(token)headers['X-Access-Token']=token;if(tenantId)headers['X-Tenant-Id']=tenantId;
   const r=await fetch(base+path,{headers,method,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
-  let json={};try{json=await r.json();}catch{}return {status:r.status,json,cache:r.headers.get('cache-control')};
+  return readHttpResponse(r);
 }
 async function login(user){
   const key=randomUUID().replaceAll('-','');const c=await req('/jeecg-boot/sys/randomImage/'+key,null,null);
@@ -85,7 +86,7 @@ try{
   const ar=root+'ordinary-reference-runs',path=ar+'/create-source/REFERENCE_ONLY';
   const command={commandId:randomUUID(),request:body,expectedInputSha256:p.trace.inputSha256,expectedRateProofSha256:p.rateProofSha256};
   assert.equal((await req(path,view,tenant,'POST',command)).status,403);
-  const saved=ok(await req(path,a,tenant,'POST',command)),id=saved.run.id;assert.match(id,/^[0-9a-f-]{36}$/);
+  const created=await req(path,a,tenant,'POST',command),saved=ok(created),id=saved.run.id;assert.match(id,/^[0-9a-f-]{36}$/);
   assert.equal(saved.rateOrigin,'FIXED_SOURCE_SELECTION_ONLY');assert.equal(saved.run.evidenceKind,'REFERENCE_ONLY');
   assert.deepEqual(saved.preview,p.result);assert.deepEqual(saved.trace,p.trace);
   assert.deepEqual(saved.sourceEvidence.rates,p.rateEvidence);
@@ -93,12 +94,21 @@ try{
   assert.equal(sql("SELECT COUNT(*) FROM wcp_ordinary_reference_run WHERE id='"+id+"' AND rate_payload_sha256='"+prepared.rateSha+
     "' AND SHA2(rate_payload_bytes,256)=rate_payload_sha256 AND SHA2(rate_catalog_bytes,256)=rate_catalog_sha256 AND SHA2(rate_proof_bytes,256)=rate_proof_sha256 AND SHA2(receipt_bytes,256)=receipt_sha256;"),'1');
   assert.deepEqual(ok(await req(path,a,tenant,'POST',command)),saved);
-  assert.deepEqual(ok(await req(ar+'/'+id,a)),saved);
-  assert.deepEqual(ok(await req(ar+'/'+id+'/replay',a,tenant,'POST')),{...saved,replayed:true});
+  const reopened=await req(ar+'/'+id,a),replayed=await req(ar+'/'+id+'/replay',a,tenant,'POST');
+  assert.deepEqual(ok(reopened),saved);assert.deepEqual(ok(replayed),{...saved,replayed:true});
   assert.equal((await req(ar+'/'+id,b,'91002')).status,403);
   assert.equal((await req(ar+'/'+id,view)).status,403);
   assert.equal(runs(),initial+1);assert.equal(counts(),before);
   mark('ACTUAL_SOURCE_ARCHIVE_REOPEN_REPLAY_AND_ISOLATION');
+  stage='EVIDENCE_CAPTURE';
+  if(process.env.WCP_AUTHORIZED_RATE_EVIDENCE_DIR){
+    const candidateSha=checkoutRevision();
+    const bundle=captureEvidence({kind:'REFERENCE_ONLY',candidateSha,authorizedScenario:manifest.raw,
+      created,reopened,replayed,artifacts:readDisposableArchive(id)});
+    const retained=publishEvidence(process.env.WCP_AUTHORIZED_RATE_EVIDENCE_DIR,bundle,candidateSha);
+    console.log('WCP-AUTHORIZED-SOURCE-RATE-RUN EVIDENCE_SHA256',retained.sha256);
+    mark('EXACT_PRIVATE_EVIDENCE_RETAINED_BEFORE_DISPOSAL');
+  }else console.log('WCP-AUTHORIZED-SOURCE-RATE-RUN EVIDENCE_CAPTURE NOT_RUN (explicit private output required)');
   console.log('WCP-AUTHORIZED-SOURCE-RATE-RUN TOTAL',count,'assertions (reference only, not G05)');
   // Safe aggregate fingerprint only; no raw scenario or source rows logged.
   console.log('WCP-AUTHORIZED-SOURCE-RATE-RUN SCENARIO_SHA256',manifest.sha256);

@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {report as original} from './rate-reference-fixture.mjs';
+import {captureEvidence,readHttpResponse,readDisposableArchive,publishEvidence,verifyEvidenceFile,checkoutRevision} from '../tools/source-reference-evidence.mjs';
+import {mkdtempSync,realpathSync,chmodSync,rmSync,statSync,readFileSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const root='/api/v1/standards/REF-COASTAL-BUDGET-01/',bound=root+'ordinary-rate-reference/SYNTHETIC_TEST/';
 let stage='LOGIN',count=0;
@@ -11,7 +15,7 @@ async function req(path,token,tenant='91001',method='GET',body){
   const headers={'Content-Type':'application/json','X-Version':'v3'};
   if(token)headers['X-Access-Token']=token;if(tenant)headers['X-Tenant-Id']=tenant;
   const r=await fetch('http://127.0.0.1:18081'+path,{headers,method,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
-  let json={};try{json=await r.json();}catch{}return {status:r.status,json,cache:r.headers.get('cache-control')};
+  return readHttpResponse(r);
 }
 async function login(user){
   const key=randomUUID().replaceAll('-','');const c=await req('/jeecg-boot/sys/randomImage/'+key,null,null);
@@ -199,7 +203,7 @@ try{
   assert.equal(lp.result.fee.total,p.result.fee.total);
   assert.notEqual(lp.catalogSha256,p.catalogSha256);
   const lcCommand={commandId:randomUUID(),request:largeBody,expectedInputSha256:lp.trace.inputSha256,expectedRateProofSha256:lp.rateProofSha256};
-  const full=ok(await save(lcCommand)),fullId=full.run.id;
+  const created=await save(lcCommand),full=ok(created),fullId=full.run.id;
   assert.match(fullId,/^[0-9a-f-]{36}$/);
   assert.equal(sql("SELECT COUNT(*) FROM wcp_ordinary_reference_run WHERE id='"+fullId+
     "' AND JSON_LENGTH(CONVERT(rate_payload_bytes USING utf8mb4),'$.cells')=1428 AND OCTET_LENGTH(rate_payload_bytes)>100000 AND SHA2(rate_payload_bytes,256)=rate_payload_sha256 AND SHA2(rate_catalog_bytes,256)=rate_catalog_sha256;"),'1');
@@ -210,9 +214,32 @@ try{
   sql("UPDATE wcp_rate_reference_snapshot SET payload_sha256='"+'f'.repeat(64)+"'"+where+";");
   try{
     assert.equal((await candidates(largeScenario)).status,422);
-    assert.deepEqual(ok(await get(fullId)),full);
-    assert.deepEqual(ok(await get(fullId+'/replay',a,'91001','POST')),{...full,replayed:true});
+    const reopened=await get(fullId),replayed=await get(fullId+'/replay',a,'91001','POST');
+    assert.deepEqual(ok(reopened),full);assert.deepEqual(ok(replayed),{...full,replayed:true});
     assert.deepEqual(ok(await save(lcCommand)),full);
+    const dir=realpathSync(mkdtempSync(join(tmpdir(),'wcp-source-evidence-')));chmodSync(dir,0o700);
+    try{
+      const candidateSha=checkoutRevision(),bundle=captureEvidence({kind:'SYNTHETIC_TEST',candidateSha,authorizedScenario:null,
+        created,reopened,replayed,artifacts:readDisposableArchive(fullId)});
+      const retained=publishEvidence(dir,bundle,candidateSha),path=join(dir,retained.sha256+'.json');
+      assert.equal(retained.disposition,'STORED');
+      assert.equal(statSync(path).mode&0o777,0o400);
+      const inode=statSync(path).ino,bytes=readFileSync(path);
+      assert.equal(sha(bytes),retained.sha256);
+      assert.equal(publishEvidence(dir,bundle,candidateSha).disposition,'ALREADY_PRESENT');
+      assert.equal(statSync(path).ino,inode);
+      assert.equal(verifyEvidenceFile(path,retained.sha256,candidateSha).status,'REFERENCE_EVIDENCE_VALID_ONLY');
+      assert.throws(()=>verifyEvidenceFile(path,'f'.repeat(64),candidateSha),/EVIDENCE_PACKAGE_DIGEST/);
+      assert.throws(()=>verifyEvidenceFile(path,retained.sha256,'f'.repeat(40)),/EVIDENCE_FORMAT/);
+      assert.throws(()=>captureEvidence({kind:'SYNTHETIC_TEST',candidateSha,authorizedScenario:null,created,reopened:created,replayed,
+        artifacts:bundle.artifacts}),/EVIDENCE_RESPONSE_REUSE/);
+      const wrong=structuredClone(bundle);wrong.artifacts.rateProof.sha256='f'.repeat(64);
+      assert.throws(()=>publishEvidence(dir,wrong,candidateSha),/EVIDENCE_ARTIFACT_DIGEST/);
+      chmodSync(path,0o600);writeFileSync(path,Buffer.from('tampered'));chmodSync(path,0o400);
+      assert.throws(()=>publishEvidence(dir,bundle,candidateSha),/EVIDENCE_EXISTING_CONFLICT/);
+      assert.equal(readFileSync(path,'utf8'),'tampered');
+    }finally{rmSync(dir,{recursive:true,force:true});}
+    mark('PRIVATE_EVIDENCE_NATIVE_ARCHIVE_AND_DISTINCT_HTTP_READBACK');
   }finally{setReport(fixtureText);}
   assert.equal(runs(),archiveBaseline+3);assert.equal(counts(),before);
   mark('SOURCE_1428_AUTHORED_CELLS_FULL_ARCHIVE_AND_UNAVAILABLE_LIVE_REPLAY');

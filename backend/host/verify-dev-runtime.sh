@@ -5,8 +5,9 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 # Fail before creating any disposable resource if explicit source mode is malformed.
 case "${WCP_VERIFY_PINNED_REFERENCE:-0}" in
-  0) [[ -z "${WCP_AUTHORIZED_REFERENCE_DIR:-}" && -z "${WCP_AUTHORIZED_RATE_SCENARIO:-}" ]] || { echo 'WCP-REFERENCE SOURCE_MODE_INVALID' >&2; exit 1; } ;;
-  1) [[ -n "${WCP_AUTHORIZED_REFERENCE_DIR:-}" && -d "$WCP_AUTHORIZED_REFERENCE_DIR" ]] || { echo 'WCP-REFERENCE AUTHORIZED_DIRECTORY_REQUIRED' >&2; exit 1; } ;;
+  0) [[ -z "${WCP_AUTHORIZED_REFERENCE_DIR:-}" && -z "${WCP_AUTHORIZED_RATE_SCENARIO:-}" && -z "${WCP_AUTHORIZED_RATE_EVIDENCE_DIR:-}" ]] || { echo 'WCP-REFERENCE SOURCE_MODE_INVALID' >&2; exit 1; } ;;
+  1) [[ -n "${WCP_AUTHORIZED_REFERENCE_DIR:-}" && -d "$WCP_AUTHORIZED_REFERENCE_DIR" ]] || { echo 'WCP-REFERENCE AUTHORIZED_DIRECTORY_REQUIRED' >&2; exit 1; }
+     [[ -z "${WCP_AUTHORIZED_RATE_EVIDENCE_DIR:-}" || ( -n "${WCP_AUTHORIZED_RATE_SCENARIO:-}" && -d "$WCP_AUTHORIZED_RATE_EVIDENCE_DIR" ) ]] || { echo 'WCP-REFERENCE AUTHORIZED_EVIDENCE_SCOPE_REQUIRED' >&2; exit 1; } ;;
   *) echo 'WCP-REFERENCE SOURCE_MODE_INVALID' >&2; exit 1 ;;
 esac
 upstream=${1:?fresh built upstream checkout required}

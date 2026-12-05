@@ -1075,3 +1075,9 @@ V007 importPinned 原报告使用 status=REFERENCE_ONLY（存储/API投影才使
 前实施 07285c8915ffca5c0f90f419d689e222ff990b30 Foundation [Push 47558647894](https://github.com/ripotala2024/wcp-service/actions/runs/47558647894) / [PR 47558651878](https://github.com/ripotala2024/wcp-service/actions/runs/47558651878) 双轮三job成功：各253 JDK-only、11 Node、14 Python G05、731 HTTP/集成、146 Chromium，V001–V012首次/重复迁移、旧基座与个人历史/来源候选、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS、DISPOSABLE_STORAGE_REMOVED；Expression [Push 47558647770](https://github.com/ripotala2024/wcp-service/actions/runs/47558647770) / [PR 47558651935](https://github.com/ripotala2024/wcp-service/actions/runs/47558651935) 各5017 Java/15 Node通过，真实三项授权源仍NOT_RUN。归档 [verification-07285c8.json](evidence/verification-07285c8.json)，原Harness历史证据回归纳入。
 
 Git compare 54f7a37e72fbf5fc0699f7de7ab258dab79443f8 相对 07285c8915ffca5c0f90f419d689e222ff990b30 ahead5/behind0，23文件限V013、个人参考归档/来源复用与工作台、原V011校验共用、授权本地场景验收、就绪与合成规模测试/CI、实施说明。承接原tree并加入上述证据；独立表达式CI触发扩展至候选参考宿主/归档迁移变化，独立参考引擎源不改。新实施候选四工作流必须按实际SHA核验，不能继承预备或父候选PASS。选择V013单行完整闭包，保证当前原子性、旧V012不改及本人命令统一；原V011完整目录每次留存复制，未批准正式去重/容量/保留或生产权限；历史重算仅同实际build，不能假称跨版本旧引擎重放。真实授权实际场景、三项源回读、真实26费行/17原式、行业精度/专业重算/有效费率策略、独立G05、原型视觉/辅助技术、独立审查/分支保护/生产信任仍阻断；所有参考不写正式工程/采用/当前结果/出具，D-041/AD-002 PROPOSED及Draft不变，不合并。
+
+### 94. 授权来源参考运行的本地原始证据留存（预备）
+
+上一轮硬化固定54f7a37 [47560865203](https://github.com/ripotala2024/wcp-service/actions/runs/47560865203) attempt1三job成功；原宿主145801578842 V012旧物理行升级字节/来源约束、V012/V013缺标记就绪503恢复、1428作者费率单元完整归档且live源损坏仍重开重放均PASS。实际授权源四项NOT_RUN。
+
+为避免一次性存储销毁后只剩聚合PASS，新增显式授权场景+仓库外私有证据目录的留存入口。捕获实际POST留存/独立GET/独立POST重放响应字节（不同requestId，完整结果一致），同一MySQL运行7类实际原始归档字节、全部pin、原授权场景实际字节；逐项校验源/场景/原费率选择、当前checkout与宿主BuildIdentity、摘要及回读。单文件内容寻址、0400、原子createLink不覆盖、文件/目录fsync、读回及独立摘要校验；不返回原数据或存认证头，不将可重编码hash当签名或行业批准。正常CI新增作者1428单元实际HTTP/SQL证据留存、幂等、错摘要/候选/复用响应、篡改拒绝与临时清理探针；真实授权目录/场景/证据保管授权仍未取得，真实NOT_RUN，不改变正式工程/出具或G05。
