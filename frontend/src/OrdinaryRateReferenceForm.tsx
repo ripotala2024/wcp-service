@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import type {ArchiveDetail} from './OrdinaryReferencePanel';
 
 type Kind='REFERENCE_ONLY'|'SYNTHETIC_TEST';
 type Flags={mode:string;adoptionAllowed:boolean;calculationAllowed:boolean;issueAllowed:boolean};
@@ -19,11 +20,13 @@ type Fee=Flags&{total:string;preTax:string;vat:string;effectiveBase:string;effec
 type Ordinary=Flags&{source:SourceView;direct:Direct;fee:Fee|null};
 type Candidates=Flags&{evidenceKind:Kind;sourcePayloadSha256:string;catalogSha256:string;planSha256:string;policyVersion:string;
   direct:Ordinary;fees:CandidateRow[]};
-type Evidence={slotId:string;requested:RawKey;choice:string;reviewRef:string;status:string;candidateSha256:string;selected:Match;evidenceSha256:string};
+export type RateEvidence={slotId:string;requested:RawKey;choice:string;reviewRef:string;status:string;candidateSha256:string;selected:Match;evidenceSha256:string};
+export type CatalogIdentity={repository:string;revision:string;standardId:string;componentVersion:string;sourcePayloadSha256:string};
 type Trace={planSha256:string;inputSha256:string;adoptionAllowed:boolean;calculationAllowed:boolean;issueAllowed:boolean;
   fees:{feeCode:string;amount:string;dependencies:{id:string;role:string;decimal:string;evidenceRef:string;evidenceSha256:string}[]}[]};
-type Bound=Flags&{evidenceKind:Kind;sourcePayloadSha256:string;catalogSha256:string;policyVersion:string;rateProofSha256:string;
-  result:Ordinary;trace:Trace;rateEvidence:Evidence[]};
+type Bound=Flags&{evidenceKind:Kind;sourcePayloadSha256:string;catalogSha256:string;catalogIdentity:CatalogIdentity;policyVersion:string;rateProofSha256:string;
+  result:Ordinary;trace:Trace;rateEvidence:RateEvidence[]};
+type ArchiveCommand={commandId:string;request:object;expectedInputSha256:string;expectedRateProofSha256:string};
 type Decision={sourceId:string;reviewRef:string};
 const root='/api/v1/standards/REF-COASTAL-BUDGET-01/';
 const MODE='ORDINARY_RATE_BOUND_REFERENCE_ONLY',POLICY='REFERENCE-EXPLICIT-V1';
@@ -60,14 +63,16 @@ function validDirect(v:Ordinary,scenario:SourceScenario,kind:Kind,fee:boolean){
 function rows(view:CandidateView){return [...view.exact,...view.potentialWildcard];}
 
 /** Independent source-driven preview. Parent remounts this component on any
- * scenario or quota change; no history or manual-rate archive is writable here. */
-export function OrdinaryRateReferenceForm({headers,kind,scenario,labels}:{headers:Record<string,string>;kind:Kind;scenario:SourceScenario;
-    labels:Record<string,string>}){
+ * scenario or quota change; only an explicit source archive command may write a personal reference record. */
+export function OrdinaryRateReferenceForm({headers,kind,scenario,labels,onArchived}:{headers:Record<string,string>;kind:Kind;scenario:SourceScenario;
+    labels:Record<string,string>;onArchived:(v:ArchiveDetail)=>void}){
   const [catalog,setCatalog]=useState<Catalog|null>(null);
   const [selected,setSelected]=useState<Record<string,string>>({});
   const [candidates,setCandidates]=useState<Candidates|null>(null);
   const [decisions,setDecisions]=useState<Record<string,Decision>>({});
   const [result,setResult]=useState<Bound|null>(null);
+  const [archiveCommand,setArchiveCommand]=useState<ArchiveCommand|null>(null);
+  const [archiveNotice,setArchiveNotice]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const running=useRef<AbortController|null>(null);
@@ -75,7 +80,7 @@ export function OrdinaryRateReferenceForm({headers,kind,scenario,labels}:{header
   const applied=scenario.rates.filter(r=>r.state==='APPLIED');
   function keys(fee:string){return catalog?.rawKeys.filter(k=>k.feeCode===fee)??[];}
   function chosen(fee:string){return keys(fee).find(k=>keyId(k)===selected[fee]);}
-  function invalidate(){setCandidates(null);setDecisions({});setResult(null);setError('');}
+  function invalidate(){setCandidates(null);setDecisions({});setResult(null);setArchiveCommand(null);setArchiveNotice('');setError('');}
   async function request<T>(path:string,accept:(value:T)=>void,body?:object){
     if(running.current)return;
     const controller=new AbortController();running.current=controller;setBusy(true);setError('');
@@ -129,14 +134,15 @@ export function OrdinaryRateReferenceForm({headers,kind,scenario,labels}:{header
   const ready=!!candidates&&selectedRows.every(f=>!!f.candidates&&f.candidates.status!=='NO_MATCH'&&
     !!decisions[f.feeCode]&&rows(f.candidates).some(m=>m.sourceId===decisions[f.feeCode].sourceId)&&ref(decisions[f.feeCode].reviewRef));
   function editDecision(fee:string,field:keyof Decision,value:string){
-    setDecisions(old=>({...old,[fee]:{...(old[fee]??{sourceId:'',reviewRef:''}),[field]:value}}));setResult(null);setError('');
+    setDecisions(old=>({...old,[fee]:{...(old[fee]??{sourceId:'',reviewRef:''}),[field]:value}}));setResult(null);setArchiveCommand(null);setArchiveNotice('');setError('');
   }
   function calculate(){
     const body=requestBody();if(!body||!ready||!candidates||!catalog)return;
     const sent=selectedRows.map(f=>({feeCode:f.feeCode,sourceId:decisions[f.feeCode].sourceId,
       reviewRef:decisions[f.feeCode].reviewRef,candidateSha256:f.candidates!.candidateSha256,
       choice:f.candidates!.status==='EXACT_REFERENCE'?'UNIQUE_EXACT':'REVIEWED_CANDIDATE'}));
-    setResult(null);
+    const sentRequest={scenario:body,expectedPlanSha256:candidates.planSha256,expectedCatalogSha256:candidates.catalogSha256,selections:sent};
+    setResult(null);setArchiveCommand(null);setArchiveNotice('');
     void request<Bound>('ordinary-rate-reference/'+kind+'/preview',v=>{
       if(!flags(v,MODE)||v.evidenceKind!==kind||v.sourcePayloadSha256!==candidates.sourcePayloadSha256||
         v.catalogSha256!==candidates.catalogSha256||v.policyVersion!==POLICY||!digest(v.rateProofSha256)||
@@ -161,7 +167,24 @@ export function OrdinaryRateReferenceForm({headers,kind,scenario,labels}:{header
       if(scenario.rates.some(r=>r.state==='NOT_COUNTED'&&!v.result.fee!.steps.some(s=>s.feeCode===r.feeCode&&s.rateState==='NOT_COUNTED'&&s.percentage===null)))
         throw new Error('RATE_BOUND_NOT_COUNTED_MISMATCH');
       setResult(v);
-    },{scenario:body,expectedPlanSha256:candidates.planSha256,expectedCatalogSha256:candidates.catalogSha256,selections:sent});
+      setArchiveCommand({commandId:crypto.randomUUID(),request:sentRequest,expectedInputSha256:v.trace.inputSha256,
+        expectedRateProofSha256:v.rateProofSha256});
+    },sentRequest);
+  }
+  function archive(){
+    if(!archiveCommand||!result||running.current||busy)return;
+    const expected=result,command=archiveCommand;
+    setArchiveNotice('');
+    void request<ArchiveDetail>('ordinary-reference-runs/create-source/'+kind,v=>{
+      if(v.rateOrigin!=='FIXED_SOURCE_SELECTION_ONLY'||v.run.evidenceKind!==kind||v.replayed||!v.sourceEvidence||
+        v.inputSha256!==command.expectedInputSha256||v.sourceEvidence.rateProofSha256!==command.expectedRateProofSha256||
+        v.sourceEvidence.catalogSha256!==expected.catalogSha256||v.sourceEvidence.sourcePayloadSha256!==expected.sourcePayloadSha256||
+        JSON.stringify(v.sourceEvidence.catalogIdentity)!==JSON.stringify(expected.catalogIdentity)||
+        JSON.stringify(v.sourceEvidence.rates)!==JSON.stringify(expected.rateEvidence)||
+        JSON.stringify(v.preview)!==JSON.stringify(expected.result)||JSON.stringify(v.trace)!==JSON.stringify(expected.trace))
+        throw new Error('SOURCE_ARCHIVE_PREVIEW_MISMATCH');
+      onArchived(v);setArchiveNotice('已留存固定来源参考记录；不会写入工程。');
+    },command);
   }
   return <section className="summary-preview" aria-label="固定来源费率试算">
     <h3>固定来源费率试算</h3>
@@ -204,7 +227,9 @@ export function OrdinaryRateReferenceForm({headers,kind,scenario,labels}:{header
             <p>{displayKey(e.selected.key)}</p><p>{e.reviewRef} · {e.candidateSha256} · {e.evidenceSha256}</p></details>:'—'}</td>
           <td>{s.rateState??'—'}</td><td>{s.percentage??'—'}</td><td>{s.base??'—'}</td><td>{s.unrounded}</td><td>{s.amount}</td></tr>;})}
       </tbody></table></div>
-      <p>当前来源费率预览不写入手填参考历史或正式工程结果；真实行业适用性仍待核定。</p>
+      <p>来源费率留存独立保存原始目录和选择证据，不写入正式工程结果；真实行业适用性仍待核定。</p>
+      <button type="button" disabled={busy||!archiveCommand} onClick={archive}>留存来源费率参考记录</button>
+      {archiveNotice&&<p role="status">{archiveNotice}</p>}
     </section>}
   </section>;
 }

@@ -98,7 +98,9 @@ public class OrdinaryRateBoundReferenceService {
     record BoundInputs(String kind,OrdinaryReferenceService.Preview direct,OrdinaryFeeReference.Input feeInput,
                        FeeRateBinding.ContextPins pins,FeePlanSnapshot.Artifact plan,FeePlanSnapshot.Artifact input,
                        FeePlanSnapshot.Artifact catalog,FeePlanSnapshot.Artifact proof,String inputSha,
-                       List<FeeRateBinding.BoundRate> evidence,String rawPayload){}
+                       List<FeeRateBinding.BoundRate> evidence,String rawPayload){
+        @Override public String toString(){return "BoundReferenceInputs[content redacted]";}
+    }
     record Computed(Preview preview,FeePlanSnapshot.Artifact receipt){}
 
     BoundInputs bindLive(String tenant,Scope scope,String kind,Map<String,Object> raw){

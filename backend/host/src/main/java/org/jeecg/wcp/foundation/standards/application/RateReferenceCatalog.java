@@ -13,6 +13,8 @@ public interface RateReferenceCatalog {
     record Payload(String schemaVersion,String mode,boolean adoptionAllowed,boolean calculationAllowed,boolean issueAllowed,
                    String evidenceKind,String sourceRepository,String sourceRevision,String standardId,
                    List<RateProject> projects,List<String> categories,List<RateCandidateReference.Cell> cells){}
-    record Snapshot(String payloadSha256,Payload data,String rawPayload){}
+    record Snapshot(String payloadSha256,Payload data,String rawPayload){
+        @Override public String toString(){return "RateReferenceSnapshot[content redacted]";}
+    }
     Optional<Snapshot> find(int tenant,String evidenceKind);
 }

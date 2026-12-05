@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {OrdinaryRateReferenceForm,type SourceScenario} from './OrdinaryRateReferenceForm';
+import {OrdinaryRateReferenceForm,type SourceScenario,type RateEvidence,type CatalogIdentity} from './OrdinaryRateReferenceForm';
 type Kind='REFERENCE_ONLY'|'SYNTHETIC_TEST';
 type Flags={mode:string;adoptionAllowed:boolean;calculationAllowed:boolean;issueAllowed:boolean};
 type Source={file:string;sourceId:string};
@@ -16,28 +16,33 @@ type Fee=Flags&{rule:string;effectiveBase:string;effectiveMarket:string;otherDir
 type Preview=Flags&{source:View;direct:Direct;fee:Fee|null};
 const endpoint='/api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference/';
 const archiveEndpoint='/api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs';
-type RunSummary={id:string;evidenceKind:Kind;executorRevision:string;createdAt:string;planSha256:string;scenarioSha256:string;receiptSha256:string};
+type RateOrigin='EXPLICIT_SCENARIO_PERCENTAGE_ONLY'|'FIXED_SOURCE_SELECTION_ONLY';
+const MANUAL_ORIGIN:RateOrigin='EXPLICIT_SCENARIO_PERCENTAGE_ONLY',SOURCE_ORIGIN:RateOrigin='FIXED_SOURCE_SELECTION_ONLY';
+const rateOriginLabel=(origin:RateOrigin)=>origin===SOURCE_ORIGIN?'固定来源费率':'手填参考费率';
+type RunSummary={id:string;evidenceKind:Kind;executorRevision:string;createdAt:string;planSha256:string;scenarioSha256:string;receiptSha256:string;rateOrigin:RateOrigin};
 type TraceFee={id:string;feeCode:string;amount:string;unrounded:string;basis:string|null;ratio:string|null;rateDisposition:string|null;
   scale:number|null;rounding:string;dependencies:{id:string;role:string;decimal:string;evidenceRef:string;evidenceSha256:string}[];
   expressionSteps:{operation:string;executor:string;operands:string[];result:string}[]};
 type RunTrace={planSha256:string;inputSha256:string;adoptionAllowed:boolean;calculationAllowed:boolean;issueAllowed:boolean;fees:TraceFee[]};
-type ArchiveDetail=Flags&{run:RunSummary;inputSha256:string;planArtifactSha256:string;inputArtifactSha256:string;
-  rateOrigin:string;preview:Preview;trace:RunTrace;replayed:boolean};
+type SourceEvidence={sourcePayloadSha256:string;catalogIdentity:CatalogIdentity;catalogSha256:string;policyVersion:string;rateProofSha256:string;rates:RateEvidence[]};
+export type ArchiveDetail=Flags&{run:RunSummary;inputSha256:string;planArtifactSha256:string;inputArtifactSha256:string;
+  rateOrigin:RateOrigin;preview:Preview;trace:RunTrace;replayed:boolean;sourceEvidence:SourceEvidence|null};
 type ArchiveHistory=Flags&{runs:RunSummary[]};
 type ArchiveCommand={kind:Kind;commandId:string;scenario:object;preview:Preview};
 const digest=(s:string)=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
 const runId=(s:string)=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s);
 function validSummary(s:RunSummary){
   return !!s&&runId(s.id)&&(s.evidenceKind==='REFERENCE_ONLY'||s.evidenceKind==='SYNTHETIC_TEST')&&
+    (s.rateOrigin===MANUAL_ORIGIN||s.rateOrigin===SOURCE_ORIGIN)&&
     /^[0-9a-f]{40}$/.test(s.executorRevision)&&digest(s.planSha256)&&digest(s.scenarioSha256)&&digest(s.receiptSha256)&&
     typeof s.createdAt==='string'&&Number.isFinite(Date.parse(s.createdAt));
 }
 function validArchive(v:ArchiveDetail,id?:string,replayed=false){
   if(!v||!flags(v,'ORDINARY_REFERENCE_ARCHIVE_ONLY')||!validSummary(v.run)||(id!==undefined&&v.run.id!==id)||
-    v.replayed!==replayed||v.rateOrigin!=='EXPLICIT_SCENARIO_PERCENTAGE_ONLY'||!digest(v.inputSha256)||
+    v.replayed!==replayed||v.rateOrigin!==v.run.rateOrigin||!digest(v.inputSha256)||
     !digest(v.planArtifactSha256)||!digest(v.inputArtifactSha256)||!v.preview||!v.trace)return false;
   const p=v.preview,t=v.trace;
-  return flags(p,'ORDINARY_QUOTA_FEE_REFERENCE_ONLY')&&validView(p.source,v.run.evidenceKind)&&
+  const common=flags(p,'ORDINARY_QUOTA_FEE_REFERENCE_ONLY')&&validView(p.source,v.run.evidenceKind)&&
     flags(p.direct,'DUAL_PRICE_REFERENCE_ONLY')&&!!p.fee&&flags(p.fee,'ORDINARY_FEE_REFERENCE_ONLY')&&
     p.fee.effectiveBase===p.direct.effectiveBaseExact&&p.fee.effectiveMarket===p.direct.effectiveMarketExact&&
     t.adoptionAllowed===false&&t.calculationAllowed===false&&t.issueAllowed===false&&
@@ -45,6 +50,24 @@ function validArchive(v:ArchiveDetail,id?:string,replayed=false){
     p.fee.steps.length===16&&new Set(t.fees.map(f=>f.feeCode)).size===16&&
     p.fee.steps.every(s=>t.fees.some(f=>f.feeCode===s.feeCode&&f.amount===s.amount&&f.rateDisposition===s.rateState))&&
     t.fees.some(f=>f.feeCode==='REFERENCE_BUILD_FEE'&&f.amount===p.fee!.total);
+  if(!common||!p.fee)return false;
+  if(v.rateOrigin===MANUAL_ORIGIN)return v.sourceEvidence===null;
+  const e=v.sourceEvidence,c=e?.catalogIdentity;
+  if(v.rateOrigin!==SOURCE_ORIGIN||!e||!c||!digest(e.sourcePayloadSha256)||!digest(e.catalogSha256)||!digest(e.rateProofSha256)||
+    e.policyVersion!=='REFERENCE-EXPLICIT-V1'||c.sourcePayloadSha256!==e.sourcePayloadSha256||c.standardId!=='CN-19Water-Coastal-FL'||
+    !/^[0-9a-f]{40}$/.test(c.revision)||
+    (v.run.evidenceKind==='REFERENCE_ONLY'?c.repository!=='ripotala2024/wcp-docs'||c.revision!=='d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc'||
+      c.componentVersion!=='V011:d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc':c.repository!=='synthetic-test'||c.componentVersion!=='V011:rate-fixture-v1')||
+    !Array.isArray(e.rates)||new Set(e.rates.map(r=>r.slotId)).size!==e.rates.length)return false;
+  const applied=p.fee.steps.filter(s=>s.rateState==='APPLIED');
+  return e.rates.length===applied.length&&e.rates.every(r=>{
+    const step=applied.find(s=>s.feeCode===r.requested.feeCode),fee=t.fees.find(f=>f.feeCode===r.requested.feeCode);
+    return !!step&&r.slotId==='rate_'+step.feeCode&&step.percentage===r.selected.percentage&&r.requested.feeCode===r.selected.key.feeCode&&
+      r.requested.standardId===c.standardId&&r.selected.key.standardId===c.standardId&&r.selected.sourceId.length>0&&
+      (r.choice==='UNIQUE_EXACT'||r.choice==='REVIEWED_CANDIDATE')&&r.status!=='NO_MATCH'&&
+      /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$/.test(r.reviewRef)&&digest(r.candidateSha256)&&digest(r.evidenceSha256)&&
+      !!fee&&fee.dependencies.some(d=>d.id===r.slotId&&d.role==='RATE_RATIO'&&d.decimal===r.selected.ratio&&d.evidenceSha256===r.evidenceSha256);
+  });
 }
 const labels={Aqwm:'安全文明施工费',Lssg:'临时设施费',Dyjye:'冬雨夜间施工费',Cldy:'材料倒运费',Sgfz:'施工辅助费',Sgjtc:'施工进退场费',Whgctc:'外海工程拖船费',
   Qygl:'企业管理费',Lr:'利润',ShbxZfgjj:'社会保险及住房公积金',Sj:'增值税'} as const;
@@ -146,10 +169,14 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
     if(!command||busy||!result?.fee||running.current)return;
     setArchiveNotice('');
     void request<ArchiveDetail>('/create/'+command.kind,v=>{
-      if(!validArchive(v)||v.run.evidenceKind!==command.kind||JSON.stringify(v.preview)!==JSON.stringify(command.preview))
+      if(!validArchive(v)||v.rateOrigin!==MANUAL_ORIGIN||v.run.evidenceKind!==command.kind||JSON.stringify(v.preview)!==JSON.stringify(command.preview))
         throw new Error('REFERENCE_ARCHIVE_SCOPE_MISMATCH');
       setHistorical(v);setHistory(null);setArchiveNotice('已留存本次个人参考记录；不会写入工程。');
     },{commandId:command.commandId,scenario:command.scenario},archiveEndpoint);
+  }
+  function acceptSourceArchive(v:ArchiveDetail){
+    if(!validArchive(v)||v.rateOrigin!==SOURCE_ORIGIN)throw new Error('REFERENCE_SOURCE_ARCHIVE_SCOPE_MISMATCH');
+    setHistorical(v);setHistory(null);setArchiveNotice('');
   }
   function readHistory(){
     setHistory(null);setArchiveNotice('');
@@ -214,7 +241,7 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
           <p>固定来源模式不接受手填费率。先明确工程量、市场价、全部计取状态及精度，然后选择原始候选。</p>}
       </fieldset>
       {sourceScenario&&<OrdinaryRateReferenceForm key={JSON.stringify([kind,sourceScenario])} headers={headers} kind={kind}
-        scenario={sourceScenario} labels={labels}/>}
+        scenario={sourceScenario} labels={labels} onArchived={acceptSourceArchive}/>}
 
       <button type="button" disabled={busy} onClick={reset}>清空参考输入</button>
       {d&&<section aria-label="双价格参考结果" data-testid="ordinary-direct-result">
@@ -238,20 +265,32 @@ export function OrdinaryReferencePanel({headers,onClose}:{headers:Record<string,
       <p>仅本人及当前企业；最近50条。历史回读与实际重算分开，历史结果不会填入当前输入。</p>
       <button type="button" disabled={busy} onClick={readHistory}>读取我的参考记录</button>
       {history&&<div data-testid="ordinary-history-list">{history.length===0?<p>暂无参考记录</p>:
-        <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>记录ID</th><th>来源类型</th><th>创建时间</th><th>操作</th></tr></thead><tbody>
-          {history.map(run=><tr key={run.id}><td>{run.id}</td><td>{run.evidenceKind}</td><td>{run.createdAt}</td>
+        <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>记录ID</th><th>来源类型</th><th>费率方式</th><th>创建时间</th><th>操作</th></tr></thead><tbody>
+          {history.map(run=><tr key={run.id}><td>{run.id}</td><td>{run.evidenceKind}</td><td>{rateOriginLabel(run.rateOrigin)}</td><td>{run.createdAt}</td>
             <td><button type="button" disabled={busy} aria-label={'查看参考记录 '+run.id} onClick={()=>readRun(run.id)}>查看历史</button></td></tr>)}
         </tbody></table></div>}</div>}
       {historical&&<section aria-label="冻结参考运行" data-testid="ordinary-history-detail">
         <h4>冻结参考运行</h4>
         <p>记录 <output data-testid="ordinary-history-id">{historical.run.id}</output> · {historical.run.evidenceKind} · {historical.run.createdAt}</p>
         <p>{historical.replayed?'已按冻结原输入实际重算并核对全回执':'历史回读（未执行重算）'}</p>
-        <p>来源定额 {historical.preview.source.quota.id} · {historical.preview.source.quota.sourceRepository}@{historical.preview.source.quota.sourceRevision} · 手填参考费率，非标准采用值</p>
+        <p>来源定额 {historical.preview.source.quota.id} · {historical.preview.source.quota.sourceRepository}@{historical.preview.source.quota.sourceRevision} · <span data-testid="ordinary-history-rate-origin">{rateOriginLabel(historical.rateOrigin)}</span>，非标准采用值</p>
         <p>基价 B {historical.preview.direct.effectiveBaseExact} · 市场价 M {historical.preview.direct.effectiveMarketExact} · 冻结合计 <output data-testid="ordinary-history-total">{historical.preview.fee!.total}</output></p>
         <details><summary>固定版本和指纹</summary>
           <p>执行器 {historical.run.executorRevision}</p><p>场景 {historical.run.scenarioSha256}</p><p>规则计划 {historical.run.planSha256}</p>
           <p>实际输入 {historical.inputSha256}</p><p>规则归档 {historical.planArtifactSha256}</p><p>输入归档 {historical.inputArtifactSha256}</p><p>回执 {historical.run.receiptSha256}</p>
         </details>
+        {historical.sourceEvidence&&<section aria-label="冻结费率选择证据" data-testid="ordinary-history-source-evidence">
+          <h4>冻结费率选择证据</h4>
+          <p>源目录指纹 {historical.sourceEvidence.sourcePayloadSha256}</p><p>费率归档 {historical.sourceEvidence.catalogSha256}</p>
+          <p>选择证据 {historical.sourceEvidence.rateProofSha256} · {historical.sourceEvidence.policyVersion}</p>
+          <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>费用项</th><th>原始行</th><th>百分数</th><th>选择及审阅依据</th></tr></thead><tbody>
+            {historical.sourceEvidence.rates.map(r=><tr key={r.slotId}><td>{r.requested.feeCode}</td><td>{r.selected.sourceId}</td><td>{r.selected.percentage}</td>
+              <td><details><summary>{r.choice} · {r.reviewRef}</summary>
+                <p>请求：{r.requested.rateProjectId} · {r.requested.feeType} · {r.requested.feeRateName} · {r.requested.distanceBand||'源空值'} · {r.requested.regionCode||'源空值'} · {r.requested.otherCondition||'源空值'}</p>
+                <p>候选 {r.candidateSha256} · 决策 {r.evidenceSha256}</p>
+              </details></td></tr>)}
+          </tbody></table></div>
+        </section>}
         <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>费用代号</th><th>实际依赖及值</th><th>基数</th><th>比例</th><th>未舍入</th><th>参考金额</th></tr></thead><tbody>
           {historical.trace.fees.map(f=><tr key={f.id}><td>{f.feeCode}</td>
             <td><details><summary>{f.dependencies.map(d=>d.id+'='+d.decimal).join(' · ')||'明确输入'}</summary>

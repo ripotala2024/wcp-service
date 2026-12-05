@@ -33,6 +33,7 @@ public final class RateReferencePayloadCodec {
             byte[] bytes=raw.getBytes(StandardCharsets.UTF_8);
             if(bytes.length==0||bytes.length>MAX_BYTES||!hash(bytes).equals(sha))throw unavailable();
             var data=json.readValue(raw,Payload.class);
+            if(data==null||repo==null||revision==null||kind==null)throw unavailable();
             boolean actual="REFERENCE_ONLY".equals(kind);
             if(!"WCP-RATE-REFERENCE-1".equals(data.schemaVersion())||!RateCandidateReference.MODE.equals(data.mode())||
                 data.adoptionAllowed()||data.calculationAllowed()||data.issueAllowed()||

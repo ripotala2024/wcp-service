@@ -113,9 +113,10 @@ try{
   const repeated=ok(await preview(body));
   assert.deepEqual(repeated,p);
   mark('CHANGED_RATE_SOURCE_REJECTS_OLD_CANDIDATES');
+  assert.equal(counts(),before);assert.equal(runs(),initialRuns);mark('READ_ONLY_NO_ENGINE_OR_ARCHIVE_WRITE');
   stage='BROWSER';
   await import('./ordinary-rate-bound-browser-smoke.mjs');
-  assert.equal(counts(),before);assert.equal(runs(),initialRuns);mark('READ_ONLY_NO_ENGINE_OR_ARCHIVE_WRITE');
+  const archiveBaseline=runs();assert.equal(archiveBaseline,initialRuns+1);
   stage='SOURCE_ARCHIVE';
   const archiveRoot=root+'ordinary-reference-runs',createPath=archiveRoot+'/create-source/SYNTHETIC_TEST';
   const command={commandId:randomUUID(),request:body,expectedInputSha256:p.trace.inputSha256,expectedRateProofSha256:p.rateProofSha256};
@@ -125,7 +126,7 @@ try{
   assert.equal((await save({...command,expectedRateProofSha256:'f'.repeat(64)})).status,409);
   assert.equal((await save({...command,expectedInputSha256:'f'.repeat(64)})).status,409);
   assert.equal((await save({...command,request:{...body,selections:decisions.slice(1)}})).status,400);
-  assert.equal(runs(),initialRuns);
+  assert.equal(runs(),archiveBaseline);
   mark('ARCHIVE_REQUIRES_PREVIEW_PINS_AND_WRITE_PERMISSION');
   const archived=ok(await save()),id=archived.run.id;
   assert.match(id,/^[0-9a-f-]{36}$/);
@@ -137,11 +138,11 @@ try{
   assert.equal(archived.sourceEvidence.rateProofSha256,p.rateProofSha256);
   assert.deepEqual(archived.sourceEvidence.rates,p.rateEvidence);
   assert.equal(sql("SELECT COUNT(*) FROM wcp_ordinary_reference_run WHERE id='"+id+"' AND SHA2(rate_payload_bytes,256)=rate_payload_sha256 AND SHA2(rate_catalog_bytes,256)=rate_catalog_sha256 AND SHA2(rate_proof_bytes,256)=rate_proof_sha256 AND SHA2(receipt_bytes,256)=receipt_sha256;"),'1');
-  assert.equal(runs(),initialRuns+1);
+  assert.equal(runs(),archiveBaseline+1);
   assert.deepEqual(ok(await save()),archived);
   const pair={...command,commandId:randomUUID()};
   const concurrent=await Promise.all([save(pair),save(pair)]);assert.deepEqual(ok(concurrent[0]),ok(concurrent[1]));
-  assert.equal(runs(),initialRuns+2);
+  assert.equal(runs(),archiveBaseline+2);
   assert.equal((await save({...command,expectedInputSha256:'f'.repeat(64)})).status,409);
   assert.equal((await req(archiveRoot+'/create/SYNTHETIC_TEST',a,'91001','POST',{commandId:command.commandId,scenario:manual})).status,409);
   mark('SOURCE_ARCHIVE_EXACT_BYTES_AND_CROSS_ORIGIN_IDEMPOTENCE');
@@ -154,7 +155,7 @@ try{
   assert.ok(summaries.some(x=>x.id===id&&x.rateOrigin==='FIXED_SOURCE_SELECTION_ONLY'));
   assert.ok(summaries.some(x=>x.rateOrigin==='EXPLICIT_SCENARIO_PERCENTAGE_ONLY'));
   // The new archived result is tied to its original raw V011 bytes even if
-  // both live sources change or the entire source catalog is absent later.
+  // both live sources change later.
   setReport(JSON.stringify(next));
   sql("UPDATE wcp_reference_snapshot SET payload=JSON_SET(payload,'$.resources[0].basePrice','2.1') WHERE tenant_id=91001 AND quota_code='TEST-REF-001';");
   try{
@@ -176,7 +177,7 @@ try{
     finally{sql("UPDATE wcp_ordinary_reference_run SET "+col+"=UNHEX('"+hex+"') WHERE id='"+id+"';");}
   }
   assert.deepEqual(ok(await get(id)),archived);
-  assert.equal(counts(),before);assert.equal(runs(),initialRuns+2);
+  assert.equal(counts(),before);assert.equal(runs(),archiveBaseline+2);
   mark('SOURCE_ARCHIVE_CORRUPTION_AND_NO_OFFICIAL_WRITES');
   console.log('WCP-ORDINARY-RATE-BOUND TOTAL',count,'assertions');
 }catch(e){
