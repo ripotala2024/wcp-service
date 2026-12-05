@@ -7,6 +7,7 @@ import org.jeecg.common.constant.CommonConstant;
 import org.jeecg.wcp.foundation.project.application.ProjectFailure;
 import org.jeecg.wcp.foundation.project.application.ProjectService;
 import org.jeecg.wcp.foundation.project.application.ProjectSummaryService;
+import org.jeecg.wcp.foundation.project.application.ProjectFeeReferenceService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +20,8 @@ import org.springframework.web.bind.annotation.*;
 public class ProjectController {
     private final ProjectService service;
     private final ProjectSummaryService summaries;
-    public ProjectController(ProjectService service,ProjectSummaryService summaries) { this.service=service; this.summaries=summaries; }
+    private final ProjectFeeReferenceService fees;
+    public ProjectController(ProjectService service,ProjectSummaryService summaries,ProjectFeeReferenceService fees) { this.service=service; this.summaries=summaries;this.fees=fees; }
     @GetMapping("/{projectId}/summary-preview")
     public ResponseEntity<Map<String,Object>> summaryCandidates(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
@@ -57,6 +59,13 @@ public class ProjectController {
         @PathVariable("projectId") String project,@PathVariable("batchId") String batch) {
         validateRequest(token,query);
         return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("data",summaries.frozen(tenant,project,batch),"requestId",UUID.randomUUID().toString()));
+    }
+    @PostMapping("/{projectId}/summary-batches/{batchId}/fee-reference-preview")
+    public ResponseEntity<Map<String,Object>> feeReference(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
+        @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,
+        @PathVariable("projectId") String project,@PathVariable("batchId") String batch,@RequestBody Map<String,Object> body) {
+        validateRequest(token,query);
+        return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("data",fees.preview(tenant,project,batch,body),"requestId",UUID.randomUUID().toString()));
     }
     @GetMapping("/{projectId}/summary-batches/{batchId}/report.xlsx")
     public ResponseEntity<byte[]> frozenSummaryExcel(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
