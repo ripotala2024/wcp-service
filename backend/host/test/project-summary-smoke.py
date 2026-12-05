@@ -148,6 +148,41 @@ reject("XS_QUERY_TAMPER",xs(path=xs_path+"?tenantId=91002"),400,"INVALID_INPUT")
 reject("XS_EDGE_GET_REJECTED",call(xs_path,token=a,tenant=91001),403)
 mark("XS_INPUT_AND_CURRENT_RUN_UNCHANGED",ok("XS_READBACK",call("/api/v1/sections/"+s1+"/inputs",token=a,tenant=91001))==xs_before and db_counts()==before and ok("XS_SUMMARY_READBACK",preview([m1]))["selectedSectionTotal"]=="385.00")
 mark("SUMMARY_PREVIEW_HAS_NO_DB_SIDE_EFFECT",db_counts()==before)
+section_zip=pp+"/section-reports.zip"
+summary_zip=pp+"/summary-reports.zip"
+def download_archive(path,body,token=a,tenant=91001):
+    req=urllib.request.Request(BASE+path,data=json.dumps(body).encode(),method="POST",headers={"Content-Type":"application/json","X-Version":"v3","X-Access-Token":token,"X-Tenant-Id":str(tenant)})
+    with urllib.request.urlopen(req,timeout=30) as res:
+        mark("REPORT_ARCHIVE_HEADERS",res.status==200 and res.headers.get_content_type()=="application/zip" and res.headers["Cache-Control"]=="no-store" and ".zip" in res.headers["Content-Disposition"])
+        content=res.read()
+    with zipfile.ZipFile(io.BytesIO(content)) as outer:
+        assert outer.testzip() is None
+        files={n:outer.read(n) for n in outer.namelist()}
+        assert len(files)==len(outer.namelist())
+        for name,content in files.items():
+            assert re.fullmatch(r"[0-9]{2}-wcp-(?:project-)?synthetic-[0-9a-f-]{36}[.]xlsx",name)
+            with zipfile.ZipFile(io.BytesIO(content)) as inner:
+                assert inner.testzip() is None
+                for n in inner.namelist():ET.fromstring(inner.read(n))
+    return files
+def download_unit(run):
+    req=urllib.request.Request(BASE+"/api/v1/calculations/"+run+"/report.xlsx",headers={"X-Version":"v3","X-Access-Token":a,"X-Tenant-Id":"91001"})
+    with urllib.request.urlopen(req,timeout=30) as res:
+        assert res.status==200
+        return res.read()
+unit_files=download_archive(section_zip,{"members":[m2,m1]})
+unit_names=["01-wcp-synthetic-"+r2["runId"]+".xlsx","02-wcp-synthetic-"+r1["runId"]+".xlsx"]
+mark("REPORT_SECTION_ARCHIVE_ORDER_AND_EXACT_BYTES",list(unit_files)==unit_names and list(unit_files.values())==[download_unit(r2["runId"]),download_unit(r1["runId"])])
+mark("REPORT_SECTION_ARCHIVE_VIEWER",download_archive(section_zip,{"members":[m2,m1]},viewer)==unit_files)
+reject("REPORT_SECTION_ARCHIVE_EMPTY",call(section_zip,"POST",{"members":[]},a,91001),400,"INVALID_INPUT")
+reject("REPORT_SECTION_ARCHIVE_DUPLICATE",call(section_zip,"POST",{"members":[m1,m1]},a,91001),400,"INVALID_INPUT")
+reject("REPORT_SECTION_ARCHIVE_LIMIT",call(section_zip,"POST",{"members":[m1]*21},a,91001),422,"CALCULATION_LIMIT")
+reject("REPORT_SECTION_ARCHIVE_PENDING",call(section_zip,"POST",{"members":[m1,{"sectionId":s3,"runId":str(uuid.uuid4())}]},a,91001),422,"CONFIGURATION_UNAVAILABLE")
+reject("REPORT_SECTION_ARCHIVE_UNGRANTED",call(section_zip,"POST",{"members":[m1]},other,91001),403,"FORBIDDEN")
+reject("REPORT_SECTION_ARCHIVE_FOREIGN",call(section_zip,"POST",{"members":[m1]},foreign,91002),403,"FORBIDDEN")
+reject("REPORT_SECTION_ARCHIVE_QUERY",call(section_zip+"?tenantId=91002","POST",{"members":[m1]},a,91001),400,"INVALID_INPUT")
+reject("REPORT_SECTION_ARCHIVE_GET",call(section_zip,token=a,tenant=91001),403)
+mark("REPORT_SECTION_ARCHIVE_NO_WRITES",db_counts()==before)
 batch_endpoint=pp+"/summary-batches"
 def freeze(command,members,token=a,tenant=91001,path=batch_endpoint):
     return call(path,"POST",{"commandId":command,"members":members},token,tenant)
@@ -198,6 +233,17 @@ with zipfile.ZipFile(io.BytesIO(raw)) as z:
     mark("BATCH_XLSX_EXACT_ORDERED_MEMBERS",rows[-2:]==[[str(m["order"]),*[m[k] for k in keys]] for m in frozen1["members"]])
     mark("BATCH_XLSX_NO_FORMULA_OR_COERCION",not root.findall(".//s:f",ns) and all(c.get("t")=="inlineStr" for c in root.findall(".//s:c",ns)))
 mark("BATCH_XLSX_VIEWER_EXACT",download_frozen(viewer)==raw)
+project_files=download_archive(summary_zip,{"batchIds":[bid]})
+mark("REPORT_FROZEN_ARCHIVE_EXACT_BYTES",project_files=={"01-wcp-project-synthetic-"+bid+".xlsx":raw})
+mark("REPORT_FROZEN_ARCHIVE_VIEWER",download_archive(summary_zip,{"batchIds":[bid]},viewer)==project_files)
+reject("REPORT_FROZEN_ARCHIVE_EMPTY",call(summary_zip,"POST",{"batchIds":[]},a,91001),400,"INVALID_INPUT")
+reject("REPORT_FROZEN_ARCHIVE_DUPLICATE",call(summary_zip,"POST",{"batchIds":[bid,bid]},a,91001),400,"INVALID_INPUT")
+reject("REPORT_FROZEN_ARCHIVE_LIMIT",call(summary_zip,"POST",{"batchIds":[bid]*21},a,91001),422,"CALCULATION_LIMIT")
+reject("REPORT_FROZEN_ARCHIVE_ALL_OR_NOTHING",call(summary_zip,"POST",{"batchIds":[bid,str(uuid.uuid4())]},a,91001),403,"FORBIDDEN")
+reject("REPORT_FROZEN_ARCHIVE_UNGRANTED",call(summary_zip,"POST",{"batchIds":[bid]},other,91001),403,"FORBIDDEN")
+reject("REPORT_FROZEN_ARCHIVE_FOREIGN",call(summary_zip,"POST",{"batchIds":[bid]},foreign,91002),403,"FORBIDDEN")
+reject("REPORT_FROZEN_ARCHIVE_QUERY",call(summary_zip+"?tenantId=91002","POST",{"batchIds":[bid]},a,91001),400,"INVALID_INPUT")
+reject("REPORT_FROZEN_ARCHIVE_GET",call(summary_zip,token=a,tenant=91001),403)
 fee_path=detail+"/fee-reference-preview"
 def leaf(id,amount=None,rate=None,children=None):
     return {"id":id,"manualAmount":amount,"aRate":rate,"children":children or []}
@@ -240,6 +286,7 @@ try:
     reject("BATCH_REVOKED_READ_REJECTED",call(detail,token=viewer,tenant=91001),403,"FORBIDDEN")
     reject("BATCH_REVOKED_XLSX_REJECTED",call(detail+"/report.xlsx",token=viewer,tenant=91001),403,"FORBIDDEN")
     reject("FEE_REFERENCE_REVOKED_READ",fee_preview(token=viewer),403,"FORBIDDEN")
+    reject("REPORT_FROZEN_ARCHIVE_REVOKED",call(summary_zip,"POST",{"batchIds":[bid]},viewer,91001),403,"FORBIDDEN")
 finally:
     sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+pid+"','wcp_mvp_view');")
 sp="/api/v1/sections/"+s1
@@ -248,6 +295,7 @@ try:
     rerun=ok("SUMMARY_RERUN_SAME_REVISION",call(sp+"/calculations","POST",{"commandId":"summary-rerun","expectedRevision":r1["inputRevision"]},a,91001,lease))
     assert rerun["runId"]!=r1["runId"] and rerun["total"]==r1["total"]
     reject("SUMMARY_OLD_CURRENT_POINTER_REJECTED",preview([m1,m2]),409,"REVISION_CONFLICT")
+    reject("REPORT_SECTION_ARCHIVE_OLD_POINTER",call(section_zip,"POST",{"members":[m2,m1]},a,91001),409,"REVISION_CONFLICT")
     reject("BATCH_OLD_POINTER_NEW_COMMAND_REJECTED",freeze("old-run",[m2,m1]),409,"REVISION_CONFLICT")
     mark("BATCH_REPLAY_AFTER_RERUN",ok("BATCH_REPLAY",freeze("freeze-two",[m2,m1]))==frozen1)
     mark("BATCH_HISTORICAL_AFTER_RERUN",ok("BATCH_READ_AFTER_RERUN",call(detail,token=a,tenant=91001))==frozen1)
@@ -262,6 +310,8 @@ try:
     mark("BATCH_REPLAY_WHILE_STALE",ok("BATCH_STALE_REPLAY",freeze("freeze-two",[m2,m1]))==frozen1)
     mark("BATCH_XLSX_HISTORICAL_WHILE_STALE",download_frozen()==raw)
     mark("FEE_REFERENCE_HISTORICAL_WHILE_STALE",ok("FEE_REFERENCE_STALE",fee_preview())==fee_result)
+    reject("REPORT_SECTION_ARCHIVE_STALE_ATOMIC",call(section_zip,"POST",{"members":[m2,current]},a,91001),422,"CONFIGURATION_UNAVAILABLE")
+    mark("REPORT_FROZEN_ARCHIVE_STALE_UNCHANGED",download_archive(summary_zip,{"batchIds":[bid]})==project_files)
     mark("SUMMARY_EXPLICIT_OTHER_SECTION_STILL_VALID",ok("SUMMARY_OTHER_ONLY",preview([m2]))["selectedSectionTotal"]=="770.00")
     restored=ok("SUMMARY_RESTORE_INPUT",call(sp+"/inputs","PATCH",{"commandId":"summary-restore","expectedRevision":updated["inputRevision"],"changes":[{**changes[0],"value":"250"}]},a,91001,lease))
     final=ok("SUMMARY_RECALCULATE",call(sp+"/calculations","POST",{"commandId":"summary-final","expectedRevision":restored["inputRevision"]},a,91001,lease))
@@ -272,4 +322,5 @@ mark("BATCH_EXACT_DB_COUNTS",batch_counts()=="1:2")
 mark("BATCH_FINAL_HISTORY_IMMUTABLE",ok("BATCH_FINAL_DETAIL",call(detail,token=a,tenant=91001))==frozen1)
 mark("BATCH_XLSX_AFTER_RECALCULATE",download_frozen()==raw)
 mark("FEE_REFERENCE_AFTER_RECALCULATE",ok("FEE_REFERENCE_HISTORY",fee_preview())==fee_result)
+mark("REPORT_FROZEN_ARCHIVE_FINAL_UNCHANGED",download_archive(summary_zip,{"batchIds":[bid]})==project_files and batch_counts()=="1:2")
 print("WCP-PROJECT-SUMMARY TOTAL",count,"assertions",flush=True)
