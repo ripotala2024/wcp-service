@@ -1,11 +1,15 @@
 import os,json,hashlib,subprocess,urllib.request,urllib.error,re,uuid,concurrent.futures
+from fixture_lease import acquire_fixture,release_fixture
 BASE="http://127.0.0.1:18081"
 PATH="/api/v1/projects"
 count=0
-def call(path, method="GET", body=None, token=None, tenant=None):
+def call(path, method="GET", body=None, token=None, tenant=None, proof=None):
     h={"Content-Type":"application/json","X-Version":"v3"}
     if token: h["X-Access-Token"]=token
     if tenant is not None: h["X-Tenant-Id"]=str(tenant)
+    if proof is not None:
+        h["X-WCP-Lease-Id"]=proof["leaseId"]
+        h["X-WCP-Lease-Fence"]=proof["fence"]
     req=urllib.request.Request(BASE+path,data=None if body is None else json.dumps(body).encode(),headers=h,method=method)
     try:
         with urllib.request.urlopen(req,timeout=30) as r: status,raw=r.status,r.read()
@@ -53,8 +57,9 @@ st,body=call(PATH+"/"+project["id"]+"/sections",token=a,tenant=91001)
 assert st==200
 section=next(v for v in body["data"] if v["inputRevision"]=="6")
 sid=section["id"]; sp="/api/v1/sections/"+sid; cp=sp+"/calculations"
+fixture_lease=acquire_fixture(call,sp,a,91001)
 def calc(cmd,rev,token=a,tenant=91001):
-    return call(cp,"POST",{"commandId":cmd,"expectedRevision":rev},token,tenant)
+    return call(cp,"POST",{"commandId":cmd,"expectedRevision":rev},token,tenant,fixture_lease if token==a and tenant==91001 else None)
 def read(run,token=a,tenant=91001):
     return call("/api/v1/calculations/"+run["runId"],token=token,tenant=tenant)
 def trace(run,token=a,tenant=91001):
@@ -64,7 +69,7 @@ def failed(label,reply):
     mark(label,st==422 and body.get("error",{}).get("code")=="CALCULATION_FAILED" and body["data"]["status"]=="FAILED" and body["data"].get("total") is None,st)
     return body["data"]
 def save(cmd,rev,changes):
-    return success("CALC_SAVE_"+cmd,call(sp+"/inputs","PATCH",{"commandId":cmd,"expectedRevision":rev,"changes":changes},a,91001))
+    return success("CALC_SAVE_"+cmd,call(sp+"/inputs","PATCH",{"commandId":cmd,"expectedRevision":rev,"changes":changes},a,91001,fixture_lease))
 def qty(item,value):
     return {"type":"SET_QUANTITY","itemId":item,"unit":"m3","value":value}
 def price(instance,value):
@@ -148,3 +153,4 @@ deny("CALC_REVOKED_TRACE",trace(run),(403,))
 deny("CALC_HISTORY_REVOKED",call(cp,token=a,tenant=91001),(403,))
 fixture_sql("INSERT INTO wcp_project_grant(tenant_id,project_id,user_id) VALUES(91001,'"+str(uuid.UUID(project["id"]))+"','wcp_mvp_a');")
 print("WCP-CALC TOTAL",count,"assertions",flush=True)
+release_fixture(call,sp,a,91001,fixture_lease)
