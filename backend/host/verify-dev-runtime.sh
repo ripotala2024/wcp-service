@@ -6,11 +6,14 @@ cd "$root"
 upstream=${1:?fresh built upstream checkout required}
 jar=$(find "$upstream/jeecg-boot/jeecg-module-system/jeecg-system-start/target" -maxdepth 1 -name 'jeecg-system-start-3.9.6.jar' | head -n1)
 test -f "$jar"
+jar=$(realpath "$jar")
 work=$(mktemp -d)
 pid=
 mysql_id=
 redis_id=
+edge_started=
 cleanup() {
+  if [[ -n "$edge_started" ]]; then nginx -s quit -c "$root/backend/host/test/nginx.conf" -p "$work/" >/dev/null 2>&1 || true; fi
   if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
   if [[ -n "$mysql_id" ]]; then docker rm -f "$mysql_id" >/dev/null 2>&1 || true; fi
   if [[ -n "$redis_id" ]]; then docker rm -f "$redis_id" >/dev/null 2>&1 || true; fi
@@ -23,8 +26,9 @@ redis_image='redis:7.4@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e
 MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
 WCP_APP_PASSWORD=$(openssl rand -hex 24)
 WCP_SIGNATURE_SECRET=$(openssl rand -hex 24)
-for v in "$MYSQL_ROOT_PASSWORD" "$WCP_APP_PASSWORD" "$WCP_SIGNATURE_SECRET"; do echo "::add-mask::$v"; done
-export MYSQL_ROOT_PASSWORD WCP_APP_PASSWORD WCP_SIGNATURE_SECRET
+WCP_PROBE_PASSWORD=$(openssl rand -hex 24)
+for v in "$MYSQL_ROOT_PASSWORD" "$WCP_APP_PASSWORD" "$WCP_SIGNATURE_SECRET" "$WCP_PROBE_PASSWORD"; do echo "::add-mask::$v"; done
+export MYSQL_ROOT_PASSWORD WCP_APP_PASSWORD WCP_SIGNATURE_SECRET WCP_PROBE_PASSWORD
 export MYSQL_PASSWORD="$WCP_APP_PASSWORD"
 export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
 export WCP_MYSQL_PORT=13306 WCP_REDIS_PORT=16379 WCP_HTTP_PORT=18080 WCP_UPLOAD_DIR="$work/upload"
@@ -86,12 +90,26 @@ check ready 503 MIGRATION_REQUIRED 15
 stop
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
-test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version='V001'")" = 1
+test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002')")" = 2
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_project")" = 0
 echo 'WCP-RUNTIME MIGRATION_REPEAT_AND_EMPTY_PROJECT PASS'
+mkdir -p "$work/jar" "$work/seed"
+(cd "$work/jar" && jar xf "$jar" BOOT-INF)
+classpath="$work/jar/BOOT-INF/classes:$work/jar/BOOT-INF/lib/*"
+javac --release 17 -cp "$classpath" -d "$work/seed" backend/host/test/SeedProjects.java
+java -cp "$work/seed:$classpath" SeedProjects
+command -v nginx >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq nginx)
+nginx -c "$root/backend/host/test/nginx.conf" -p "$work/"
+edge_started=yes
 start
 check live 200 UP 100
 check ready 503 FOUNDATION_INCOMPLETE 15
+test "$(curl -fsS --max-time 10 http://127.0.0.1:18081/health/live | python3 -c 'import json,sys;print(json.load(sys.stdin)["status"])')" = UP
+python3 backend/host/test/project-smoke.py
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project')" = 3
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_grant')" = 3
+test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_create_receipt')" = 3
+echo 'WCP-PROJECT PERSISTED_COUNTS_AND_DENIED_NO_SIDE_EFFECT PASS'
 docker stop wcp-mvp-mysql >/dev/null
 check live 200 UP 10
 check ready 503 MYSQL_UNAVAILABLE 15
