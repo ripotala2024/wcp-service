@@ -11,18 +11,22 @@ sql() { docker exec -i -e MYSQL_PWD "$container" mysql -uroot --batch --skip-col
 # Validate the host schema is installed before making WCP changes.
 test "$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='sys_tenant'")" = 1
 sql -e "CREATE TABLE IF NOT EXISTS wcp_schema_migration (version VARCHAR(32) PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)) ENGINE=InnoDB"
-file=migrations/V001__project.sql
-digest=$(sha256sum "$file" | cut -d' ' -f1)
-[[ "$digest" =~ ^[0-9a-f]{64}$ ]]
-existing=$(sql -e "SELECT checksum FROM wcp_schema_migration WHERE version='V001'")
-if [[ -n "$existing" ]]; then
-  test "$existing" = "$digest" || { echo 'V001 checksum mismatch; refusing migration' >&2; exit 1; }
-  sql -e "SELECT id,tenant_id,name,stage,revision,status,created_at,updated_at FROM wcp_project LIMIT 0"
-  echo "WCP-MIGRATION V001 already applied $digest"
-else
-  # MySQL DDL implicitly commits. Do not hide partial migrations with IF NOT EXISTS.
-  # If interrupted after DDL but before receipt: stop, inspect, restore disposable DB.
-  sql < "$file"
-  sql -e "INSERT INTO wcp_schema_migration(version,checksum) VALUES ('V001','$digest')"
-  echo "WCP-MIGRATION V001 applied $digest"
-fi
+apply() {
+  local version=$1 file=$2 digest existing
+  digest=$(sha256sum "$file" | cut -d' ' -f1)
+  [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+  existing=$(sql -e "SELECT checksum FROM wcp_schema_migration WHERE version='$version'")
+  if [[ -n "$existing" ]]; then
+    test "$existing" = "$digest" || { echo "$version checksum mismatch; refusing migration" >&2; exit 1; }
+    echo "WCP-MIGRATION $version already applied $digest"
+  else
+    # DDL implicitly commits. If interrupted, inspect and restore the disposable DB.
+    sql < "$file"
+    sql -e "INSERT INTO wcp_schema_migration(version,checksum) VALUES ('$version','$digest')"
+    echo "WCP-MIGRATION $version applied $digest"
+  fi
+}
+apply V001 migrations/V001__project.sql
+sql -e "SELECT id,tenant_id,name,stage,revision,status,created_at,updated_at FROM wcp_project LIMIT 0"
+apply V002 migrations/V002__project_access.sql
+sql -e "SELECT tenant_id,project_id,user_id FROM wcp_project_grant LIMIT 0; SELECT tenant_id,user_id,command_id,request_name,project_id FROM wcp_project_create_receipt LIMIT 0"
