@@ -282,6 +282,9 @@ if mysql wcp_v012_upgrade_probe -e "UPDATE wcp_ordinary_reference_run SET rate_o
 fi
 mysql -e 'DROP DATABASE wcp_v012_upgrade_probe'
 echo 'WCP-RUNTIME V012_TO_V013_EXISTING_ROW_EXACT_BYTES_AND_ORIGIN_CONSTRAINT PASS (physical synthetic fixture)'
+if [[ "$runtime_mode" = verify ]]; then
+  source backend/host/test/bootstrap-staging-schema-smoke.sh
+fi
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 bash backend/host/migrate-dev.sh wcp-mvp-mysql
 test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_schema_migration WHERE version IN ('V001','V002','V003','V004','V005','V006','V007','V008','V009','V010','V011','V012','V013')")" = 13
