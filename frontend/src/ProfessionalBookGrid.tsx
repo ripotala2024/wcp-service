@@ -4,7 +4,7 @@ import { ListTable } from '@visactor/vtable';
 export type BookGridRow = {id:string;index:number;code:string;name:string;unit:string;basis:string;quantity:string};
 type CellEdit = {id:string;initial:string;left:number;top:number;width:number;height:number};
 export type PriceGridRow = {id:string;index:number;name:string;kind:string;unit:string;consumption:string;basePrice:string;price:string};
-type DecimalRow = {id:string;index:number;value:string};
+type DecimalRow = {id:string;index:number;value:string;name?:string;kind?:string};
 type Props = {rows:BookGridRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onQuantityChange:(id:string,value:string)=>void};
 type PriceProps = {rows:PriceGridRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onPriceChange:(id:string,value:string)=>void;onBatchChange:(updates:ReadonlyArray<{id:string;value:string}>)=>boolean};
 type FeeGridRow={id:string;index:number;name:string;state:string;value:string;amount:string;editable:boolean};
@@ -62,10 +62,16 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
   const [editing,setEditing]=useState<CellEdit|null>(null);
   const [pasteError,setPasteError]=useState('');
   const editor=useRef<HTMLInputElement>(null);
-  const instructionsId=useId();
+  const instructionsId=useId(),editorHintId=useId();
+  // Some browser/IME sequences report a non-composing key event before
+  // compositionend. Keep the explicit editor lifecycle authoritative.
+  const composing=useRef(false);
   const selectedRow=rows.find(r=>r.id===selectedId);
   const active=useRef<CellEdit|null>(null);
-  function closeEditor(){active.current=null;setEditing(null);}
+  function closeEditor(restoreFocus=false){
+    active.current=null;composing.current=false;setEditing(null);
+    if(restoreFocus&&editor.current===document.activeElement)host.current?.focus({preventScroll:true});
+  }
   const valueColumn=mode==='quantity'?5:mode==='price'?6:3;
   function openCell(grid:ListTable,col:number,row:number){
     if(latest.current.disabled||col!==valueColumn||row<1||active.current)return;
@@ -79,7 +85,7 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
     if(width<30||height<16)return;
     const cell={id:source.id,initial:source.value,left,top,width,height};
     latest.current.onSelect(source.id);
-    setPasteError('');active.current=cell;setEditing(cell);
+    setPasteError('');composing.current=false;active.current=cell;setEditing(cell);
   }
   useEffect(()=>{
     if(!host.current)return;
@@ -98,11 +104,11 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
     grid.on('dblclick_cell',event=>openCell(grid,event.col,event.row));
     // Inputs are journaled as they change. Close an overlay if its geometry
     // changes; the value is not lost when scrolling/resizing or changing tabs.
-    grid.on('scroll',()=>{if(active.current)closeEditor();});
-    grid.on('resize_column',()=>{if(active.current)closeEditor();});
-    const observer=new ResizeObserver(()=>{if(active.current)closeEditor();});
+    grid.on('scroll',()=>{if(active.current)closeEditor(true);});
+    grid.on('resize_column',()=>{if(active.current)closeEditor(true);});
+    const observer=new ResizeObserver(()=>{if(active.current)closeEditor(true);});
     observer.observe(host.current);
-    return()=>{observer.disconnect();active.current=null;table.current=null;grid.release();};
+    return()=>{observer.disconnect();active.current=null;composing.current=false;table.current=null;grid.release();};
   },[mode]);
   useEffect(()=>{
     if(!editing)table.current?.setRecords(rows.map(r=>({...r})));
@@ -120,12 +126,13 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
   },[disabled,rows,editing]);
   const editedRow=editing?rows.find(r=>r.id===editing.id):undefined;
   const invalid=editedRow!==undefined&&(mode==='fee'?(!decimal.test(editedRow.value)||! /^(?:0(?:\.\d{1,8})?|1(?:\.0{1,8})?)$/.test(editedRow.value)):(editedRow.value!==''&&!decimal.test(editedRow.value)));
+  const editorHint=invalid?(mode==='fee'?'请输入0至1的非负十进制比例，最多8位小数':'请输入非负十进制数（整数最多16位，小数最多8位）'):'Enter 完成，Escape 撤销本次编辑。输入法组合结束后再确认。';
   return <div className="professional-grid-frame">
     <p id={instructionsId} className="sr-only">上下方向键选择记录。{disabled?'当前只读。':'F2 或 Enter 编辑，Escape 撤销本次编辑。'}完整表格语义和编辑可通过可访问表格模式使用。</p>
     <p className="sr-only" aria-live="polite">{selectedRow?'当前第 '+(rows.findIndex(r=>r.id===selectedRow.id)+1)+' 行，'+(mode==='quantity'?'工程量':mode==='price'?'采用价格':'费率')+' '+(selectedRow.value||'未填写'):'尚未选中记录'}</p>
     <div className="professional-grid-host" role="region" tabIndex={0} aria-describedby={instructionsId}
       aria-keyshortcuts={disabled?'ArrowUp ArrowDown':'ArrowUp ArrowDown F2 Enter'} onKeyDownCapture={e=>{
-      if(e.nativeEvent.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||active.current||!table.current||!rows.length)return;
+      if(e.nativeEvent.isComposing||e.nativeEvent.keyCode===229||composing.current||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||active.current||!table.current||!rows.length)return;
       if(!['ArrowUp','ArrowDown','F2','Enter'].includes(e.key))return;
       e.preventDefault();e.stopPropagation();
       const grid=table.current;
@@ -140,16 +147,19 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
       }
     }} data-testid={mode==='quantity'?'professional-book-grid':mode==='price'?'professional-price-grid':'professional-fee-grid'} ref={host} aria-label={mode==='quantity'?'VTable 专业造价书':mode==='price'?'VTable 工料机单价':'VTable 施工取费'}/>
     {pasteError&&<p role="alert" className="warning" data-testid="vtable-paste-error">{pasteError}</p>}
-    {editing&&editedRow&&<input ref={editor} data-testid={mode==='quantity'?'vtable-quantity-editor':mode==='price'?'vtable-price-editor':'vtable-rate-editor'} className="vtable-cell-editor" type="text"
-      aria-label={(mode==='quantity'?'专业表格单元格工程量 ':mode==='price'?'专业表格单元格采用价格 ':'专业表格单元格费率 ')+editedRow.index} aria-invalid={invalid}
-      title={invalid?(mode==='fee'?'请输入0至1的非负十进制比例，最多8位小数':'请输入非负十进制数（整数最多16位，小数最多8位）'):'Enter 完成，Escape 撤销本次编辑'}
+    {editing&&editedRow&&<><span id={editorHintId} className="sr-only">{editorHint}</span><input ref={editor} data-testid={mode==='quantity'?'vtable-quantity-editor':mode==='price'?'vtable-price-editor':'vtable-rate-editor'} className="vtable-cell-editor" type="text"
+      aria-label={(mode==='quantity'?'专业表格单元格工程量 ':mode==='price'?'专业表格单元格采用价格 ':'专业表格单元格费率 ')+editedRow.index+(mode==='price'?' · '+[editedRow.kind,editedRow.name].filter(Boolean).join(' · '):'')} aria-invalid={invalid}
+      aria-describedby={editorHintId} title={editorHint}
       inputMode="decimal" maxLength={128} disabled={disabled}
       style={{left:editing.left+1,top:editing.top+1,width:editing.width,height:editing.height}}
       value={editedRow.value} onChange={e=>{if(!disabled){setPasteError('');onValueChange(editing.id,e.target.value);}}}
+      onCompositionStart={()=>{composing.current=true;}}
+      onCompositionEnd={()=>{composing.current=false;}}
       onPaste={e=>{
         const raw=e.clipboardData.getData('text/plain');
         if(!/[\r\n\t]/.test(raw))return;
         e.preventDefault();
+        if(composing.current){setPasteError('请先完成输入法编辑，再进行批量粘贴。');return;}
         if(disabled||mode!=='price'||!onBatchChange){setPasteError('当前仅支持采用价格列的纵向批量粘贴。');return;}
         const text=raw.replace(/\r\n?/g,'\n').replace(/\n$/,'');
         const values=text.split('\n');
@@ -159,14 +169,14 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
         }
         const updates=values.map((value,i)=>({id:rows[start+i].id,value}));
         if(!onBatchChange(updates)){setPasteError('粘贴未应用：请检查当前编辑状态、变更数量及本地存储。');return;}
-        setPasteError('');closeEditor();
+        setPasteError('');closeEditor(true);
       }}
-      onBlur={closeEditor}
+      onBlur={()=>closeEditor()}
       onKeyDown={e=>{
-        if(e.nativeEvent.isComposing)return;
-        if(e.key==='Enter'){e.preventDefault();e.stopPropagation();closeEditor();host.current?.focus({preventScroll:true});}
-        else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!disabled)onValueChange(editing.id,editing.initial);closeEditor();host.current?.focus({preventScroll:true});}
+        if(composing.current||e.nativeEvent.isComposing||e.nativeEvent.keyCode===229)return;
+        if(e.key==='Enter'){e.preventDefault();e.stopPropagation();closeEditor(true);}
+        else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!disabled)onValueChange(editing.id,editing.initial);closeEditor(true);}
       }}
-    />}
+    /></>}
   </div>;
 }

@@ -163,6 +163,20 @@ try {
     initialPrices.push(await page.getByLabel('专业表格采用价格',{exact:true}).inputValue());
   }
   priceCell=await openPriceCell(0);
+  // Explicit interrupted/composing lifecycle: a synthetic paste event cannot
+  // bypass the same controlled editor and apply a batch behind the IME.
+  assert.match(await priceCell.getAttribute('aria-label'),/LABOR|MATERIAL|MACHINE/);
+  await priceCell.dispatchEvent('compositionstart',{data:''});
+  const composingPastePrevented=await priceCell.evaluate(el=>{
+    const clipboardData=new DataTransfer();clipboardData.setData('text/plain','1\n2\n3');
+    return !el.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
+  });
+  assert.equal(composingPastePrevented,true);
+  await page.getByTestId('vtable-paste-error').filter({hasText:'请先完成输入法编辑'}).waitFor();
+  assert.equal(await priceCell.inputValue(),initialPrices[0]);await total('396.00');
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:draft:v1:')).length),0);
+  await priceCell.dispatchEvent('compositionend',{data:''});
+  pass('VTABLE_COMPOSING_BATCH_PASTE_REJECTED');
   await page.evaluate(()=>navigator.clipboard.writeText('1\ninvalid\n3'));
   await priceCell.press('Control+v');
   await page.getByTestId('vtable-paste-error').waitFor({state:'visible'});
@@ -179,6 +193,7 @@ try {
   await priceCell.press('Control+v');await priceCell.waitFor({state:'detached'});await total('—');
   const batch=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:draft:v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
   assert.equal(batch.length,1);assert.deepEqual(batch[0].changes.filter(c=>c.type==='SET_PRICE').map(c=>[c.resourceInstanceId,c.value]),resourceIds.map((id,i)=>[id,['0','1.25','2.00000001'][i]]));
+  assert.equal(await priceGrid.evaluate(el=>document.activeElement===el),true);
   pass('VTABLE_PRICE_REAL_CLIPBOARD_BATCH_DRAFT');
   // Restore original prices through the same real clipboard path; no extra DB write.
   priceCell=await openPriceCell(0);
@@ -252,9 +267,58 @@ try {
   cell=page.getByTestId('vtable-quantity-editor');await cell.waitFor({state:'visible'});
   assert.equal(await cell.inputValue(),'250');await cell.fill('249');await total('—');await cell.press('Escape');await cell.waitFor({state:'detached'});await total('396.00');
   assert.equal(await grid.evaluate(el=>document.activeElement===el),true);pass('VTABLE_KEYBOARD_F2_ESCAPE_FOCUS');
+  // Actual Chromium composition in the canvas overlay, with auto-save on.
+  // The explicitly tracked lifecycle also rejects a prematurely non-composing
+  // key event; after compositionend the open overlay still owns the draft.
+  const autoToggle=page.getByLabel('自动保存',{exact:true});
+  await autoToggle.check();
+  let overlayWrites=0;
+  const watchOverlay=req=>{if(req.method()==='PATCH'&&/\/api\/v1\/sections\/[^/]+\/inputs$/.test(new URL(req.url()).pathname))overlayWrites++;};
+  page.on('request',watchOverlay);
+  const ime=await context.newCDPSession(page);
+  const autoState=value=>page.waitForFunction(v=>document.querySelector('[data-testid="autosave-state"]')?.textContent===v,value);
+  try{
+    cell=await openQuantityCell();await cell.selectText();
+    await ime.send('Input.imeSetComposition',{text:'250.5',selectionStart:5,selectionEnd:5});
+    await autoState('输入法编辑中 · 暂停保存');assert.equal(await cell.inputValue(),'250.5');
+    assert.equal(await page.getByRole('button',{name:'保存输入',exact:true}).isDisabled(),true);
+    for(const key of ['Enter','Escape']){
+      await cell.dispatchEvent('keydown',{key,code:key,isComposing:false,bubbles:true,cancelable:true});
+      assert.equal(await cell.inputValue(),'250.5');
+    }
+    await page.waitForTimeout(1800);assert.equal(overlayWrites,0);
+    await ime.send('Input.insertText',{text:'250.5'});
+    await page.waitForFunction(()=>document.querySelector('[data-testid="autosave-state"]')?.textContent!=='输入法编辑中 · 暂停保存');
+    assert.equal(await cell.inputValue(),'250.5');await total('—');
+    await page.waitForTimeout(1800);assert.equal(overlayWrites,0);
+    await cell.press('Escape');await cell.waitFor({state:'detached'});await total('396.00');
+    assert.equal(await grid.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await page.getByRole('button',{name:'保存输入'}).isDisabled(),true);
+    pass('VTABLE_REAL_CHROMIUM_COMPOSITION_AND_OPEN_EDITOR_HOLD_SAVE');
+
+    // An interrupted lifecycle without compositionend must not silently
+    // publish a partial value. Switch to the native table without a blur.
+    cell=await openQuantityCell();await cell.fill('249');
+    await cell.dispatchEvent('compositionstart',{data:'249'});
+    await autoState('输入法编辑中 · 暂停保存');
+    await page.getByRole('button',{name:'可访问表格',exact:true}).evaluate(el=>el.click());
+    await cell.waitFor({state:'detached'});
+    await autoState('自动保存暂停 · 可手动保存');
+    assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'249');
+    await page.waitForTimeout(1800);assert.equal(overlayWrites,0);
+    const interruptedOverlay=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:draft:v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
+    assert.equal(interruptedOverlay.length,1);assert.equal(interruptedOverlay[0].commandId,null);
+    assert.ok(interruptedOverlay[0].changes.some(c=>c.type==='SET_QUANTITY'&&c.value==='249'));
+    await page.getByLabel('工程量 1',{exact:true}).fill('250');await total('396.00');
+    assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:draft:v1:')).length),0);
+    pass('VTABLE_INTERRUPTED_COMPOSITION_NATIVE_FALLBACK_NO_WRITE');
+  }finally{await ime.detach();page.off('request',watchOverlay);await autoToggle.uncheck();}
+  await page.getByRole('button',{name:'专业表格',exact:true}).click();
   cell=await openQuantityCell();assert.equal(await cell.inputValue(),'250');
   await cell.fill('0');await total('—');assert.equal(await cell.getAttribute('aria-invalid'),'false');
   await cell.fill('abc');assert.equal(await cell.getAttribute('aria-invalid'),'true');
+  const errorHint=await cell.getAttribute('aria-describedby');assert.ok(errorHint);
+  assert.match(await page.locator('[id='+JSON.stringify(errorHint)+']').innerText(),/非负十进制数/);
   await cell.press('Escape');await cell.waitFor({state:'detached'});await total('396.00');
   assert.equal(await page.getByLabel('专业表格工程量',{exact:true}).inputValue(),'250');
   assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);pass('VTABLE_ESCAPE_RESTORES_EXACT_DRAFT');
