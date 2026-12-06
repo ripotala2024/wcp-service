@@ -115,6 +115,41 @@ jobs:
         run: |
           git ls-files --error-unmatch package-lock.json
           git diff --exit-code -- package-lock.json
+  podman-bootstrap-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rehearse the full synthetic catalog over the local Podman socket
+        run: |
+          set -euo pipefail
+          podman --version
+          sudo -n systemctl start podman.socket
+          test -S /run/podman/podman.sock
+          receipt="$RUNNER_TEMP/wcp-podman-receipt.json"
+          sudo -n env CI=true GITHUB_ACTIONS=true python3 backend/host/tools/bootstrap-rehearse.py \
+            --engine podman --synthetic-check --group25 | tee "$receipt"
+          python3 - "$receipt" <<'PY'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              r = json.load(stream)
+          g = r["group25"]
+          assert (r["engine"], r["source"], r["mysqlVersion"]) == ("podman", "SYNTHETIC", "8.4.13")
+          assert (r["status"], g["status"]) == ("CATALOG_STAGED_DISABLED", "GROUP25_STAGED_DISABLED")
+          assert (r["fileMetadataCount"], r["packageRecords"], r["catalogRecords"]) == (38, 152825, 97866)
+          assert (g["fileCount"], g["recordCount"], r["sourceRowsSpotChecked"]) == (12, 15745, 14)
+          assert r["candidateId"] == g["candidateId"] and r["manifestSha256"] == g["manifestSha256"]
+          for batch in (r, g):
+              assert batch["adoptionAllowed"] is False and batch["calculationAllowed"] is False
+              assert batch["replayMatched"] is True
+          assert r["disposableContainerRemoved"] is True
+          PY
+          remaining=$(sudo -n podman --remote=false container ls -aq --filter label=wcp.rehearsal)
+          test -z "$remaining"
+          echo 'WCP-BOOTSTRAP PODMAN_FULL_SCALE_113611_REPLAY_AND_CLEANUP PASS (synthetic)'
   candidate-host-runtime:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

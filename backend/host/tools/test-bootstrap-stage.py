@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -86,15 +86,47 @@ class StagingTest(unittest.TestCase):
     def test_disposable_command_pins_local_endpoint_and_container_id(self):
         endpoint = "unix:///tmp/fixture/docker.sock"
         container_id = "a" * 64
+        prefix = ["docker", "--host", endpoint]
         with patch.dict(os.environ, {"MYSQL_PWD": "fixture"}, clear=True), \
-             patch.object(stage.subprocess, "run", side_effect=[
-                 subprocess.CompletedProcess([], 0, endpoint), subprocess.CompletedProcess([], 0, container_id + " true")
-             ]) as run:
+             patch.object(stage.bootstrap_engine, "local_engine", return_value=prefix) as discover, \
+             patch.object(stage.subprocess, "run", return_value=subprocess.CompletedProcess(
+                 [], 0, container_id + " true")) as run:
             command = stage.disposable_mysql_command("fixture-name")
-        self.assertEqual(run.call_args_list[1].args[0][:4], ["docker", "--host", endpoint, "inspect"])
-        self.assertEqual(command[:4], ["docker", "--host", endpoint, "exec"])
+        discover.assert_called_once_with("docker")
+        self.assertEqual(run.call_args.args[0][:5], [*prefix, "container", "inspect"])
+        self.assertEqual(command[:4], [*prefix, "exec"])
         self.assertIn(container_id, command)
         self.assertNotIn("fixture-name", command)
+
+    def test_pinned_engine_reused_for_both_writes_and_lookup(self):
+        supplement = load("group25_fixture", "test-bootstrap-group25-stage.py")
+        with tempfile.TemporaryDirectory() as directory:
+            inspected, sources = supplement.synthetic_candidate(directory)
+        report = inspected[0]
+        expected_core = sum(report["catalogAudit"]["records"].values())
+        expected_group = report["group25Audit"]["records"]
+        prefix = ["podman", "--url", "unix:///tmp/fixture/podman.sock"]
+        container_id = "a" * 64
+        replies = [f"CATALOG_STAGED_DISABLED:1:{report['files']}:{expected_core}",
+                   f"GROUP25_STAGED_DISABLED:1:{len(sources)}:{expected_group}", "1"]
+        outputs = [value for receipt in replies for value in (container_id + " true", receipt)]
+        with patch.dict(os.environ, {"MYSQL_PWD": "fixture"}, clear=True), \
+             patch.object(stage.bootstrap_engine, "local_engine", side_effect=AssertionError("rediscovery")), \
+             patch.object(stage.bootstrap_engine, "validated_mysql_command",
+                          wraps=stage.bootstrap_engine.validated_mysql_command) as validated, \
+             patch.object(subprocess, "run", side_effect=[subprocess.CompletedProcess([], 0, s) for s in outputs]) as run:
+            receipts = [
+                stage.persist("fixture", 91001, "v1", inspected, engine_prefix=prefix),
+                supplement.group_stage.persist("fixture", 91001, "v1", inspected, sources, engine_prefix=prefix),
+                lookup.verify("fixture", 91001, "v1", inspected, "定额目录.csv", 1, engine_prefix=prefix),
+            ]
+        self.assertEqual([r["candidateId"] for r in receipts], ["1"] * 3)
+        self.assertEqual(validated.call_args_list, [call("fixture", prefix, stage.DB)] * 3)
+        for request in run.call_args_list[::2]:
+            self.assertEqual(request.args[0][:5], [*prefix, "container", "inspect"])
+        for request in run.call_args_list[1::2]:
+            self.assertEqual(request.args[0][:7], [*prefix, "exec", "-i", "-e", "MYSQL_PWD"])
+            self.assertEqual(request.args[0][7], container_id)
 
     def test_full_sql(self):
         with tempfile.TemporaryDirectory() as d:

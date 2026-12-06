@@ -87,8 +87,8 @@ SELECT CONCAT('{STATUS}:',@cid,':',{len(entries)},':',{count});
     return count
 
 
-def persist(container, tenant, version, inspected, supplemental):
-    command = stage.disposable_mysql_command(container)
+def persist(container, tenant, version, inspected, supplemental, *, engine_prefix=None):
+    command = stage.disposable_mysql_command(container, engine_prefix=engine_prefix)
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as sql:
         count = generate(sql, inspected, supplemental, tenant, version)
         sql.seek(0)

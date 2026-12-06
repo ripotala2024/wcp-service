@@ -4,7 +4,6 @@ import argparse
 import csv
 import importlib.util
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -12,6 +11,7 @@ import sys
 import tempfile
 import zipfile
 
+import bootstrap_engine
 from bootstrap_catalog_audit import SPEC, rows
 
 spec = importlib.util.spec_from_file_location("bootstrap_preflight", Path(__file__).with_name("bootstrap-preflight.py"))
@@ -133,23 +133,13 @@ def generate(out, inspected, tenant, version):
     out.write(f"SELECT CONCAT('CATALOG_STAGED_DISABLED:',@cid,':',{report['files']},':',{core_count});\n")
     return core_count
 
-def disposable_mysql_command(container):
-    pre.need(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", container), "INVALID_CONTAINER")
-    pre.need(bool(os.getenv("MYSQL_PWD")) and not os.getenv("DOCKER_HOST") and not os.getenv("DOCKER_CONTEXT"), "LOCAL_MIGRATION_CREDENTIAL_REQUIRED")
-    context = subprocess.run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
-                             capture_output=True, timeout=15, check=True, text=True)
-    endpoint = context.stdout.strip()
-    pre.need(endpoint.startswith("unix:///"), "LOCAL_DOCKER_CONTEXT_REQUIRED")
-    docker = ["docker", "--host", endpoint]
-    check = subprocess.run([*docker, "inspect", "--format", '{{.Id}} {{index .Config.Labels "wcp.disposable"}}', container],
-                           capture_output=True, timeout=15, check=True, text=True)
-    parts = check.stdout.strip().split()
-    pre.need(len(parts) == 2 and re.fullmatch(r"[a-f0-9]{64}", parts[0]) and parts[1] == "true", "NON_DISPOSABLE_CONTAINER")
-    return [*docker, "exec", "-i", "-e", "MYSQL_PWD", parts[0], "mysql", "-uroot",
-            "--batch", "--skip-column-names", "--default-character-set=utf8mb4", DB]
+def disposable_mysql_command(container, *, engine_prefix=None):
+    if engine_prefix is None:
+        engine_prefix = bootstrap_engine.local_engine("docker")
+    return bootstrap_engine.validated_mysql_command(container, engine_prefix, DB)
 
-def persist(container, tenant, version, inspected):
-    command = disposable_mysql_command(container)
+def persist(container, tenant, version, inspected, *, engine_prefix=None):
+    command = disposable_mysql_command(container, engine_prefix=engine_prefix)
     # TemporaryFile is unlinked/private. No source payload/SQL or mysql stderr emitted.
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as sql:
         count = generate(sql, inspected, tenant, version)

@@ -8,13 +8,14 @@ import os
 from pathlib import Path
 import re
 import secrets
-import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import time
 import zipfile
+
+from bootstrap_engine import local_engine
 
 HERE = Path(__file__).resolve().parent
 
@@ -36,25 +37,34 @@ def run(args, *, data=None, timeout=30, check=True, env=None):
                           timeout=timeout, check=check, env=env)
 
 
-def local_docker():
-    need(not os.getenv("DOCKER_HOST") and not os.getenv("DOCKER_CONTEXT"), "LOCAL_DOCKER_REQUIRED")
-    need(shutil.which("docker"), "LOCAL_DOCKER_CLI_REQUIRED")
-    context = run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], check=False)
-    need(context.returncode == 0, "LOCAL_DOCKER_CONTEXT_REQUIRED")
-    endpoint = context.stdout.strip()
-    need(endpoint.startswith("unix:///"), "LOCAL_DOCKER_REQUIRED")
-    docker = ["docker", "--host", endpoint]
-    need(run([*docker, "info", "--format", "{{.ServerVersion}}"], check=False).returncode == 0,
-         "LOCAL_DOCKER_DAEMON_REQUIRED")
-    return docker
+def pinned_image(engine_prefix):
+    pin = (HERE.parent / "mysql-image.txt").read_text().strip()
+    need(re.fullmatch(r"mysql:8\.4@sha256:[0-9a-f]{64}", pin), "INVALID_MYSQL_PIN")
+    podman = engine_prefix[0] == "podman"
+    image = "docker.io/library/mysql@" + pin.partition("@")[2] if podman else pin
+    field = "{{.ID}}" if podman else "{{.Id}}"
+    cached = run([*engine_prefix, "image", "inspect", "--format", field, image], check=False)
+    if not cached.returncode:
+        image_id = cached.stdout.strip()
+    elif podman:
+        pulled = run([*engine_prefix, "pull", "--quiet", image], timeout=300, check=False)
+        need(pulled.returncode == 0, "PODMAN_PINNED_IMAGE_PULL_FAILED")
+        image_id = pulled.stdout.strip()
+    else:
+        run([*engine_prefix, "pull", image], timeout=300)
+        return image
+    if podman:
+        need(re.fullmatch(r"(?:sha256:)?[a-f0-9]{64}", image_id), "PODMAN_PINNED_IMAGE_ID_REQUIRED")
+        return image_id.rsplit(":", 1)[-1]
+    return image
 
 
-def wait_for_mysql(docker, cid):
+def wait_for_mysql(engine_prefix, cid):
     for _ in range(90):
         # The official entrypoint runs a socket-only temporary server during initialization.
-        pid1 = run([*docker, "exec", cid, "cat", "/proc/1/comm"], check=False)
+        pid1 = run([*engine_prefix, "exec", cid, "cat", "/proc/1/comm"], check=False)
         if pid1.stdout.strip() == "mysqld":
-            mysql = stage.disposable_mysql_command(cid)
+            mysql = stage.disposable_mysql_command(cid, engine_prefix=engine_prefix)
             result = run(mysql, data="SELECT VERSION();", check=False)
             if result.returncode == 0:
                 need(result.stdout.strip() == "8.4.13", "MYSQL_VERSION_MISMATCH")
@@ -64,49 +74,46 @@ def wait_for_mysql(docker, cid):
 
 
 class DisposalUnconfirmed(Exception):
-    """Carries only this run's non-secret Docker label."""
+    """Carries only this run's non-secret container label."""
 
 
-def remove_owned(docker, label):
-    owned = [*docker, "container", "ls", "-aq", "--no-trunc", "--filter", "label=" + label]
+def remove_owned(engine_prefix, label):
+    owned = [*engine_prefix, "container", "ls", "-aq", "--no-trunc", "--filter", "label=" + label]
     try:
         for container in run(owned).stdout.split():
             need(re.fullmatch(r"[0-9a-f]{64}", container), "INVALID_CONTAINER_ID")
-            run([*docker, "rm", "-fv", container], timeout=90)
+            run([*engine_prefix, "rm", "-fv", container], timeout=90)
         need(not run(owned).stdout.strip(), "DISPOSAL_FAILED")
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         raise DisposalUnconfirmed(label) from exc
 
 
-def rehearse(inspected, supplemental=None):
-    docker = local_docker()
-    image = (HERE.parent / "mysql-image.txt").read_text().strip()
-    need(re.fullmatch(r"mysql:8\.4@sha256:[0-9a-f]{64}", image), "INVALID_MYSQL_PIN")
-    if run([*docker, "image", "inspect", "--format", "{{.Id}}", image], check=False).returncode:
-        run([*docker, "pull", image], timeout=300)
+def rehearse(inspected, supplemental=None, *, engine="docker", machine=None):
+    engine_prefix = local_engine(engine, machine)
+    image = pinned_image(engine_prefix)
     label = "wcp.rehearsal=" + secrets.token_hex(16)
     os.environ["MYSQL_PWD"] = secrets.token_hex(32)
     create_env = dict(os.environ, MYSQL_ROOT_PASSWORD=os.environ["MYSQL_PWD"])
     # No host ports or bind mounts. DB files live in the container's temporary memory filesystem.
     try:
-        cid = run([*docker, "create", "--pull=never", "--network=none", "--log-driver=none",
+        cid = run([*engine_prefix, "create", "--pull=never", "--init=false", "--network=none", "--log-driver=none",
                    "--tmpfs", "/var/lib/mysql:rw,nosuid,nodev,size=1536m", "--label", "wcp.disposable=true",
                    "--label", label, "-e", "MYSQL_ROOT_PASSWORD", "-e", "MYSQL_DATABASE=" + stage.DB,
                    image, "--skip-networking"], env=create_env).stdout.strip()
         need(re.fullmatch(r"[a-f0-9]{64}", cid), "INVALID_CONTAINER_ID")
-        run([*docker, "start", cid])
-        mysql = wait_for_mysql(docker, cid)
+        run([*engine_prefix, "start", cid])
+        mysql = wait_for_mysql(engine_prefix, cid)
         run(mysql, data=(HERE / "bootstrap-staging-candidate.sql").read_text())
         tenant, version = 91001, "private-rehearsal-v1"
-        first = stage.persist(cid, tenant, version, inspected)
-        replay = stage.persist(cid, tenant, version, inspected)
+        first = stage.persist(cid, tenant, version, inspected, engine_prefix=engine_prefix)
+        replay = stage.persist(cid, tenant, version, inspected, engine_prefix=engine_prefix)
         need(first == replay, "REPLAY_MISMATCH")
         samples = 0
         counts = inspected[0]["catalogAudit"]["records"]
         for catalog, count in counts.items():
             if count:
                 for number in sorted({1, count}):
-                    receipt = lookup.verify(cid, tenant, version, inspected, catalog, number)
+                    receipt = lookup.verify(cid, tenant, version, inspected, catalog, number, engine_prefix=engine_prefix)
                     need(receipt["candidateId"] == first["candidateId"], "READBACK_ID_MISMATCH")
                     samples += 1
         result = dict(first, archiveSha256=inspected[0]["archiveSha256"], packageRecords=inspected[0]["records"],
@@ -114,19 +121,19 @@ def rehearse(inspected, supplemental=None):
         if supplemental is not None:
             import bootstrap_group25_stage
             run(mysql, data=(HERE / "bootstrap-group25-staging.sql").read_text())
-            group = bootstrap_group25_stage.persist(cid, tenant, version, inspected, supplemental)
+            group = bootstrap_group25_stage.persist(cid, tenant, version, inspected, supplemental, engine_prefix=engine_prefix)
             need(group["candidateId"] == first["candidateId"] and
                  group["manifestSha256"] == first["manifestSha256"], "GROUP_PARENT_MISMATCH")
             expected = inspected[0]["group25Audit"]
             need(group["fileCount"] == expected["files"] and group["recordCount"] == expected["records"],
                  "GROUP_COUNT_MISMATCH")
-            need(group == bootstrap_group25_stage.persist(cid, tenant, version, inspected, supplemental),
+            need(group == bootstrap_group25_stage.persist(cid, tenant, version, inspected, supplemental, engine_prefix=engine_prefix),
                  "GROUP_REPLAY_MISMATCH")
             result["group25"] = dict(group, replayMatched=True)
     finally:
         # Find only this invocation, including a create interrupted before its ID was returned.
-        remove_owned(docker, label)
-    return dict(result, disposableContainerRemoved=True)
+        remove_owned(engine_prefix, label)
+    return dict(result, engine=engine, disposableContainerRemoved=True)
 
 
 def main():
@@ -135,7 +142,11 @@ def main():
     mode.add_argument("--authorized-local-use", metavar="ZIP", type=Path)
     mode.add_argument("--synthetic-check", action="store_true", help="use only the generated regression fixture")
     parser.add_argument("--group25", action="store_true", help="also stage and replay the twelve supplement sources")
+    parser.add_argument("--engine", choices=("docker", "podman"), default="docker")
+    parser.add_argument("--podman-machine", help="local macOS Podman machine name (default: podman-machine-default)")
     opts = parser.parse_args()
+    if opts.podman_machine and opts.engine != "podman":
+        parser.error("--podman-machine requires --engine podman")
     try:
         supplemental = None
         if opts.synthetic_check:
@@ -156,7 +167,7 @@ def main():
             source = "PINNED_PRIVATE_ZIP"
         need(inspected[0]["status"] == "PREFLIGHT_PASS" and
              inspected[0]["catalogAudit"]["status"] == "CATALOG_RELATION_PASS", "SOURCE_RELATION_BLOCKED")
-        result = rehearse(inspected, supplemental)
+        result = rehearse(inspected, supplemental, engine=opts.engine, machine=opts.podman_machine)
         print(json.dumps(dict(result, source=source), sort_keys=True))
     except DisposalUnconfirmed as exc:
         print(json.dumps({"status": "BLOCKED", "code": "DISPOSAL_UNCONFIRMED", "containerLabel": str(exc)}),

@@ -12,7 +12,7 @@ The disposable smoke also creates a full-scale authored catalog with 97,866 reco
 
 Synthetic checks: `python3 backend/host/tools/test-bootstrap-stage.py`; real disposable DB smoke runs inside the existing foundation runtime script.
 
-## 私有环境一键演练
+## 私有环境一键演练（Docker）
 
 在有本地 Docker 的专用开发机上，从 wcp-service 仓库根目录执行。参数是从 wcp-docs 草稿分支取得的候选 ZIP 本地路径。需要 Python 3.9+、Docker 的本地 Unix socket 和足够内存供 MySQL 临时数据目录使用。首次运行会拉取仓库固定的 MySQL 8.4 镜像。
 
@@ -31,6 +31,19 @@ python3 backend/host/tools/bootstrap-catalog-lookup.py /private/path/candidate.z
 ```
 
 清理回执为 `DISPOSAL_UNCONFIRMED` 时，`containerLabel` 标识本次容器；恢复与本地 Docker 的连接后可按这个标签核实是否有遗留实例。
+
+## 在 Mac 的 Podman Machine 上演练
+
+在宿主 Mac 终端使用原生 Podman CLI。先用 `podman machine list` 确认本机 VM 名称和运行状态。如该机已停止，可用 `podman machine start <名称>` 启动。以下从服务仓库根目录执行，`ZIP` 为已验过的真实包绝对路径。
+
+```sh
+python3 backend/host/tools/bootstrap-rehearse.py --engine podman \
+  --podman-machine "$MACHINE" --authorized-local-use "$ZIP" --group25
+```
+
+`MACHINE` 取列表中的本机名称。使用默认名称 `podman-machine-default` 时可以省略 `--podman-machine`。脚本从这台 VM 的 inspect 结果取本地 Unix socket，在同一端点通过 `podman` 拉取固定摘要的 MySQL 镜像，创建隔离容器、执行暂存/重放、核对来源并清理。Mac 上现有 `docker` 命令、软链接及默认 context 可以继续使用原有配置。运行命令的 shell 应使用本机配置；如果有显式远程连接覆盖，先确认所选 VM，再仅在此命令的子 shell 中清除对应变量。
+
+成功回执含 `engine=podman`、`source=PINNED_PRIVATE_ZIP`、两层回读和重放计数以及 `disposableContainerRemoved=true`。Linux 原生 Podman 的自动化演练使用本地 API 服务及合成包；macOS 的真实包以本机回执为准。
 
 ## 船机台班组成的来源核对
 

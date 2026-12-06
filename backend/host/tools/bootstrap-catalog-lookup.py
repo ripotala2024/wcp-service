@@ -55,9 +55,10 @@ COMMIT;
 """
 
 
-def verify(container, tenant, version, inspected, catalog_name, record_no):
+def verify(container, tenant, version, inspected, catalog_name, record_no, *, engine_prefix=None):
     query = lookup_query(inspected, tenant, version, catalog_name, record_no)
-    result = subprocess.run(stage.disposable_mysql_command(container), input=query, text=True,
+    command = stage.disposable_mysql_command(container, engine_prefix=engine_prefix)
+    result = subprocess.run(command, input=query, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
     candidate_id = result.stdout.strip()
     stage.pre.need(result.returncode == 0 and re.fullmatch(r"[1-9][0-9]*", candidate_id),
