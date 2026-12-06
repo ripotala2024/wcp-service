@@ -18,7 +18,7 @@ bash backend/host/verify-dev-runtime.sh /tmp/wcp-jeecg
 
 正常顺序：系统 SQL 初始化 → 独立执行 `MYSQL_PWD` 环境变量下的 `bash backend/host/migrate-dev.sh <mysql-container>`（仅 disposable development DB）→ 设置 start-dev.sh 要求的 WCP_APP_PASSWORD、WCP_SIGNATURE_SECRET、WCP_MYSQL_PORT、WCP_REDIS_PORT、WCP_HTTP_PORT、WCP_UPLOAD_DIR → `bash backend/host/start-dev.sh <jar>` → SIGTERM 停止。凭据不写入仓库，启动脚本不将密码放在 java argv。上述临时迁移使用单操作者和 MySQL root；正式升级需要独立迁移账号、并发控制、最小运行账号权限和备份恢复门禁。不要在真实库使用实验脚本。
 
-V001—V008 顺序建立项目/授权、单位工程/合成配置、标准与独立套额、输入价率版本、计算冻结与结果、只读参考快照及单位工程编辑租约。V003/V004 只初始化研发合成配置和数据，真实参考配置不可采用或核价；不初始化客户或真实工程。wcp_schema_migration 记录版本和 SHA-256，同版本重复执行检查摘要与必要列；摘要不一致失败。MySQL DDL 隐式提交，若表已创建而回执未写入，重试必须失败，先核查并恢复临时库，不用 IF NOT EXISTS 掩盖半迁移。此非完整迁移框架或生产迁移验收。
+V001—V008 顺序建立项目/授权、单位工程/合成配置、标准与独立套额、输入价率版本、计算冻结与结果、只读参考快照及单位工程编辑租约。V009–V013 继续建立冻结项目汇总、参考来源/费率及个人运行归档（V013 冻结来源率原字节并保留 V012 旧行）；当前全链 V001–V013。V003/V004 只初始化研发合成配置和数据，真实参考配置不可采用或核价；不初始化客户或真实工程。wcp_schema_migration 记录版本和 SHA-256，同版本重复执行检查摘要与必要列；摘要不一致失败。MySQL DDL 隐式提交，若表已创建而回执未写入，重试必须失败，先核查并恢复临时库，不用 IF NOT EXISTS 掩盖半迁移。此非完整迁移框架或生产迁移验收。
 
 ## 健康契约
 
@@ -123,3 +123,56 @@ node backend/host/tools/source-reference-evidence.mjs verify /authorized/evidenc
 已留存的 V012/V013 本人历史记录支持 GET `/api/v1/standards/REF-COASTAL-BUDGET-01/ordinary-reference-runs/{id}/reference-report.xlsx`。固定版本 WCP-ORDINARY-REFERENCE-XLSX-1，七个表含冻结运行/指纹、资源与明确排除伪行、16费项、实际选择来源、节点/依赖/表达式。只读冻结记录，不重算、不查现行源、不正式出具；金额/数量/百分数/标识均精确文本，避免Excel公式和二进制数值转换。客户端核对运行及回执、实际文件SHA256/格式版本；文件名明确reference-only。行业单价、正式报表及独立专项/设备输出未提供。普通CI以独立Python实际OOXML全量回读与授权测试验证，不构成Excel/Office完整视觉或G05验收。
 
 工作台下载在本人历史区执行，验证实际报表SHA256/长度/运行/回执/版本后才保存。授权来源验证可将实际下载工作簿加入私有证据 WCP-SOURCE-REFERENCE-EVIDENCE-2（原版本1仍可读取）；离线重验调用独立Python解析实际OOXML并与原冻结记录全行匹配，明确 referenceReportCaptured 与 officialReportProduced=false。真实证据不上传普通CI，正式 G05 报表仍缺。
+
+## 固定候选复现清单（2026-12-06，隔离研发）
+
+以 `309b0596bef7566847e595f52c89fa7216826767` 为已通过双轮的历史候选；[固定历史证据](../../docs/architecture/wcp/evidence/verification-309b059.json)。复验后续分支必须替换成待验证40位SHA，不继承历史PASS。专用 Linux（实际 CI ubuntu-24.04），Git、Bash、Temurin 21、Maven、Python 3、curl、OpenSSL、Docker daemon、Nginx、Node 22.16.0/npm 10.9.2；Playwright 1.56.1 使用其 Chromium。固定宿主源码与镜像见上文。CI runner、JDK/Maven patch及全传递依赖尚未完全固定，非位级可重复生产镜像。普通回放严禁真实数据、已有业务Docker daemon或外部网络入口；脚本会创建并销毁测试资源，不是持续部署服务。
+
+在授权专用一次性 runner 从已检出的 WCP 仓库执行（先确认无已有服务、端口占用或同名测试容器；MySQL/Redis 127.0.0.1:13306/16379，宿主18080、受限Nginx18081、Vite4173；不删除已有资源来腾端口）：
+
+```sh
+set -euo pipefail
+umask 077
+candidate=309b0596bef7566847e595f52c89fa7216826767
+test -z "$(git status --porcelain)"
+git checkout --detach "$candidate"
+test "$(git rev-parse HEAD)" = "$candidate"
+test "$(node -v)" = v22.16.0
+test "$(npm -v)" = 10.9.2
+for cmd in git java mvn python3 curl openssl docker nginx node npm; do command -v "$cmd"; done
+docker info >/dev/null
+if docker container inspect wcp-mvp-mysql >/dev/null 2>&1 || docker container inspect wcp-mvp-redis >/dev/null 2>&1; then
+  echo 'Use an empty dedicated runner; existing WCP containers found' >&2
+  exit 1
+fi
+work=$(mktemp -d)
+git clone https://github.com/jeecgboot/JeecgBoot.git "$work/upstream"
+git -C "$work/upstream" checkout --detach 49c29032e18df784f1a75123d90647bc8f74cedb
+bash backend/host/build.sh "$work/upstream"
+npm ci --prefix frontend --no-audit --no-fund
+npm run build --prefix frontend
+npm install --prefix "$work/browser" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+node "$work/browser/node_modules/playwright/cli.js" install --with-deps chromium
+export WCP_PLAYWRIGHT_MODULE="$work/browser/node_modules/playwright"
+unset WCP_VERIFY_PINNED_REFERENCE WCP_AUTHORIZED_REFERENCE_DIR WCP_AUTHORIZED_RATE_SCENARIO WCP_AUTHORIZED_RATE_EVIDENCE_DIR
+mkdir "$work/visual"
+export WCP_VISUAL_DIR="$work/visual"
+bash backend/host/verify-dev-runtime.sh "$work/upstream" 2>&1 | tee "$work/runtime.log"
+node backend/host/tools/visual-evidence.mjs collect "$WCP_VISUAL_DIR"
+node backend/host/tools/visual-evidence.mjs verify "$WCP_VISUAL_DIR" "$candidate" "$candidate"
+```
+
+独立内核/表达式/原版Harness检查：`bash backend/calculation-core/check.sh`、`bash backend/expression-reference/check.sh`、`bash backend/host/verify-mvp-contract.sh --pinned-validator`、`node backend/host/tools/check-pinned-evidence.mjs`。实际CI还执行G05、参考映射及视觉清单等作者机制测试，完整命令以固定候选的两个工作流为准。保留真实候选/checkout SHA、退出状态、原始日志、实际环境版本、截图摘要（仅合成图）；期待 SYNTHETIC_FIRST_LOOP_PASS、STOP_CONFIRMED PASS、DISPOSABLE_STORAGE_REMOVED PASS、27 captures/15 of 17 partial states，四组真实源仍NOT_RUN。任一缺失，保留失败；不能仅凭构建通过认定运行成功。脚本停止后页面不会继续服务。不得上传原始凭据/HTTP响应/数据库卷；确认路径及授权后清理本次工作目录，不全局prune。上述组合说明从已跑CI步骤归纳，尚未独立本地复跑。
+
+### 真实源执行与验收分界
+
+普通运行完成后，另开专用授权runner，重复固定代码、上游构建及工具链准备。用仓库外原文件目录与授权实际场景，禁用合成截图，不向普通CI上传文件；不打开shell追踪，不在不受信环境留完整日志。逐项核对原始固定blob及授权范围（当前发布目录16个pin元数据均匹配，不是实际字节验收）。必须提供实际场景才可能闭合全部四组；只提供源目录不足以闭合第四组。
+
+| 必须实际出现的原生标记 | 范围 |
+| --- | --- |
+| WCP-REFERENCE REAL_PINNED_STORAGE_AND_HTTP PASS | 原生定额固定参考持久化与授权HTTP |
+| WCP-RATE-REFERENCE REAL_PINNED_STORAGE_AND_HTTP PASS | 固定费率投影与授权HTTP |
+| WCP-ORDINARY-REFERENCE REAL_PINNED_SOURCE_TO_REFERENCE_FEES PASS | 真实源到普通参考费项 |
+| WCP-ORDINARY-RATE-BOUND REAL_PINNED_SOURCE_ARCHIVE_REPLAY PASS | 实际适用场景来源率留存/重放 |
+
+全部四组、命令退出0、停止及清理均观察到方可写本次真实参考纵切通过；G05正式验收另按 [g05-intake.md](../../docs/architecture/wcp/g05-intake.md) 执行，须有独立期望及实际正式输出。持续多人试用部署另核定账号与租约策略、最小权限、Redis认证、TLS/入口、备份恢复、迁移、数据许可/审计、安全与容量；当前脚本只绑定loopback且销毁卷，无生产部署批准。

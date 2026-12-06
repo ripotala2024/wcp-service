@@ -1242,3 +1242,39 @@ Git compare f0e20d40e6f3ed03cc064513b80ab22eeceb6db4 相对前实施 3f6904a9dc7
 从GitHub授权连接器实际下载 fa02391 / run47598227575 artifact15966028150 ZIP（3369714字节），本地独立SHA256与原artifact一致；Python zipfile/hashlib/Pillow 对55个唯一文件（27 PNG + 27 sidecar + manifest）逐文件核对集合、PNG字节数、SHA256、实际解码尺寸、对应sidecar身份/锚点/原型状态；全部匹配固定candidate/checkout fa02391376b961d8daaba6de0f5529e668535184、run47598227575 attempt1、Chromium141.0.7390.37、批准静态原型blob ff6d2e1cef2f7ee328ce49a1d1521a385f90d329。已查看27图接触表及项目列表原尺寸：主要差距为项目列表上部操作占高及raw枚举、专业造价书欠正式业务金额列/费率与报表工作区尚非完整原型；现有截图体现真实研发候选而非正式造价。禁止以截图文件完整性或此初步候选图目视检查替代独立运行原型对照、屏幕阅读器/OS输入法/Office或行业验收，EV-MVP01-VISUAL仍NOT_RUN。未捕获STATE-project-report-invalid（完整项目费用有效性未建模）、STATE-basedata-rejected（真实授权导入契约/权限未核定），不强行补假状态。
 
 纳入§112/113已验证代码：以 558e60bfa5a942ab8f9332101aee7405ad490898 为唯一父，明确预备共同祖先 474c0436ceb03e996c123799702e40abb41cd78e，对7个非说明文件逐项核对共同祖先与实施当前同一blob（新增文件确认不存在），直接引用已验证Git blob；保留全部历史证据及说明，追加本轮验证记录、前实施证据索引及原版历史校验。组合候选必须自身四工作流复测，不能继承预备PASS。下一阶段优先收敛真实沿海样本与固定原型实际比较、首链 AC-01–15 适用证据缺口和可重复真实运行说明，避免继续扩张合成演示掩盖行业门禁。真实授权标准源、独立G05与行业适用/精度/报表映射、OQ-11导入启用权限、共享方案及独立审查/生产信任未解决；无授权数据不跑真实源或G05。D-041不变、AD-002 PROPOSED、PR #2 Draft不合并。
+
+### 115. 严格汇总回执组合实际双轮验证（2026-12-06）
+
+固定 `309b0596bef7566847e595f52c89fa7216826767`，PR #2 Draft，实际分支HEAD一致；Foundation [Push 47599750511](https://github.com/ripotala2024/wcp-service/actions/runs/47599750511) / [PR 47599754811](https://github.com/ripotala2024/wcp-service/actions/runs/47599754811) 及 Expression [Push 47599750504](https://github.com/ripotala2024/wcp-service/actions/runs/47599750504) / [PR 47599754798](https://github.com/ripotala2024/wcp-service/actions/runs/47599754798) 全部 completed/success，读取全部八个 job 原始日志。Core 145925004863/145925017762 各253 JDK-only、21 Node、14+6+13 Python，原版历史证据/阻断/过期回归至558e60b；frontend 145925004692/145925017818 锁文件构建、严格应用与固定152条vendor声明例外；Expression 145925004646/145925017485 各5017 Java/15 Node。Host 145925004835/145925017667 各739 HTTP/集成、175 Chromium（项目汇总26），新增范围核对取消无请求及回焦、重复候选、错误精确总计、错误冻结scope摘要保留意图并原样重试、历史明细头错配均PASS；V001–V013（既有V012行升级）、实际数据库数量、依赖恢复、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS、DISPOSABLE_STORAGE_REMOVED。PR真实checkout `cecb0eae8cb3ba6327bd1257b83823ab69deefa1`，不可混同分支候选。
+
+两轮截图均27 captures/15 of 17 partial states，固定 [Push artifact 15967315242](https://github.com/ripotala2024/wcp-service/actions/runs/47599750511/artifacts/15967315242) SHA256 f9722bea6f7ed05dbf84bc872f30c376d8bc619d6d8961097602470e868f4913；[PR artifact 15966587267](https://github.com/ripotala2024/wcp-service/actions/runs/47599754811/artifacts/15966587267) SHA256 69720beb6514b704d7f7e78e27c4c46e89d43355c50b3631ed4218657de7e921。已核对原始日志及artifact元数据，未独立下载该候选截图或运行原型；§114前候选目视证据不可继承为正式视觉验收。四个真实授权源组明确NOT_RUN。归档 [verification-309b059.json](evidence/verification-309b059.json) 并加入原版历史回归；新归档提交自身仍需CI。
+
+### 116. 首链验收收敛、真实源与运行交接（2026-12-06）
+
+以§9不变的AC为准，映射固定309b059双轮原始宿主日志及§115证据，不把作者测试计数视为业务验收。PASS（限定）只表示所述合成/基本授权/隔离运行条件实际观察；PARTIAL/BLOCKED不得在正式dev-verify改写为PASS。
+
+| AC | 研发证据状态 | 已观察及尚缺项 |
+| --- | --- | --- |
+| AC-01 | PASS（合成首链） | project/section/item HTTP、项目列表13与工作台54、实际重开及固定配置目录；真实行业工程不在限定PASS内。 |
+| AC-02 | PASS（合成首链） | 独立套额身份、数量与资源及回执重放，原item/input/工作台与实际DB计数；真实标准采用仍禁用。 |
+| AC-03 | PARTIAL | 86组计算、双价格/普通取费参考、来源回放与参考七表的合成验证；缺授权原生真实源、行业适用采用/价格、精度、正式子目/单位工程结果。 |
+| AC-04 | PASS（合成首链） | 工程量/价格改变后失效、重新核价与修订绑定，旧结果拒绝用于当前报表。 |
+| AC-05 | PASS（合成首链） | 零率和未计取明确区分、冻结基数与结果；实际沿海费态和优先级须核定。 |
+| AC-06 | PARTIAL | 缺量/价/率、纯内核缺耗量和失败保留，缺真实标准包导入缺项诊断及管理权限（OQ-11）；不得靠默认零。 |
+| AC-07 | PASS（合成首链） | FAILED-REOPEN-LATE 16组含真实浏览器失败后重开与历史成功保留。 |
+| AC-08 | PASS（合成首链） | 计算历史与追踪、改价后重开，冻结汇总及参考运行/报表独立回读。 |
+| AC-09 | PASS（合成首链） | 项目/工程/套额/输入/计算命令幂等、异内容冲突及真实并发回执；新命令产生独立实例。 |
+| AC-10 | PASS（合成首链） | 409、保留草稿/原命令及人工冲突恢复、真实租约56组，不静默覆盖。 |
+| AC-11 | PARTIAL | LOCK-RACE 36、FAILED-REOPEN-LATE 16与旧修订/历史、冻结回执重试通过。同步锁与响应延迟不冒充独立异步执行/发布晚到；明确调度契约后补对应并发试验。 |
+| AC-12 | PASS（合成首链） | DRAFT 16、AUTOSAVE 16、断网/丢响应/重登/按账号隔离及原命令恢复；OS输入法与辅助技术非本状态通过。 |
+| AC-13 | PASS（基本授权范围） | 未登录、跨企业、同企业未授权、撤权、历史/追踪及写入/重放拒绝；不替代完整生产信任、共享权限与审计专项。 |
+| AC-14 | BLOCKED | G-05沿海预算真实项目、独立期望、实际地区/距离/专业适用、正式单价及报表映射尚未核定。参考结果和作者夹具不可补写黄金数据。 |
+| AC-15 | PASS（隔离研发运行） | 两轮实际干净检出、构建、V001–V013首次/重复迁移、缺依赖/配置503与恢复200、停止和清理；复现说明见[宿主README](../../../backend/host/README.md)。独立本地复跑、持久化试用部署/生产安全仍未验。 |
+
+合计：11项限定PASS、3项PARTIAL、1项BLOCKED。此为证据覆盖盘点，不是dev-verify放行。
+
+**真实源准备。** 读取固定 wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc 发布目录元数据，reference-import.mjs 的5个原CSV blob SHA及 coastal-fee-source-audit.mjs 的11个CSV blob SHA与声明字节数全部匹配（16/16）；未下载CSV正文、执行实际导入/费用计算或传入普通CI。源存在、许可、实际字节与来源可采用是不同判断。目录中还有四个不同非空工程数据库blob（部分路径重复同blob）；固定《19-计算验收样例与黄金数据目录》仍明确G-05尚未建立，不能把既有内河样例或文件名认作沿海预算金标。后续只在授权隔离runner对冻结副本运行g05-intake.py inventory；优先找到实际沿海预算普通子目，否则由客户授权编制人员独立保存旧程序工程及结果。按[g05-intake.md](g05-intake.md)核定独立期望、适用/地区/距离/精度/报表、独立来源映射后执行；当前四组真实原生NOT_RUN、G05 BLOCKED。
+
+**视觉准备。** 固定源git tree核实 index.html blob 53a8ec81f9bb991b05afc16e5863c369a494d6df（1251160字节）。实际原型比较仍缺授权本地原件及可同时运行的候选；本次本地Git访问因DNS失败，未执行原型。沿用[visual-contract.md](../../prototypes/wcp/visual-contract.md)九页面17状态和固定候选实际截图，逐态记录共同1440px视口及实际动作、作用域、布局、缺失内容、焦点与可访问性。STATE-project-report-invalid和STATE-basedata-rejected保持NOT_CAPTURED，分别等待实际项目费用有效性、OQ-11导入权限/契约，不制造假状态。原型seed和固定HTML不能作为正式业务逻辑或黄金输出。
+
+下一阶段优先取得授权隔离执行环境、实际G05旧工程/审批/独立期望，执行真实参考与原型差异对照；在明确OQ-11、OQ-17/19及AC-11调度契约前不擅自启用导入、共享或异步发布。继续保持D-041、AD-002 PROPOSED、独立评审、生产信任及正式报表门禁；PR #2不转ready、不合并主干。
