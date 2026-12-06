@@ -41,6 +41,8 @@ function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectQuery,setProjectQuery]=useState('');
   const [expandedProject,setExpandedProject]=useState<string|null>(null);
+  // The inspection pane contains only an explicitly selected, already authorized list row.
+  const [inspectionId,setInspectionId]=useState<string|null>(null);
   const [stageFilter,setStageFilter]=useState('');
   const [projectSort,setProjectSort]=useState<ProjectSort>('server');
   const searchInput=useRef<HTMLInputElement>(null);
@@ -50,13 +52,13 @@ function App() {
   if(projectSort!=='server')visibleProjects.sort((a,b)=>(projectSort==='name-asc'?1:-1)*projectNameCollator.compare(a.name,b.name));
   const projectFiltersActive=projectQuery!==''||stageFilter!==''||projectSort!=='server';
   function resetProjectFilters(focus=false){
-    setProjectQuery('');setStageFilter('');setProjectSort('server');setExpandedProject(null);
+    setProjectQuery('');setStageFilter('');setProjectSort('server');setExpandedProject(null);setInspectionId(null);
     if(focus)searchInput.current?.focus();
   }
   const [selected, setSelected] = useState<Project | null>(null);
   const [initialSectionId,setInitialSectionId]=useState<string|null>(null);
   function openProject(p:Project,sectionId:string|null=null){
-    setExpandedProject(null);setInitialSectionId(sectionId);setSelected(p);
+    setExpandedProject(null);setInspectionId(null);setInitialSectionId(sectionId);setSelected(p);
   }
   const [summaryProject,setSummaryProject]=useState<Project|null>(null);
   const [associatedProject,setAssociatedProject]=useState<Project|null>(null);
@@ -86,7 +88,7 @@ function App() {
     return { 'Content-Type': 'application/json', 'X-Access-Token': s.token, 'X-Tenant-Id': s.tenant, 'X-Version': 'v3' };
   }
   async function read(s: { token: string; tenant: string }) {
-    setExpandedProject(null);
+    setExpandedProject(null);setInspectionId(null);
     const rows = await request<Project[]>('/api/v1/projects', { headers: headers(s) });
     setProjects(rows);
     // Available stages come only from the authorized returned list.
@@ -130,6 +132,7 @@ function App() {
 
   const panelOpen=selected!==null||summaryProject!==null||associatedProject!==null||baseDataOpen||rateReferenceOpen||ordinaryReferenceOpen;
   const filterDisabled=busy||panelOpen;
+  const inspectedProject=panelOpen?null:visibleProjects.find(p=>p.id===inspectionId)??null;
   return <main className="app-shell">
     <h1>WCP 水运工程造价</h1>
     <p>开发验证 · 合成计价规则，不可作为实际行业造价出具</p>
@@ -163,24 +166,25 @@ function App() {
       <section aria-label="项目列表筛选及结果" className="project-list-panel">
         <div className="project-list-filters">
           <label>搜索项目名称 <input ref={searchInput} type="search" maxLength={200} value={projectQuery}
-            disabled={filterDisabled} onChange={e=>{setExpandedProject(null);setProjectQuery(e.target.value);}} /></label>
-          <label>项目阶段 <select aria-label="项目阶段" value={stageFilter} disabled={filterDisabled} onChange={e=>{setExpandedProject(null);setStageFilter(e.target.value);}}>
+            disabled={filterDisabled} onChange={e=>{setExpandedProject(null);setInspectionId(null);setProjectQuery(e.target.value);}} /></label>
+          <label>项目阶段 <select aria-label="项目阶段" value={stageFilter} disabled={filterDisabled} onChange={e=>{setExpandedProject(null);setInspectionId(null);setStageFilter(e.target.value);}}>
             <option value="">全部已读取阶段</option>{stageOptions.map(stage=><option key={stage} value={stage}>{stageName(stage)}</option>)}
           </select></label>
-          <label>项目排序 <select aria-label="项目排序" value={projectSort} disabled={filterDisabled} onChange={e=>{setExpandedProject(null);setProjectSort(e.target.value as ProjectSort);}}>
+          <label>项目排序 <select aria-label="项目排序" value={projectSort} disabled={filterDisabled} onChange={e=>{setExpandedProject(null);setInspectionId(null);setProjectSort(e.target.value as ProjectSort);}}>
             <option value="server">原列表顺序</option><option value="name-asc">名称升序</option><option value="name-desc">名称降序</option>
           </select></label>
           <button type="button" disabled={filterDisabled||!projectFiltersActive} onClick={()=>resetProjectFilters(true)}>清除筛选</button>
           <span data-testid="project-list-count" aria-live="polite">显示 {visibleProjects.length} / {projects.length} 个项目</span>
         </div>
-        <div className="project-list-table"><table aria-label="已授权项目列表"><thead><tr>
+        <div className="project-dock-layout">
+        <div className="project-dock-list"><div className="project-list-table"><table aria-label="已授权项目列表"><thead><tr>
           <th scope="col">项目名称</th><th scope="col">阶段</th><th scope="col">修订</th><th scope="col">状态</th><th scope="col">操作</th>
         </tr></thead>
           <tbody>{visibleProjects.map(p => {
             const expanded=!filterDisabled&&expandedProject===p.id;
-            return <Fragment key={p.id}><tr><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td>
+            return <Fragment key={p.id}><tr className={inspectedProject?.id===p.id?'inspected-project-row':undefined}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td>
               <button type="button" aria-expanded={expanded} aria-controls={expanded?'project-sections-'+p.id:undefined}
-                aria-label={(expanded?'折叠':'展开')+'单位工程 '+p.name} disabled={filterDisabled} onClick={()=>setExpandedProject(expanded?null:p.id)}>{expanded?'折叠单位工程':'展开单位工程'}</button> <button disabled={filterDisabled} onClick={()=>openProject(p)}>打开项目</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setSummaryProject(p);}}>项目工程费汇总</button> <button type="button" aria-label={'关联文件 '+p.name} disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setAssociatedProject(p);}}>关联文件</button>
+                aria-label={(expanded?'折叠':'展开')+'单位工程 '+p.name} disabled={filterDisabled} onClick={()=>{setInspectionId(p.id);setExpandedProject(expanded?null:p.id);}}>{expanded?'折叠单位工程':'展开单位工程'}</button> <button type="button" aria-label={'查看项目属性 '+p.name} aria-pressed={inspectedProject?.id===p.id} disabled={filterDisabled} onClick={()=>setInspectionId(p.id)}>属性</button> <button disabled={filterDisabled} onClick={()=>openProject(p)}>打开项目</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setSummaryProject(p);}}>项目工程费汇总</button> <button type="button" aria-label={'关联文件 '+p.name} disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setAssociatedProject(p);}}>关联文件</button>
             </td></tr>{expanded&&<tr className="project-section-expanded"><td colSpan={5}>
               <ProjectSectionsDisclosure key={session.tenant+':'+session.userId+':'+p.id} project={p} tenantId={session.tenant}
                 headers={headers(session)} disabled={filterDisabled} onOpen={id=>openProject(p,id)}/>
@@ -188,6 +192,16 @@ function App() {
           })}</tbody>
         </table></div>
         {visibleProjects.length===0&&<p className="empty-grid" data-testid="project-list-empty" role="status">{projects.length===0?'暂无可访问项目。可按权限创建预算项目或重新读取。':'没有找到项目，请清除筛选或新建项目。'}</p>}
+        </div>
+        <aside className="project-inspection" aria-label="项目属性">
+          <header><strong>项目属性</strong><small>只读 · 已授权快照</small></header>
+          {inspectedProject?<div data-testid="project-inspection">
+            <h3>{inspectedProject.name}</h3>
+            <dl><dt>计价阶段</dt><dd>{stageName(inspectedProject.stage)}</dd><dt>修订</dt><dd>{inspectedProject.revision}</dd><dt>状态</dt><dd>{inspectedProject.status}</dd><dt>所属企业</dt><dd>{session.tenant}</dd></dl>
+            <p className="inspection-note">仅显示项目列表实际返回的属性。工程数量、工程费及配置须进入相应页面重新授权读取；此处不推算金额。</p>
+          </div>:<p className="empty-grid" data-testid="project-inspection-empty">选择项目属性或展开单位工程，查看当前项目的已授权信息。</p>}
+        </aside>
+        </div>
         <small>仅筛选本次已授权并读取的项目；不查询其他企业或扩大访问范围。</small>
       </section>
       {baseDataOpen&&<BaseDataPanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setBaseDataOpen(false)}/>}

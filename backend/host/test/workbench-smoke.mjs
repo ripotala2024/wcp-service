@@ -269,10 +269,15 @@ try {
     const panes=Array.from(document.querySelectorAll('.drawer-grid .drawer-pane'),el=>el.getBoundingClientRect());
     if(!sheet||!library||panes.length!==3)return false;
     if(document.documentElement.scrollWidth>document.documentElement.clientWidth+1)return false;
+    const drawer=document.querySelector('.item-drawer')?.getBoundingClientRect();
+    if(!drawer)return false;
     return stacked
-      ?library.top>=sheet.bottom-1&&panes[1].top>=panes[0].bottom-1&&panes[2].top>=panes[1].bottom-1
+      ?library.top>=sheet.bottom-1&&drawer.top>=library.bottom-1&&panes[1].top>=panes[0].bottom-1&&panes[2].top>=panes[1].bottom-1
       :library.left>=sheet.right-1&&Math.abs(library.top-sheet.top)<2&&
-        panes[1].left>=panes[0].right-1&&panes[2].left>=panes[1].right-1&&Math.abs(panes[2].top-panes[0].top)<2;
+        Math.abs(drawer.left-sheet.left)<2&&Math.abs(drawer.width-sheet.width)<2&&drawer.top>=sheet.bottom-1&&
+        panes[1].left>=panes[0].right-1&&Math.abs(panes[1].top-panes[0].top)<2&&
+        panes[2].top>=Math.max(panes[0].bottom,panes[1].bottom)-1&&Math.abs(panes[2].left-panes[0].left)<2&&
+        Math.abs(panes[2].right-panes[1].right)<2;
   };
   await page.waitForFunction(layoutOk,false);
   await page.setViewportSize({width:1280,height:900});await page.waitForFunction(layoutOk,false);
@@ -411,8 +416,15 @@ try {
   await xs.waitFor();assert.equal(await xs.getByTestId('xs-reference-result').count(),0);
   pass('XS_BROWSER_PARAMETER_AND_ITEM_RESET');
   await page.getByRole('button',{name:'可访问表格',exact:true}).click();
-  await page.getByRole('button',{name:'工料机单价',exact:true}).click();await screenshot('resource-price-1440');
+  await page.getByRole('button',{name:'工料机单价',exact:true}).click();
+  assert.equal(await page.locator('.workspace-grid .quota-library').count(),0);
+  assert.equal(await page.locator('.workspace-grid .item-drawer').count(),0);
+  await page.waitForFunction(()=>{const a=document.querySelector('.workspace-grid')?.getBoundingClientRect(),b=document.querySelector('.workspace-grid .sheet')?.getBoundingClientRect();return !!a&&!!b&&Math.abs(a.width-b.width)<2;});
+  await screenshot('resource-price-1440');
   await page.getByRole('button',{name:'施工取费',exact:true}).click();
+  assert.equal(await page.locator('.workspace-grid .quota-library').count(),0);
+  assert.equal(await page.locator('.workspace-grid .item-drawer').count(),0);
+  pass('NON_BOOK_SCOPE_USES_FULL_SHEET_WITHOUT_QUOTA_LIBRARY');
   const activeTab=page.getByRole('button',{name:'施工取费',exact:true});await activeTab.hover();
   const colors=await activeTab.evaluate(el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}));
   assert.equal(colors.fg,'rgb(255, 255, 255)');assert.equal(colors.bg,'rgb(27, 80, 184)');
