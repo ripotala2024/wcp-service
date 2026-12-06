@@ -1,9 +1,10 @@
 import { XSReferencePreview } from './XSReferencePreview';
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { useConfirmation } from './ConfirmationDialog';
 import { ProfessionalBookGrid, ProfessionalPriceGrid, ProfessionalFeeGrid } from './ProfessionalBookGrid';
 import { ProfessionalBookTree } from './ProfessionalBookTree';
+import {isDecimalDraft,isOptionalDecimalDraft,isFractionDraft,DECIMAL_DRAFT_HINT,FRACTION_DRAFT_HINT} from './decimalDraft';
 import {draftKey,readJournal,writeJournal,validXs,xsFromChange,xsEqual,xsChange,xsText} from './localDraft';
 import {createJournalLease} from './journalLease';
 import {createServerEditLease} from './serverEditLease';
@@ -27,13 +28,11 @@ type Draft = { quantities: Record<string,string>; prices: Record<string,string>;
 type Pending = { kind: string; path: string; method: string; body: string };
 type Envelope<T> = { data?: T; error?: { code?: string; runId?: string } };
 const AUTO_SAVE_DELAY=1500;
-const decimal=/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/;
-const fraction=/^(?:0(?:\.\d{1,8})?|1(?:\.0{1,8})?)$/;
 function autoEligible(delta:Change[]) {
   return delta.length>0&&delta.length<=100&&delta.every(c=>
     c.type==='SET_XS'?(c.state==='ENABLED'?xsFromChange(c)!==null:c.state==='DISABLED'):
-    c.type==='SET_RATE'?(c.state==='ENABLED'?typeof c.value==='string'&&fraction.test(c.value):c.value===null):
-    c.value===null||(typeof c.value==='string'&&decimal.test(c.value)));
+    c.type==='SET_RATE'?(c.state==='ENABLED'?typeof c.value==='string'&&isFractionDraft(c.value):c.value===null):
+    c.value===null||(typeof c.value==='string'&&isDecimalDraft(c.value)));
 }
 function FrozenXsDetails({adjustments}:{adjustments:FrozenXs[]}){
   return <>{adjustments.length>0&&<section aria-label="冻结换算追溯"><h4>冻结换算追溯</h4>{adjustments.map(a=><div key={a.itemId}><p>{a.itemId} · {a.ruleVersion} · 采用修订 {a.adoptedRevision} · {xsText(a.factors)}</p>
@@ -106,6 +105,12 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   const running=useRef(false);
   const lastSaveAttempt=useRef(0);
   const workbenchRoot=useRef<HTMLElement>(null);
+  const decimalHintId=useId(),fractionHintId=useId(),resourceDescriptionPrefix=useId();
+  function draftFeedback(value:string,kind:'decimal'|'fraction'='decimal',enabled=true,contextId?:string){
+    const hint=kind==='fraction'?FRACTION_DRAFT_HINT:DECIMAL_DRAFT_HINT;
+    return {'data-draft-decimal':'true','aria-invalid':enabled&&!(kind==='fraction'?isFractionDraft(value):isOptionalDecimalDraft(value)),
+      'aria-describedby':[contextId,kind==='fraction'?fractionHintId:decimalHintId].filter(Boolean).join(' '),title:hint};
+  }
   function endComposition(target:EventTarget|null,interrupted=false){
     if(!compositionTarget.current||compositionTarget.current!==target)return;
     compositionTarget.current=null;setComposing(false);
@@ -476,7 +481,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     const ids=new Set(inputs.resources.map(r=>r.id));
     const seen=new Set<string>();
     for(const u of updates){
-      if(!ids.has(u.id)||seen.has(u.id)||(u.value!==''&&!/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/.test(u.value)))return false;
+      if(!ids.has(u.id)||seen.has(u.id)||!isOptionalDecimalDraft(u.value))return false;
       seen.add(u.id);next.prices[u.id]=u.value;
     }
     const delta=changes(next);
@@ -487,6 +492,8 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     onCompositionStartCapture={e=>{if(e.target instanceof HTMLElement){compositionTarget.current=e.target;setComposing(true);}}}
     onCompositionEndCapture={e=>endComposition(e.target)} onBlurCapture={e=>endComposition(e.target,true)}>
     {confirmation.element}
+    <span id={decimalHintId} className="sr-only">{DECIMAL_DRAFT_HINT}</span>
+    <span id={fractionHintId} className="sr-only">{FRACTION_DRAFT_HINT}</span>
     <header className="wb-header"><div><h2>{project.name}</h2><small>单位工程 / 沿海预算 · 合成数据</small></div><button disabled={busy} onClick={()=>leave(()=>closeWorkbench(onClose))}>关闭工作台</button></header>
     {message&&<p role="status" className="message">{message}</p>}
     {localReadOnly&&<p role="alert" className="warning">本地编辑权不可用：其他标签页正在编辑，或浏览器不支持本地互斥。当前仅可读取；请关闭占用标签页后从数据库重新读取。</p>}
@@ -518,10 +525,10 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
       <div className="workspace-grid">
         <div className="sheet">
           {tab==='book'&&<><div className="sheet-heading"><h3>造价书</h3><span>第一部分 · 工程费用 · {items.length} 条定额</span><div className="grid-mode"><button aria-pressed={bookMode==='accessible'} onClick={()=>setBookMode('accessible')}>可访问表格</button><button aria-pressed={bookMode==='professional'} onClick={()=>setBookMode('professional')}>专业表格</button><button aria-pressed={bookMode==='tree'} onClick={()=>setBookMode('tree')}>工程树表</button></div></div>
-            {bookMode==='tree'?<ProfessionalBookTree sectionId={section.id} sectionName={section.name} rows={bookRows} selectedId={selectedItemId} onSelect={setSelectedItemId}/>:bookMode==='professional'?<><ProfessionalBookGrid rows={bookRows} selectedId={selectedItemId} onSelect={setSelectedItemId} disabled={editBlocked} onQuantityChange={(id,value)=>{if(!editBlocked&&items.some(i=>i.id===id))edit({...draft,quantities:{...draft.quantities,[id]:value}});}}/><div className="professional-edit"><label>当前子目 <select aria-label="专业表格子目" value={selectedItemId??''} onChange={ev=>setSelectedItemId(ev.target.value||null)}><option value="">请选择</option>{bookRows.map(row=><option key={row.id} value={row.id}>{row.index} · {row.code}</option>)}</select></label>{selectedItem&&<label>工程量 <input aria-label="专业表格工程量" inputMode="decimal" value={draft.quantities[selectedItem.id]??''} disabled={editBlocked} onChange={ev=>edit({...draft,quantities:{...draft.quantities,[selectedItem.id]:ev.target.value}})}/></label>}<small>双击工程量或聚焦表格后按 F2 编辑；上下键选择子目，Enter 完成，Escape 撤销；也可使用下方输入框。两种方式共用草稿和保存。</small></div>{items.length===0&&<p className="empty-grid">还没有定额子目，请从右侧定额库套用。</p>}</>:<div className="grid-scroll" data-testid="book-grid"><table className="cost-grid"><thead><tr><th className="row-index">序号</th><th className="quota-code">定额编号</th><th>名称</th><th>单位</th><th className="numeric">计量基数</th><th className="numeric">工程量</th></tr></thead><tbody>
+            {bookMode==='tree'?<ProfessionalBookTree sectionId={section.id} sectionName={section.name} rows={bookRows} selectedId={selectedItemId} onSelect={setSelectedItemId}/>:bookMode==='professional'?<><ProfessionalBookGrid rows={bookRows} selectedId={selectedItemId} onSelect={setSelectedItemId} disabled={editBlocked} onQuantityChange={(id,value)=>{if(!editBlocked&&items.some(i=>i.id===id))edit({...draft,quantities:{...draft.quantities,[id]:value}});}}/><div className="professional-edit"><label>当前子目 <select aria-label="专业表格子目" value={selectedItemId??''} onChange={ev=>setSelectedItemId(ev.target.value||null)}><option value="">请选择</option>{bookRows.map(row=><option key={row.id} value={row.id}>{row.index} · {row.code}</option>)}</select></label>{selectedItem&&<label>工程量 <input aria-label="专业表格工程量" inputMode="decimal" {...draftFeedback(draft.quantities[selectedItem.id]??'')} value={draft.quantities[selectedItem.id]??''} disabled={editBlocked} onChange={ev=>edit({...draft,quantities:{...draft.quantities,[selectedItem.id]:ev.target.value}})}/></label>}<small>双击工程量或聚焦表格后按 F2 编辑；上下键选择子目，Enter 完成，Escape 撤销；也可使用下方输入框。两种方式共用草稿和保存。</small></div>{items.length===0&&<p className="empty-grid">还没有定额子目，请从右侧定额库套用。</p>}</>:<div className="grid-scroll" data-testid="book-grid"><table className="cost-grid" aria-label="造价书子目明细"><thead><tr><th scope="col" className="row-index">序号</th><th scope="col" className="quota-code">定额编号</th><th scope="col">名称</th><th scope="col">单位</th><th scope="col" className="numeric">计量基数</th><th scope="col" className="numeric">工程量</th></tr></thead><tbody>
               {items.map((i,n)=>{const q=quotas.find(v=>v.id===i.quotaId);return <tr key={i.id} className={selectedItemId===i.id?'selected-row':''} onClick={()=>setSelectedItemId(i.id)}>
                 <td><button className="row-select" aria-label={'查看子目 '+(n+1)+' 明细'} aria-pressed={selectedItemId===i.id} onClick={()=>setSelectedItemId(i.id)}>{n+1}</button></td><td className="quota-code">{i.quotaId}</td><td>{q?.name??'—'}</td><td>{q?.unit??'—'}</td><td className="numeric">{q?.basis??'—'}</td>
-                <td className="numeric"><input aria-label={'工程量 '+(n+1)} inputMode="decimal" value={draft.quantities[i.id]??''} disabled={editBlocked} className={draft.quantities[i.id]!== (i.quantity??'')?'changed-value':''} onFocus={()=>setSelectedItemId(i.id)} onChange={ev=>edit({...draft,quantities:{...draft.quantities,[i.id]:ev.target.value}})}/></td></tr>;})}
+                <td className="numeric"><input aria-label={'工程量 '+(n+1)} inputMode="decimal" {...draftFeedback(draft.quantities[i.id]??'')} value={draft.quantities[i.id]??''} disabled={editBlocked} className={draft.quantities[i.id]!== (i.quantity??'')?'changed-value':''} onFocus={()=>setSelectedItemId(i.id)} onChange={ev=>edit({...draft,quantities:{...draft.quantities,[i.id]:ev.target.value}})}/></td></tr>;})}
             </tbody></table>{items.length===0&&<p className="empty-grid">还没有定额子目，请从右侧定额库套用。</p>}</div>}
           </>}
           {tab==='glj'&&<><div className="sheet-heading"><h3>工料机单价</h3><span>{priceRows.length} 条资源实例</span><div className="grid-mode"><button aria-pressed={priceMode==='accessible'} onClick={()=>setPriceMode('accessible')}>可访问价格表</button><button aria-pressed={priceMode==='professional'} onClick={()=>setPriceMode('professional')}>专业价格表</button></div></div>
@@ -529,14 +536,14 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
             {priceMode==='professional'?<><ProfessionalPriceGrid rows={priceRows} selectedId={selectedResource?.id??null} onSelect={setSelectedResourceId} disabled={editBlocked}
               onPriceChange={(id,value)=>{if(!editBlocked&&inputs.resources.some(r=>r.id===id))edit({...draft,prices:{...draft.prices,[id]:value}});}} onBatchChange={applyPriceBatch}/>
               <div className="professional-edit"><label>当前资源 <select aria-label="专业表格资源" value={selectedResource?.id??''} onChange={e=>setSelectedResourceId(e.target.value)}>{priceRows.map(r=><option key={r.id} value={r.id}>{r.index} · {r.kind} · {r.name}</option>)}</select></label>
-              {selectedResource&&<label>采用价格 <input aria-label="专业表格采用价格" inputMode="decimal" value={draft.prices[selectedResource.id]??''} disabled={editBlocked} onChange={e=>edit({...draft,prices:{...draft.prices,[selectedResource.id]:e.target.value}})}/></label>}
-              <small>双击采用价格或聚焦表格后按 F2 编辑，上下键选择资源。可在编辑器粘贴单列多行价格（空值表示缺价）；整批校验通过后写入同一草稿，按当前保存模式提交。</small></div></>:<div className="grid-scroll"><table><thead><tr><th>子目</th><th>资源</th><th>标准耗量</th><th>单位</th><th>标准基价</th><th>采用价格</th></tr></thead><tbody>{inputs.resources.map(r=><tr key={r.id}><td>{items.findIndex(i=>i.id===r.itemId)+1}</td><td>{r.name}</td><td>{r.consumptionPerBasis}</td><td>{r.unit}</td><td>{r.basePrice}</td><td><input aria-label={'采用价格 '+(items.findIndex(i=>i.id===r.itemId)+1)+' '+r.kind} inputMode="decimal" value={draft.prices[r.id]??''} disabled={editBlocked} onChange={ev=>edit({...draft,prices:{...draft.prices,[r.id]:ev.target.value}})}/></td></tr>)}</tbody></table></div>}
+              {selectedResource&&<label>采用价格 <input aria-label="专业表格采用价格" inputMode="decimal" {...draftFeedback(draft.prices[selectedResource.id]??'')} value={draft.prices[selectedResource.id]??''} disabled={editBlocked} onChange={e=>edit({...draft,prices:{...draft.prices,[selectedResource.id]:e.target.value}})}/></label>}
+              <small>双击采用价格或聚焦表格后按 F2 编辑，上下键选择资源。可在编辑器粘贴单列多行价格（空值表示缺价）；整批校验通过后写入同一草稿，按当前保存模式提交。</small></div></>:<div className="grid-scroll"><table aria-label="工料机单价明细"><thead><tr><th scope="col">子目</th><th scope="col">资源</th><th scope="col">标准耗量</th><th scope="col">单位</th><th scope="col">标准基价</th><th scope="col">采用价格</th></tr></thead><tbody>{inputs.resources.map(r=><tr key={r.id}><td>{items.findIndex(i=>i.id===r.itemId)+1}</td><td id={resourceDescriptionPrefix+'-'+r.id}>{r.name}</td><td>{r.consumptionPerBasis}</td><td>{r.unit}</td><td>{r.basePrice}</td><td><input aria-label={'采用价格 '+(items.findIndex(i=>i.id===r.itemId)+1)+' '+r.kind} inputMode="decimal" {...draftFeedback(draft.prices[r.id]??'','decimal',true,resourceDescriptionPrefix+'-'+r.id)} value={draft.prices[r.id]??''} disabled={editBlocked} onChange={ev=>edit({...draft,prices:{...draft.prices,[r.id]:ev.target.value}})}/></td></tr>)}</tbody></table></div>}
             {priceRows.length===0&&<p className="empty-grid">尚无资源，请先套用定额。</p>}
           </>}
           {tab==='fee'&&<><div className="sheet-heading"><h3>施工取费</h3><span>合成演示费用 · 比例 0—1</span><div className="grid-mode"><button aria-pressed={feeMode==='accessible'} onClick={()=>setFeeMode('accessible')}>可访问取费表</button><button aria-pressed={feeMode==='professional'} onClick={()=>setFeeMode('professional')}>专业取费表</button></div></div>
             <p>FEE-DEMO（合成演示费用，不是行业费率）</p>
             {feeMode==='professional'&&<ProfessionalFeeGrid row={{id:inputs.fee.feeCode,index:1,name:'合成演示费用',state:draft.feeState==='ENABLED'?'计取':draft.feeState==='DISABLED'?'不计取':'缺失',value:draft.feeState==='ENABLED'?draft.rate:'',amount:validCurrent?.fee??'—',editable:draft.feeState==='ENABLED'}} disabled={editBlocked||draft.feeState!=='ENABLED'} onRateChange={value=>{if(!editBlocked&&draft.feeState==='ENABLED')edit({...draft,rate:value});}}/>}
-            <div className="professional-edit"><label>计取状态 <select value={draft.feeState} disabled={editBlocked} onChange={ev=>edit({...draft,feeState:ev.target.value})}><option value="MISSING">缺失</option><option value="ENABLED">计取</option><option value="DISABLED">不计取</option></select></label> <label>费率 <input inputMode="decimal" value={draft.rate} disabled={editBlocked||draft.feeState!=='ENABLED'} onChange={ev=>edit({...draft,rate:ev.target.value})}/></label></div>
+            <div className="professional-edit"><label>计取状态 <select value={draft.feeState} disabled={editBlocked} onChange={ev=>edit({...draft,feeState:ev.target.value})}><option value="MISSING">缺失</option><option value="ENABLED">计取</option><option value="DISABLED">不计取</option></select></label> <label>费率 <input inputMode="decimal" {...draftFeedback(draft.rate,'fraction',draft.feeState==='ENABLED')} value={draft.rate} disabled={editBlocked||draft.feeState!=='ENABLED'} onChange={ev=>edit({...draft,rate:ev.target.value})}/></label></div>
             {feeMode==='professional'&&<small>双击费率列或聚焦表格后按 F2 编辑，计取状态由原生下拉框控制。金额仅显示服务端当前有效结果；未计算、修改中或失效时显示 —。</small>}
           </>}
           {tab==='report'&&<section aria-label="单位工程报表"><h3>单位工程计算明细</h3><p className="warning">合成研发验证 · 不可正式出具。仅预览或导出当前已保存的有效计算结果，金额与数量以精确十进制文本保存。</p>

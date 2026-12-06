@@ -26,3 +26,5 @@ body{background:#f5f7fb}.workbench{border-color:#d7e0ec}.wb-header,.result-strip
 [data-testid="xs-reference-preview"] .cost-grid{min-width:420px}
 
 .fee-reference-form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.fee-reference-form fieldset{min-width:0;border:1px solid var(--wcp-line);padding:10px}.fee-reference-form fieldset>label{margin:5px 12px 5px 0}.fee-reference-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.fee-reference-row input,.fee-reference-form fieldset>label input{max-width:130px}.fee-reference-form small{display:block;color:var(--wcp-muted);margin:6px 0}
+/* Lexically invalid draft fields remain editable; server validation is unchanged. */
+input[data-draft-decimal][aria-invalid=true]{border-color:#b83232;background:#fff4f4}

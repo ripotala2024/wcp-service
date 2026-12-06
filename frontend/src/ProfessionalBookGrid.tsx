@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ListTable } from '@visactor/vtable';
+import {isOptionalDecimalDraft,isFractionDraft,DECIMAL_DRAFT_HINT,FRACTION_DRAFT_HINT} from './decimalDraft';
 
 export type BookGridRow = {id:string;index:number;code:string;name:string;unit:string;basis:string;quantity:string};
 type CellEdit = {id:string;initial:string;left:number;top:number;width:number;height:number};
@@ -9,7 +10,6 @@ type Props = {rows:BookGridRow[];selectedId:string|null;onSelect:(id:string)=>vo
 type PriceProps = {rows:PriceGridRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onPriceChange:(id:string,value:string)=>void;onBatchChange:(updates:ReadonlyArray<{id:string;value:string}>)=>boolean};
 type FeeGridRow={id:string;index:number;name:string;state:string;value:string;amount:string;editable:boolean};
 type GridProps = {rows:(DecimalRow&{editable?:boolean})[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onValueChange:(id:string,value:string)=>void;mode:'quantity'|'price'|'fee';onBatchChange?:PriceProps['onBatchChange']};
-const decimal=/^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$/;
 const numericStyle={textAlign:'right' as const};
 const indexStyle={textAlign:'center' as const};
 const bookColumns=[
@@ -125,8 +125,8 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
     if(editing&&(disabled||!rows.some(r=>r.id===editing.id&&r.editable!==false)))closeEditor();
   },[disabled,rows,editing]);
   const editedRow=editing?rows.find(r=>r.id===editing.id):undefined;
-  const invalid=editedRow!==undefined&&(mode==='fee'?(!decimal.test(editedRow.value)||! /^(?:0(?:\.\d{1,8})?|1(?:\.0{1,8})?)$/.test(editedRow.value)):(editedRow.value!==''&&!decimal.test(editedRow.value)));
-  const editorHint=invalid?(mode==='fee'?'请输入0至1的非负十进制比例，最多8位小数':'请输入非负十进制数（整数最多16位，小数最多8位）'):'Enter 完成，Escape 撤销本次编辑。输入法组合结束后再确认。';
+  const invalid=editedRow!==undefined&&!(mode==='fee'?isFractionDraft(editedRow.value):isOptionalDecimalDraft(editedRow.value));
+  const editorHint=invalid?(mode==='fee'?FRACTION_DRAFT_HINT:DECIMAL_DRAFT_HINT):'Enter 完成，Escape 撤销本次编辑。输入法组合结束后再确认。';
   return <div className="professional-grid-frame">
     <p id={instructionsId} className="sr-only">上下方向键选择记录。{disabled?'当前只读。':'F2 或 Enter 编辑，Escape 撤销本次编辑。'}完整表格语义和编辑可通过可访问表格模式使用。</p>
     <p className="sr-only" aria-live="polite">{selectedRow?'当前第 '+(rows.findIndex(r=>r.id===selectedRow.id)+1)+' 行，'+(mode==='quantity'?'工程量':mode==='price'?'采用价格':'费率')+' '+(selectedRow.value||'未填写'):'尚未选中记录'}</p>
@@ -164,7 +164,7 @@ function ProfessionalDecimalGrid({rows,selectedId,onSelect,disabled,onValueChang
         const text=raw.replace(/\r\n?/g,'\n').replace(/\n$/,'');
         const values=text.split('\n');
         const start=rows.findIndex(r=>r.id===editing.id);
-        if(raw.length>15000||text.includes('\t')||values.length>100||start<0||start+values.length>rows.length||values.some(v=>v!==''&&!decimal.test(v))){
+        if(raw.length>15000||text.includes('\t')||values.length>100||start<0||start+values.length>rows.length||values.some(v=>!isOptionalDecimalDraft(v))){
           setPasteError('粘贴已拒绝：仅允许单列非负十进制数或空值，且不得超出当前资源行或100条变更。');return;
         }
         const updates=values.map((value,i)=>({id:rows[start+i].id,value}));
