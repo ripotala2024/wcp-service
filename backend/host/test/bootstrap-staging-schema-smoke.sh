@@ -27,6 +27,7 @@ if mysql "$db" -e "UPDATE wcp_bootstrap_candidate_file SET role='ACTIVE' WHERE c
   echo 'WCP-BOOTSTRAP INVALID_FILE_ROLE_ACCEPTED' >&2; exit 1
 fi
 test "$(mysql "$db" -e "SELECT CONCAT(state,':',expected_files) FROM wcp_bootstrap_candidate WHERE id=1")" = 'STAGING:1'
+python3 backend/host/tools/test-bootstrap-stage.py --mysql
 mysql -e "DROP DATABASE $db"
 echo 'WCP-BOOTSTRAP STAGING_SCHEMA_SCOPE_IDENTITY_AND_DISABLED_CONSTRAINTS PASS (synthetic; not an import or adoption test)'
 )

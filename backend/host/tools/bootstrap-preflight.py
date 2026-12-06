@@ -94,7 +94,7 @@ def bounded(z, info, limit):
         need(len(data) == info.file_size and len(data) <= limit and not stream.read(1), "MEMBER_SIZE_MISMATCH")
     return data
 
-def preflight(archive, raw):
+def inspect_candidate(archive, raw):
     # raw is deployment-controlled metadata, never obtained from the uploaded archive.
     inv = trusted_inventory(raw)
     with open(archive, "rb") as stream:
@@ -128,12 +128,17 @@ def preflight(archive, raw):
                       "sourceRevision": inv["sourceRevision"], "inventorySha256": sha(raw),
                       "adoptionAllowed": False, "calculationAllowed": False, "files": entries}
         need(canonical(supplied) == canonical(calculated), "MANIFEST_MISMATCH")
-    return {"status": "PREFLIGHT_PASS", "packageStatus": "CANDIDATE_DISABLED",
+    report = {"status": "PREFLIGHT_PASS", "packageStatus": "CANDIDATE_DISABLED",
             "sourceRevision": inv["sourceRevision"], "archiveSha256": sha(payload),
-            "inventorySha256": sha(raw), "files": len(entries),
+            "inventorySha256": sha(raw), "manifestSha256": sha(canonical(calculated).encode()), "files": len(entries),
             "records": sum(x["records"] for x in entries), "bytes": sum(x["bytes"] for x in entries),
             "adoptionAllowed": False, "calculationAllowed": False, "databaseWritten": False,
             "catalogAudit": audit(catalog) if set(catalog) == set(SPEC) else {"status": "NOT_RUN"}}
+
+    return report, entries, catalog
+
+def preflight(archive, raw):
+    return inspect_candidate(archive, raw)[0]
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
