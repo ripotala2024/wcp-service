@@ -38,6 +38,7 @@ jobs:
       - name: Check bounded reference import mapping (synthetic fixtures only)
         run: |
           node --check backend/host/test/workbench-smoke.mjs
+          node --experimental-strip-types --test frontend/tools/current-book-detail.test.mjs
           node --check backend/host/test/failed-reopen-late-smoke.mjs
           node --check backend/host/tools/reference-store.mjs
           node --check backend/host/test/reference-storage-smoke.mjs

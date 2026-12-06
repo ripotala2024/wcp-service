@@ -4,11 +4,11 @@
  */
 export type DetailRunPin={runId:string;sectionId:string;configurationId:string;pricePlanVersionId:string;ratePlanVersionId:string;
   inputRevision:string;status:string;ruleVersion:string;engineVersion:string;direct:string|null;fee:string|null;total:string|null};
-type DetailItemPin={id:string;quotaId:string;quantity:string|null};
-type DetailResourcePin={id:string;itemId:string;unit:string;basePrice:string;adoptedPrice:string|null};
+type DetailItemPin={id:string;quotaId:string;quantity:string|null;sourceRef:string;unit:string;basis:string};
+type DetailResourcePin={id:string;itemId:string;unit:string;basePrice:string;adoptedPrice:string|null;resourceId:string;lineId:string;consumptionPerBasis:string;adjusted:boolean};
 export type CurrentBookDetail={
   directByItem:Map<string,string>;
-  resources:Map<string,{actualQuantity:string;amount:string}>;
+  resources:Map<string,{effectiveConsumption:string;actualQuantity:string;amount:string}>;
 };
 const runFields=['runId','sectionId','configurationId','pricePlanVersionId','ratePlanVersionId','inputRevision','status','ruleVersion','engineVersion','direct','fee','total'] as const;
 function need(ok:unknown):asserts ok{if(!ok)throw new Error('CURRENT_CALCULATION_DETAIL_MISMATCH');}
@@ -22,27 +22,40 @@ function decimal(v:unknown):v is string{
 // is the exact frozen server value, not its normalized comparison key.
 function key(v:string){return v.includes('.')?v.replace(/0+$/,'').replace(/\.$/,''):v;}
 function equalDecimal(a:unknown,b:unknown){return decimal(a)&&decimal(b)&&key(a)===key(b);}
+// Verify additive integrity of server-returned amounts without recomputing
+// unit prices or using floating point. Decimal grammar bounds both integer
+// digits and scale; membership bounds the number of terms.
+function sumEquals(parts:string[],total:string):boolean{
+  const scale=Math.max(0,...[...parts,total].map(v=>v.split('.')[1]?.length??0));
+  function integral(v:string){const [whole,fraction='']=v.split('.');return BigInt(whole+fraction.padEnd(scale,'0'));}
+  return parts.reduce((sum,v)=>sum+integral(v),0n)===integral(total);
+}
 export function readCurrentBookDetail(raw:unknown,expected:DetailRunPin,items:DetailItemPin[],resources:DetailResourcePin[]):CurrentBookDetail{
   const v=object(raw),run=object(v.run);
-  need(expected.status==='SUCCESS'&&decimal(expected.direct)&&decimal(expected.fee)&&decimal(expected.total));
-  need(runFields.every(k=>run[k]===expected[k]));
-  need(Array.isArray(v.items)&&v.items.length===items.length&&items.length<=100);
-  need(Array.isArray(v.resources)&&v.resources.length===resources.length&&resources.length<=10000);
+  need(expected.status==='SUCCESS'&&expected.configurationId==='SYNTH-COASTAL-BUDGET-01'&&decimal(expected.direct)&&decimal(expected.fee)&&decimal(expected.total));
+  need(runFields.every(k=>typeof expected[k]==='string'&&expected[k]!==''&&run[k]===expected[k]));
+  need(Array.isArray(v.issues)&&v.issues.length===0);
+  need(Array.isArray(v.items)&&v.items.length===items.length&&items.length>0&&items.length<=100);
+  need(Array.isArray(v.resources)&&v.resources.length===resources.length&&resources.length<=300);
   const itemPins=new Map(items.map(i=>[i.id,i])),resourcePins=new Map(resources.map(i=>[i.id,i]));
   need(itemPins.size===items.length&&resourcePins.size===resources.length);
-  const directByItem=new Map<string,string>(),amounts:CurrentBookDetail['resources']=new Map();
+  const directByItem=new Map<string,string>(),amounts:CurrentBookDetail['resources']=new Map(),byItem=new Map<string,string[]>();
   for(const rawItem of v.items){
     const row=object(rawItem);need(typeof row.itemId==='string');
     const item=itemPins.get(row.itemId);
-    need(item&&!directByItem.has(row.itemId)&&row.quotaId===item.quotaId&&equalDecimal(row.quantity,item.quantity)&&decimal(row.direct));
-    directByItem.set(row.itemId,row.direct);
+    need(item&&!directByItem.has(row.itemId)&&row.quotaId===item.quotaId&&item.sourceRef!==''&&row.sourceRef===item.sourceRef&&
+      item.unit!==''&&row.unit===item.unit&&equalDecimal(row.basis,item.basis)&&equalDecimal(row.quantity,item.quantity)&&decimal(row.direct));
+    directByItem.set(row.itemId,row.direct);byItem.set(row.itemId,[]);
   }
   for(const rawResource of v.resources){
     const row=object(rawResource);need(typeof row.instanceId==='string');
     const resource=resourcePins.get(row.instanceId);
     need(resource&&!amounts.has(row.instanceId)&&itemPins.has(resource.itemId)&&row.itemId===resource.itemId&&row.unit===resource.unit&&
-      equalDecimal(row.basePrice,resource.basePrice)&&equalDecimal(row.adoptedPrice,resource.adoptedPrice)&&decimal(row.amountQuantity)&&decimal(row.amount));
-    amounts.set(row.instanceId,{actualQuantity:row.amountQuantity,amount:row.amount});
+      row.sourceId===resource.resourceId&&row.lineId===resource.lineId&&equalDecimal(row.basePrice,resource.basePrice)&&equalDecimal(row.adoptedPrice,resource.adoptedPrice)&&
+      decimal(row.consumptionPerBasis)&&(resource.adjusted||equalDecimal(row.consumptionPerBasis,resource.consumptionPerBasis))&&decimal(row.amountQuantity)&&decimal(row.amount));
+    amounts.set(row.instanceId,{effectiveConsumption:row.consumptionPerBasis,actualQuantity:row.amountQuantity,amount:row.amount});
+    byItem.get(resource.itemId)!.push(row.amount);
   }
+  need([...directByItem].every(([id,amount])=>sumEquals(byItem.get(id)!,amount))&&sumEquals([...directByItem.values()],expected.direct));
   return {directByItem,resources:amounts};
 }

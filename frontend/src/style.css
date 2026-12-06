@@ -80,3 +80,17 @@ input[data-draft-decimal][aria-invalid=true]{border-color:#b83232;background:#ff
 .cost-grid .book-section-row th{background:#edf3ff;color:#34527b}
 .cost-grid .book-part-row th{background:#fafbfd;color:#526b88;padding-left:22px}
 .cost-grid .book-total-row th,.cost-grid .book-total-row td{background:#f4f8fe;border-top:1px solid #dbe6f7;color:#2d4769;font-weight:600}
+
+/* Approved original's fee matrix, right-side settings and composition.
+   Only present the existing synthetic fee code and current server results. */
+.fee-layout{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:9px;align-items:start}
+.fee-matrix,.fee-settings,.fee-composition{min-width:0;border:1px solid var(--wcp-line);border-radius:6px;background:#fff}
+.fee-settings{background:#fafbfd;padding:9px 10px;overflow-wrap:anywhere}
+.fee-settings h4,.fee-composition h4{font-size:12px;margin:0 0 8px;color:#40536e}
+.fee-settings .professional-edit{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.fee-settings .professional-edit label{display:grid;grid-template-columns:65px minmax(0,1fr)}
+.fee-settings .professional-edit input,.fee-settings .professional-edit select{min-width:0;width:100%}
+.fee-settings small,.fee-composition small{display:block;color:var(--wcp-muted);line-height:1.6}
+.fee-composition{margin-top:9px;padding:9px 10px}
+.fee-composition small{padding-top:6px}
+@media(max-width:1020px){.fee-layout{grid-template-columns:minmax(0,1fr)}}

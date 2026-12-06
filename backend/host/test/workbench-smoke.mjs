@@ -221,7 +221,7 @@ try {
   assert.equal(await page.getByLabel('采用价格 1 MATERIAL',{exact:true}).inputValue(),'32');
   assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);pass('VTABLE_PRICE_BATCH_RESTORE_AND_FALLBACK');
   const nativePriceTable=page.getByRole('table',{name:'工料机单价明细',exact:true});
-  await nativePriceTable.waitFor();assert.equal(await nativePriceTable.getByRole('columnheader').count(),9);
+  await nativePriceTable.waitFor();assert.equal(await nativePriceTable.getByRole('columnheader').count(),10);
   const nativePrice=nativePriceTable.getByLabel('采用价格 1 MATERIAL',{exact:true});
   const described=(await nativePrice.getAttribute('aria-describedby')).split(' ');
   assert.equal(described.length,2);assert.ok(await page.locator('[id='+JSON.stringify(described[0])+']').innerText());
@@ -251,7 +251,7 @@ try {
   assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'250');pass('REOPEN_INPUT_FROM_DB');
   const currentRead=page.getByRole('button',{name:'读取当前计算明细',exact:true});
   const currentDirect=page.getByTestId('book-current-direct-1');
-  const detailPattern='**/api/v1/calculations/*/trace';
+  const detailPattern='**/api/v1/calculations/*/report';
   assert.match(await page.getByTestId('book-section-heading').innerText(),/Synthetic browser coastal section/);
   assert.match(await page.getByTestId('book-part-heading').innerText(),/第一部分/);
   assert.equal(await currentDirect.innerText(),'—');
@@ -266,7 +266,15 @@ try {
     await currentRead.click();await status('CURRENT_CALCULATION_DETAIL_MISMATCH');
     assert.equal(await currentDirect.innerText(),'—');
   }finally{await page.unroute(detailPattern,wrongDetail);}
-  const actualDetailResponse=page.waitForResponse(r=>r.url().endsWith('/trace')&&r.status()===200);
+  const wrongAmount=async route=>{
+    const response=await route.fetch({maxRetries:0});assert.equal(response.status(),200);
+    const body=await response.json();body.data.resources[0].amount='9999999999999999999999999.00000000000000000001';
+    await route.fulfill({response,json:body});
+  };
+  await page.route(detailPattern,wrongAmount);
+  try{await currentRead.click();await status('CURRENT_CALCULATION_DETAIL_MISMATCH');assert.equal(await currentDirect.innerText(),'—');}
+  finally{await page.unroute(detailPattern,wrongAmount);}
+  const actualDetailResponse=page.waitForResponse(r=>r.url().endsWith('/report')&&r.status()===200);
   await currentRead.click();const detailBody=(await (await actualDetailResponse).json()).data;
   await status('已读取当前计算明细');
   assert.equal(await currentDirect.innerText(),detailBody.items[0].direct);
@@ -280,6 +288,7 @@ try {
   assert.equal(await currentDirect.innerText(),detailBody.items[0].direct);
   await page.getByRole('button',{name:'工料机单价',exact:true}).click();
   for(const row of detailBody.resources){
+    assert.equal(await page.getByTestId('price-current-effective-'+row.instanceId).innerText(),row.consumptionPerBasis);
     assert.equal(await page.getByTestId('price-current-quantity-'+row.instanceId).innerText(),row.amountQuantity);
     assert.equal(await page.getByTestId('price-current-amount-'+row.instanceId).innerText(),row.amount);
   }
@@ -468,10 +477,16 @@ try {
   const activeTab=page.getByRole('button',{name:'施工取费',exact:true});await activeTab.hover();
   const colors=await activeTab.evaluate(el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}));
   assert.equal(colors.fg,'rgb(255, 255, 255)');assert.equal(colors.bg,'rgb(27, 80, 184)');
-  pass('ACTIVE_TAB_HOVER_CONTRAST');await screenshot('fee-1440');
+  pass('ACTIVE_TAB_HOVER_CONTRAST');
+  await page.getByRole('table',{name:'当前施工取费明细',exact:true}).waitFor();
+  assert.equal(await page.getByTestId('fee-composition-total').innerText(),'396.00');assert.equal(await page.getByTestId('fee-composition-fee').innerText(),'36');
+  const feeSettingsBounds=await page.getByRole('region',{name:'施工取费设置',exact:true}).boundingBox(),feeMatrixBounds=await page.locator('.fee-matrix').boundingBox();
+  assert.ok(feeSettingsBounds&&feeMatrixBounds&&feeSettingsBounds.x>=feeMatrixBounds.x+feeMatrixBounds.width-2);
+  pass('FEE_NATIVE_MATRIX_SETTINGS_AND_SERVER_COMPOSITION');await screenshot('fee-1440');
   await page.getByRole('button',{name:'专业取费表',exact:true}).click();await screenshot('professional-fee-1440');
   assert.equal(await page.getByLabel('费率',{exact:true}).inputValue(),'0.1');
   feeCell=await openFeeCell();await feeCell.fill('0');assert.equal(await feeCell.getAttribute('aria-invalid'),'false');await total('—');
+  assert.equal(await page.getByTestId('fee-composition-total').innerText(),'—');assert.equal(await page.getByTestId('fee-composition-fee').innerText(),'—');
   await feeCell.press('Escape');await feeCell.waitFor({state:'detached'});await total('396.00');
   assert.equal(await page.getByLabel('费率',{exact:true}).inputValue(),'0.1');
   await page.getByLabel('计取状态').selectOption('DISABLED');
