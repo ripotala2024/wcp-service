@@ -74,18 +74,26 @@ def ensure_text(value):
     need(isinstance(value,str) and len(value)<=8192,"REPORT_CELL_TEXT_LIMIT")
     need(not any(m in value for m in REF_MARKERS),"REFERENCE_WORKBOOK_NOT_G05_REPORT")
     return value
-def string_value(node):
-    # Simple and rich literal strings are both supported; phonetics or
-    # unknown content are not used to reconstruct a displayed string.
+def leaf_text(node):
+    need(len(node)==0,"REPORT_CELL_PAYLOAD_AMBIGUOUS")
+    return node.text or ""
+def structured_children(node):
     children=list(node)
+    need(not (node.text or "").strip() and all(not (x.tail or "").strip() for x in children),
+         "REPORT_CELL_PAYLOAD_AMBIGUOUS")
+    return children
+def string_value(node):
+    # Accept only a single literal t or an unambiguous sequence of rich runs.
+    # Never discard nested payloads or mixed content to obtain a matching value.
+    children=structured_children(node)
     if len(children)==1 and children[0].tag==NS+"t":
-        return ensure_text(children[0].text or "")
+        return ensure_text(leaf_text(children[0]))
     need(children and all(x.tag==NS+"r" for x in children),"REPORT_STRING_UNSUPPORTED")
     out=[]
     for run in children:
-        parts=[x for x in run if x.tag==NS+"t"]
-        need(len(parts)==1 and all(x.tag in (NS+"rPr",NS+"t") for x in run),"REPORT_STRING_UNSUPPORTED")
-        out.append(parts[0].text or "")
+        parts=structured_children(run)
+        need([x.tag for x in parts] in ([NS+"t"],[NS+"rPr",NS+"t"]),"REPORT_STRING_UNSUPPORTED")
+        out.append(leaf_text(parts[-1]))
     return ensure_text("".join(out))
 class Workbook:
     def __init__(self,raw):
@@ -107,13 +115,25 @@ class Workbook:
             def xml(path):
                 need(path in names and not path.endswith("/"),"REPORT_PART_MISSING")
                 b=z.read(path)
-                need(len(b)<=MAX_XML and not re.search(br"<!\s*(DOCTYPE|ENTITY)",b,re.I),"REPORT_XML_UNSAFE")
-                return ET.fromstring(b)
+                need(len(b)==z.getinfo(path).file_size and len(b)<=MAX_XML,"REPORT_XML_UNSAFE")
+                # Decode first: a byte search alone misses UTF-16/32 declarations
+                # and would let an alternate encoding bypass the DTD guard.
+                try:
+                    decoded=b.decode("utf-8-sig")
+                except UnicodeError:
+                    raise g.Blocked("REPORT_XML_ENCODING")
+                need("\x00" not in decoded,"REPORT_XML_ENCODING")
+                decl=re.match(r"<\?xml\b[^?]*\bencoding\s*=\s*['\"]([^'\"]+)['\"]",decoded,re.I)
+                need(decl is None or decl[1].lower()=="utf-8","REPORT_XML_ENCODING")
+                need(not re.search(r"<!\s*(DOCTYPE|ENTITY)",decoded,re.I),"REPORT_XML_UNSAFE")
+                return ET.fromstring(decoded)
             for name in names:
                 if name.endswith(".rels"):
                     rel=xml(name)
                     need(rel.tag==PR+"Relationships" and all(x.tag==PR+"Relationship" and x.get("TargetMode") is None for x in rel),
                          "REPORT_EXTERNAL_RELATIONSHIP")
+                    rel_ids=[x.get("Id") for x in rel]
+                    need(all(g.text(x) for x in rel_ids) and len(set(rel_ids))==len(rel_ids),"REPORT_RELATIONSHIP_ID")
             root=xml("_rels/.rels")
             office=[r for r in root if r.get("Type")==OFFICE_REL+"officeDocument"]
             need(len(office)==1 and safe_target(office[0].get("Target"),"")=="xl/workbook.xml","REPORT_WORKBOOK_RELATIONSHIP")
@@ -133,11 +153,20 @@ class Workbook:
                 self.shared=[string_value(s) for s in ss if s.tag==NS+"si"]
                 need(len(self.shared)==len(ss),"REPORT_SHARED_STRINGS")
             seen_targets=set()
-            sheets=book.findall(NS+"sheets/"+NS+"sheet")
-            need(1<=len(sheets)<=64,"REPORT_SHEET_LIMIT")
+            sheet_lists=book.findall(NS+"sheets")
+            need(len(sheet_lists)==1,"REPORT_SHEET_STRUCTURE")
+            sheets=list(sheet_lists[0])
+            need(1<=len(sheets)<=64 and all(s.tag==NS+"sheet" for s in sheets),"REPORT_SHEET_LIMIT")
+            sheet_names=set()
+            sheet_ids=set()
             for sh in sheets:
                 name=sh.get("name")
-                need(g.text(name) and name not in self.sheets,"REPORT_SHEET_ID")
+                ident=sh.get("sheetId")
+                need(g.text(name) and name.casefold() not in sheet_names
+                     and isinstance(ident,str) and re.fullmatch(r"[1-9][0-9]{0,9}",ident)
+                     and int(ident)<=4294967295 and ident not in sheet_ids,"REPORT_SHEET_ID")
+                sheet_names.add(name.casefold())
+                sheet_ids.add(ident)
                 r=ids.get(sh.get(R+"id"))
                 need(r is not None and r.get("Type")==OFFICE_REL+"worksheet","REPORT_WORKSHEET_RELATIONSHIP")
                 target=safe_target(r.get("Target"),"xl")
@@ -146,23 +175,42 @@ class Workbook:
                 sheet=xml(target)
                 need(sheet.tag==NS+"worksheet","REPORT_WORKSHEET_NAMESPACE")
                 cells={}
-                for c in sheet.findall(NS+"sheetData/"+NS+"row/"+NS+"c"):
-                    ident=c.get("r")
-                    need(cell_ref(ident) and ident not in cells and len(cells)<200000,"REPORT_CELL_ID")
-                    # Scan all literal texts for reference-only markers. A
-                    # formula target is never read using its cached value.
-                    value,kind=self.cell(c)
-                    cells[ident]=(value,kind)
+                data=sheet.findall(NS+"sheetData")
+                need(len(data)==1,"REPORT_SHEET_STRUCTURE")
+                row_ids=set()
+                for row in data[0]:
+                    rid=row.get("r")
+                    need(row.tag==NS+"row" and isinstance(rid,str) and re.fullmatch(r"[1-9][0-9]{0,6}",rid)
+                         and int(rid)<=1048576 and rid not in row_ids,"REPORT_ROW_ID")
+                    row_ids.add(rid)
+                    for c in row:
+                        # Row extension metadata is not a cell payload.
+                        if c.tag==NS+"extLst":
+                            continue
+                        ident=c.get("r")
+                        need(c.tag==NS+"c" and cell_ref(ident) and CELL.fullmatch(ident)[2]==rid
+                             and ident not in cells and len(cells)<200000,"REPORT_CELL_ID")
+                        # Scan all supported literal texts for reference-only markers.
+                        value,kind=self.cell(c)
+                        cells[ident]=(value,kind)
                 self.sheets[name]=cells
     def cell(self,c):
-        if c.find(NS+"f") is not None:
+        children=structured_children(c)
+        formulas=[x for x in children if x.tag==NS+"f"]
+        values=[x for x in children if x.tag==NS+"v"]
+        inlines=[x for x in children if x.tag==NS+"is"]
+        need(len(formulas)<=1 and len(values)<=1 and len(inlines)<=1
+             and not (inlines and (formulas or values)),"REPORT_CELL_PAYLOAD_AMBIGUOUS")
+        if formulas:
             return None,"FORMULA"
+        if any(x.tag not in (NS+"v",NS+"is") for x in children):
+            return None,"UNSUPPORTED"
         t=c.get("t","n")
-        v=c.findtext(NS+"v")
+        need(not inlines or t=="inlineStr","REPORT_CELL_PAYLOAD_AMBIGUOUS")
+        v=leaf_text(values[0]) if values else None
         if t=="inlineStr":
-            inline=c.find(NS+"is")
-            need(inline is not None,"REPORT_INLINE_STRING")
-            return string_value(inline),"TEXT"
+            need(len(inlines)==1 and not values,"REPORT_INLINE_STRING")
+            return string_value(inlines[0]),"TEXT"
         if t=="s":
             need(isinstance(v,str) and re.fullmatch(r"(?:0|[1-9][0-9]{0,6})",v) and int(v)<len(self.shared),"REPORT_SHARED_STRING_ID")
             return self.shared[int(v)],"TEXT"
@@ -204,6 +252,10 @@ def verify_mapping(mapping,manifest,observed,report_sha,candidate,workbook):
         coordinate=(m["sheet"],m["cell"])
         need(coordinate not in coordinates,"REPORT_CELL_REUSE")
         coordinates.add(coordinate)
+    # Validate all targets first: another mapped result is not an
+    # independent textual anchor, even if its literal text happens to match.
+    for m in mapping["metrics"]:
+        k=("report",m["objectId"],m["field"])
         metric=rows[k]
         need(all(m[field]==metric[field] for field in ("unit","comparison","precision","rounding")),"REPORT_MAPPING_METADATA")
         anchors=m["anchors"]
@@ -211,8 +263,8 @@ def verify_mapping(mapping,manifest,observed,report_sha,candidate,workbook):
         anchor_cells=set()
         for a in anchors:
             g.strict_fields(a,{"cell","text"},"REPORT_ANCHOR_FIELDS")
-            need(cell_ref(a["cell"]) and a["cell"]!=m["cell"] and a["cell"] not in anchor_cells and g.text(a["text"]),
-                 "REPORT_ANCHOR_ID")
+            need(cell_ref(a["cell"]) and (m["sheet"],a["cell"]) not in coordinates
+                 and a["cell"] not in anchor_cells and g.text(a["text"]),"REPORT_ANCHOR_ID")
             anchor_cells.add(a["cell"])
             need(workbook.get(m["sheet"],a["cell"],"TEXT")==a["text"],"REPORT_ANCHOR_MISMATCH")
         actual=workbook.get(m["sheet"],m["cell"],m["cellType"])

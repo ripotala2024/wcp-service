@@ -85,3 +85,7 @@ python3 backend/host/tools/g05-report-readback.py /authorized/g05-bundle \
 ```
 
 有界ZIP/XML、实际工作簿关系与sheet、精确A1、literal inline/shared text 或无公式的十进制数值；DISPLAY_TEXT 必须已渲染的实际文字，不猜Excel数值样式、公式缓存或科学计数、不重算；宏/外链/引用参考工作簿标记、缺格/歧义/锚点不匹配均拒绝。再调用原完整G05 compare，对实际文件及观察前后摘要核对。即使全部机械匹配也仅 MECHANICAL_MATCH_WITH_XLSX_READBACK_ONLY，G05 BLOCKED，不能证明审批、专业模板映射、Office显示、真实运行来源真实性。普通CI只作者文件机制测试；正式报表生成、真实映射与真实独立期望仍NOT_RUN。
+
+### 6.1. XML 歧义防错边界
+
+只支持 UTF-8 XML（可含 UTF-8 BOM），拒绝其他编码、DTD/ENTITY、重复关系 ID、重复或大小写冲突的工作表名/ID、重复 sheets/sheetData、未明确或重复的行号、单元格 A1 与所在行不一致、重复/混合/嵌套单元格载荷。各报表目标格不允许互为独立文字锚。其他合法但超出窄支持范围的 OOXML（例如省略行号或非 UTF-8 编码）需先提供已授权实际模板并扩展测试；拒绝不代表原模板业务错误。此处不验证 Office 渲染、行列可见性、模板审批或来源真实性。完整外层 readback+compare 的作者夹具须验证观察/期望机械匹配但实际报告值不同返回 DIFFERENCE。真实正式 G05 仍未执行。
