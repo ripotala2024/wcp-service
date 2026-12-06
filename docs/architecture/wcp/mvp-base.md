@@ -1137,3 +1137,15 @@ Git compare 62c2ed50502fd6ce8e21945b8591a2eb1d906154 相对前实施ahead3/behin
 ### 103. 原生可访问表格与专业编辑器十进制反馈一致（预备，未验证）
 
 承接 §102，不取消其独立CI；发现原生工程量/价格/费率与专业格不同，缺单字段aria-invalid/校验描述，原生价格同类资源仅序号+类别难辨。共用原有精确十进制词法校验（不改有效范围、不转换浮点、不改变空值或计零含义），自动保存、批量粘贴和两种编辑路径使用同一UI判断；原生字段明确aria-invalid、共享可读提示、价格实际资源名称作为描述、表格名称与列scope、无效样式。仅计取的费率要求明确0至1；未计取/缺失字段不误报，工程量/价格空值仍为缺失而非数值零。手动服务端校验/命令、输入修订/保存权限不变。新增3组 Chromium 探针覆盖原生数量/价格/费率空值、非法词法与计零、表头/资源描述、无写入回退；§102未完成前不得称组合PASS。不是完整屏幕阅读器/原型视觉审查，实际授权数据与G05不变。
+
+### 101.1. G05 报表歧义防错组合实际双轮验证（2026-12-06）
+
+固定 7adc87d33bf09d93c7f2918b0013bdfc6d8c5a77 Foundation [Push 47587771089](https://github.com/ripotala2024/wcp-service/actions/runs/47587771089) attempt1 [host145886752875](https://github.com/ripotala2024/wcp-service/actions/runs/47587771089/job/145886752875) Maven Central HTTP429（maven-resources-plugin 3.3.1）未进入宿主；同SHA failed-job重试 attempt2 host145887335951 success、原core/frontend保留成功；[PR 47587774615](https://github.com/ripotala2024/wcp-service/actions/runs/47587774615) attempt1 host145886765054 success。原始 core 两轮各253 JDK-only、16 Node、14+6+13 Python（新增实际完整报表门禁6组）、历史原版Harness校验；各739 HTTP/集成、150 Chromium，V001–V013/旧行升级/就绪、冻结参考报表全行回读及实际下载、证据V2、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS、DISPOSABLE_STORAGE_REMOVED。Expression [Push 47587771020](https://github.com/ripotala2024/wcp-service/actions/runs/47587771020) / [PR 47587774610](https://github.com/ripotala2024/wcp-service/actions/runs/47587774610) attempt1各5017 Java/15 Node成功。归档 [verification-7adc87d.json](evidence/verification-7adc87d.json)，历史原版证据校验纳入。两个截图artifact ID 15961846583/15961975747 metadata存在并绑定固定SHA，但未逐图独立视觉检查。真实授权原生四组NOT_RUN。
+
+### 102.1 / 103.1. 专业格组合输入与原生可访问表格实际验证（2026-12-06）
+
+固定预备 20c5ed723e4ae765b63d1ca514a819936a7eadea [47588508053](https://github.com/ripotala2024/wcp-service/actions/runs/47588508053) attempt1 三job成功，宿主145889113891 原始739 HTTP/集成、153 Chromium（工作台44组），明确 VTABLE_COMPOSING_BATCH_PASTE_REJECTED、VTABLE_REAL_CHROMIUM_COMPOSITION_AND_OPEN_EDITOR_HOLD_SAVE、VTABLE_INTERRUPTED_COMPOSITION_NATIVE_FALLBACK_NO_WRITE 与实际批量粘贴回焦 PASS；无额外业务写入，原迁移/历史/停止清理通过。固定其子候选 4d75bcd0fe44bcad2a8248a35a4f754740713d86 [47588732177](https://github.com/ripotala2024/wcp-service/actions/runs/47588732177) attempt1 三job成功；core145889838293 253 Java/16 Node/33 Python，frontend145889838282 严格应用及固定152条vendor例外/锁文件构建，宿主145889838118 原始739 HTTP/集成、156 Chromium（工作台47组）。NATIVE_PRICE_ACCESSIBLE_CONTEXT_AND_EXACT_VALIDATION、NATIVE_QUANTITY_VALIDATION_AND_HEADERS、NATIVE_FEE_ENABLED_REQUIRED_AND_ZERO_VALID 及此前三组输入法PASS；原全量真实宿主回归、迁移、停止及清理通过。仅作者夹具及 Chromium 实际/明确注入生命周期，不代表所有操作系统输入法、屏幕阅读器和完整原型已验证。
+
+### 104. 专业格与可访问原生表格纳入实施候选（待组合验证）
+
+Git compare 4d75bcd0fe44bcad2a8248a35a4f754740713d86 相对前实施 7adc87d33bf09d93c7f2918b0013bdfc6d8c5a77 ahead2/behind0；7文件仅前端专业格/原生表格、共享十进制UI词法校验、样式、真实浏览器测试、预备CI触发和实施说明。纳入原预备tree，不重新编写已测代码；仅额外新增前候选验证索引、原版历史校验、实施说明及独立表达式CI在历史证据变动时触发。新组合候选四工作流必须按自身SHA重新验证，不能继承父候选或预备PASS。正式宿主、计价规则、工程输入契约及采用/出具权限不变；真实授权原生四组、沿海行业率/规则/舍入/专业适用与重算、G05、行业单价及正式报表、完整固定原型视觉/OS IME/辅助技术/Office、独立审查/分支保护/生产信任仍阻断。D-041批准开发边界不变、AD-002 PROPOSED、PR Draft，不合并。
