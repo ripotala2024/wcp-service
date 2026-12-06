@@ -50,6 +50,7 @@ export const CAPTURES=Object.freeze({
   'project-frozen-1440':spec('STATE-project-report-preview',[id('batch-id','project-frozen-id'),id('frozen-total','project-frozen-total','text:1155.00'),role('export','button','导出冻结 Excel')]),
   // Supplemental states deliberately do not claim a matching approved prototype state.
   'project-summary-unselected-1440':spec(null,[role('preview-disabled','button','预览所选工程费','disabled'),id('no-total','project-summary-total','absent'),role('pending-disabled','checkbox','纳入 Synthetic summary Pending','disabled'),role('a-unchecked','checkbox','纳入 Synthetic summary A','unchecked')]),
+  'base-data-configurations-1440':spec('STATE-basedata-populated',[role('config-table','table','计价配置版本目录'),id('config-rows','configuration-row',2),id('config-count','configuration-count','text:已读取 2 项计价配置'),role('config-refresh','button','重新读取计价配置')]),
   'rate-reference-1440':spec(null,[id('rate-source','rate-reference-source'),role('raw-key-selection','region','原始键选择'),role('query-disabled','button','查询原始候选','disabled'),id('no-result','rate-reference-result','absent')]),
   'ordinary-reference-1440':spec(null,[id('fee-reference','ordinary-fee-result'),id('reference-history','ordinary-history-detail'),id('old-total','ordinary-history-total','text:32.05')]),
   'ordinary-source-history-1440':spec(null,[id('source-evidence','ordinary-history-source-evidence'),id('source-kind','ordinary-history-rate-origin','text:固定来源费率'),id('source-total','ordinary-history-total','text:32.05'),id('no-live-source','ordinary-reference-source','absent')])

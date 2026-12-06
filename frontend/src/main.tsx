@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Workbench } from './Workbench';
 import { ProjectSectionsDisclosure } from './ProjectSectionsDisclosure';
 import { ProjectAssociationPanel } from './ProjectAssociationPanel';
+import { BaseDataPanel } from './BaseDataPanel';
 import { ProjectSummaryPanel } from './ProjectSummaryPanel';
 import { RateReferencePanel } from './RateReferencePanel';
 import { OrdinaryReferencePanel } from './OrdinaryReferencePanel';
@@ -59,6 +60,7 @@ function App() {
   }
   const [summaryProject,setSummaryProject]=useState<Project|null>(null);
   const [associatedProject,setAssociatedProject]=useState<Project|null>(null);
+  const [baseDataOpen,setBaseDataOpen]=useState(false);
   const [rateReferenceOpen,setRateReferenceOpen]=useState(false);
   const [ordinaryReferenceOpen,setOrdinaryReferenceOpen]=useState(false);
   const [name, setName] = useState('');
@@ -126,7 +128,7 @@ function App() {
     finally { setBusy(false); }
   }
 
-  const panelOpen=selected!==null||summaryProject!==null||associatedProject!==null||rateReferenceOpen||ordinaryReferenceOpen;
+  const panelOpen=selected!==null||summaryProject!==null||associatedProject!==null||baseDataOpen||rateReferenceOpen||ordinaryReferenceOpen;
   const filterDisabled=busy||panelOpen;
   return <main className="app-shell">
     <h1>WCP 水运工程造价</h1>
@@ -144,18 +146,18 @@ function App() {
     </form> : <>
       <h2>项目列表</h2>
       <p>当前企业：{session.tenant} <button disabled={busy} onClick={() => {
-        const clear=()=>{setSelected(null); setInitialSectionId(null); setSummaryProject(null); setAssociatedProject(null); setRateReferenceOpen(false); setOrdinaryReferenceOpen(false); setSession(null); setProjects([]); resetProjectFilters(); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
+        const clear=()=>{setSelected(null); setInitialSectionId(null); setSummaryProject(null); setAssociatedProject(null); setBaseDataOpen(false); setRateReferenceOpen(false); setOrdinaryReferenceOpen(false); setSession(null); setProjects([]); resetProjectFilters(); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
         if(selected){workbench.current?.requestSessionExit(clear);return;}
         clear();
       }}>清除本地会话</button></p>
-      <p><button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setRateReferenceOpen(true);}}>费率来源参考查询</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setOrdinaryReferenceOpen(true);}}>普通定额双价格与取费参考</button></p>
+      <p><button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setBaseDataOpen(true);}}>基础数据中心</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setRateReferenceOpen(true);}}>费率来源参考查询</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setOrdinaryReferenceOpen(true);}}>普通定额双价格与取费参考</button></p>
       <form onSubmit={e => { e.preventDefault(); void create(); }}>
         <label>预算项目名称 <input required maxLength={200} value={name} onChange={e => {
           setName(e.target.value); setCommand(crypto.randomUUID());
-        }} disabled={busy||associatedProject!==null} /></label>
-        <button disabled={busy||associatedProject!==null}>创建项目 / 重试</button>
+        }} disabled={busy||associatedProject!==null||baseDataOpen} /></label>
+        <button disabled={busy||associatedProject!==null||baseDataOpen}>创建项目 / 重试</button>
       </form>
-      <p><button disabled={busy||associatedProject!==null} onClick={async () => {
+      <p><button disabled={busy||associatedProject!==null||baseDataOpen} onClick={async () => {
         setBusy(true); setError(''); try { await read(session); } catch { setError('读取失败'); } finally { setBusy(false); }
       }}>重新读取</button></p>
       <section aria-label="项目列表筛选及结果" className="project-list-panel">
@@ -188,6 +190,7 @@ function App() {
         {visibleProjects.length===0&&<p className="empty-grid" data-testid="project-list-empty" role="status">{projects.length===0?'暂无可访问项目。可按权限创建预算项目或重新读取。':'没有找到项目，请清除筛选或新建项目。'}</p>}
         <small>仅筛选本次已授权并读取的项目；不查询其他企业或扩大访问范围。</small>
       </section>
+      {baseDataOpen&&<BaseDataPanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setBaseDataOpen(false)}/>}
       {rateReferenceOpen&&<RateReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setRateReferenceOpen(false)}/>}
       {ordinaryReferenceOpen&&<OrdinaryReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setOrdinaryReferenceOpen(false)}/>}
       {associatedProject&&<ProjectAssociationPanel key={session.tenant+':'+session.userId+':'+associatedProject.id} project={associatedProject} tenantId={session.tenant} headers={headers(session)} onClose={()=>setAssociatedProject(null)}/>}
