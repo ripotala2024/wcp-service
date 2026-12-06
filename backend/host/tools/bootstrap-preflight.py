@@ -15,7 +15,10 @@ from bootstrap_catalog_audit import audit, SPEC
 from bootstrap_ship_components import SHIP_PATH, audit_components
 import bootstrap_auxiliary as auxiliary
 import bootstrap_conversion as conversion
+import bootstrap_fee_basis as fee_basis
+import bootstrap_fee_rates as fee_rates
 import bootstrap_group25 as group
+import bootstrap_reference_audit as reference
 
 MAX_FILE = 16 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
@@ -98,9 +101,18 @@ def bounded(z, info, limit):
         need(len(data) == info.file_size and len(data) <= limit and not stream.read(1), "MEMBER_SIZE_MISMATCH")
     return data
 
-def _inspect(archive, raw, *, ship_components, group25, group30=False, group35=False):
+def _inspect(archive, raw, *, ship_components, group25, group30=False, group35=False, all_sources=False):
     # raw is deployment-controlled metadata, never obtained from the uploaded archive.
     inv = trusted_inventory(raw)
+    prefix = "发布数据/标准规则-v0/"
+    if all_sources:
+        group25 = group30 = group35 = True
+        candidate_paths = {prefix + name for name in SPEC}.union(
+            group.PATHS, conversion.PATHS, auxiliary.PATHS, fee_basis.PATHS, fee_rates.PATHS)
+        roles = {**dict.fromkeys(candidate_paths, "CANDIDATE_DISABLED"), **reference.ROLES}
+        inventory_roles = {f["path"]: f["role"] for f in inv["files"]}
+        need(roles.keys() == inventory_roles.keys(), "ALL_SOURCES_MEMBERS_MISMATCH")
+        need(roles == inventory_roles, "ALL_SOURCES_ROLE_MISMATCH")
     with open(archive, "rb") as stream:
         need(stat.S_ISREG(os.fstat(stream.fileno()).st_mode), "INVALID_ARCHIVE")
         need(os.fstat(stream.fileno()).st_size <= MAX_ARCHIVE, "ARCHIVE_TOO_LARGE")
@@ -121,6 +133,7 @@ def _inspect(archive, raw, *, ship_components, group25, group30=False, group35=F
         supplemental = {}
         conversion_files = {}
         auxiliary_files = {}
+        all_files = {}
         requested = {SHIP_PATH} if ship_components else set()
         if group25:
             requested = group.PATHS
@@ -131,7 +144,8 @@ def _inspect(archive, raw, *, ship_components, group25, group30=False, group35=F
             data = bounded(z, info, f["bytes"])
             need(git_blob(data) == f["gitBlob"], "SOURCE_BLOB_MISMATCH")
             entries.append({**f, "archivePath": name, "sha256": sha(data), **stats(data)})
-            prefix = "发布数据/标准规则-v0/"
+            if all_sources:
+                all_files[f["path"]] = data
             if f["path"].startswith(prefix) and f["path"][len(prefix):] in SPEC:
                 catalog[f["path"][len(prefix):]] = data
             if f["path"] in requested:
@@ -182,11 +196,27 @@ def _inspect(archive, raw, *, ship_components, group25, group30=False, group35=F
         report["group35Audit"] = result
         if result["issues"] or result["status"] != "GROUP35_STRUCTURE_AUDITED":
             report["status"] = "PREFLIGHT_BLOCKED"
+    if all_sources:
+        coverage = {role: {"files": 0, "records": 0} for role in ROLES}
+        for entry in entries:
+            counts = coverage[entry["role"]]
+            counts["files"] += 1
+            counts["records"] += entry["records"]
+        report["sourceCoverage"] = coverage
+        for key, expected, result in (
+                ("group40Audit", "GROUP40_STRUCTURE_AUDITED", fee_basis.audit(all_files, catalog, entries)),
+                ("group41Audit", "GROUP41_STRUCTURE_AUDITED", fee_rates.audit(all_files, catalog, entries)),
+                ("group90Audit", "GROUP90_STRUCTURE_AUDITED", reference.audit_reference(all_files, catalog, entries)),
+                ("diagnosticAudit", "DIAGNOSTIC_STRUCTURE_AUDITED", reference.audit_diagnostic(all_files, entries))):
+            report[key] = result
+            if result["issues"] or result["status"] != expected:
+                report["status"] = "PREFLIGHT_BLOCKED"
     return (report, entries, catalog), supplemental
 
-def inspect_candidate(archive, raw, *, ship_components=False, group25=False, group30=False, group35=False):
+def inspect_candidate(archive, raw, *, ship_components=False, group25=False, group30=False, group35=False,
+                      all_sources=False):
     inspected, _ = _inspect(archive, raw, ship_components=ship_components, group25=group25,
-                            group30=group30, group35=group35)
+                            group30=group30, group35=group35, all_sources=all_sources)
     return inspected
 
 def inspect_group25_candidate(archive, raw):
@@ -200,9 +230,10 @@ def private_inventory():
     need(trusted_inventory(raw)["sourceRevision"] == REVISION, "INVENTORY_REVISION_MISMATCH")
     return raw
 
-def preflight(archive, raw, *, ship_components=False, group25=False, group30=False, group35=False):
+def preflight(archive, raw, *, ship_components=False, group25=False, group30=False, group35=False,
+              all_sources=False):
     return inspect_candidate(archive, raw, ship_components=ship_components, group25=group25,
-                             group30=group30, group35=group35)[0]
+                             group30=group30, group35=group35, all_sources=all_sources)[0]
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -211,10 +242,11 @@ def main():
     p.add_argument("--group25", action="store_true", help="audit all calculation-supplement source relationships")
     p.add_argument("--group30", action="store_true", help="audit standard conversion source relationships")
     p.add_argument("--group35", action="store_true", help="audit auxiliary quota source relationships")
+    p.add_argument("--all-sources", action="store_true", help="audit all 38 sources, including reference and diagnostic tables")
     a = p.parse_args()
     try:
         report = preflight(a.archive, private_inventory(), ship_components=a.ship_components,
-                           group25=a.group25, group30=a.group30, group35=a.group35)
+                           group25=a.group25, group30=a.group30, group35=a.group35, all_sources=a.all_sources)
         print(json.dumps(report, sort_keys=True))
         return 0 if report["status"] in ("PREFLIGHT_PASS", "PREFLIGHT_PASS_WITH_QUARANTINE") else 1
     except (OSError, ValueError, TypeError, KeyError, csv.Error, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError) as e:

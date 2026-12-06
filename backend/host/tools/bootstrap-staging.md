@@ -117,3 +117,19 @@ python3 backend/host/tools/bootstrap-preflight.py --group35 "$ZIP"
 主定额列表使用半角逗号。只读预检逐项去除外侧空白，保留编号中的前导零。列表至少含两个非空成员时，服务允许首尾各有一个分隔符。它记录两端的空项，逐个在疏浚库查找非空编号。内部空项（包括连续边界分隔产生的额外空项）、全空或仅含一个非空成员的待拆列表会阻断。源 CSV 保留原文。
 
 `group35Audit.observations` 中的 `splitHostLeadingEmptySlots`、`splitHostTrailingEmptySlots` 和 `splitHostInteriorEmptySlots` 分别统计首、尾和内部空项次数。`splitHostNonemptyMissingReferences` 统计在本库找不到的非空编号次数，其中仅在其他库能找到的次数见 `splitHostReferencesInOtherLibraries`。命中次数和不同同库编号仍分别取自 `references.specialSplitHostReferences` 和 `references.distinctSplitHostQuotas`。所有计数均不输出具体编号。
+
+## 全部来源的本机只读预检
+
+在服务仓库中使用已核对 SHA-256 的本机 ZIP。此命令只读，无需运行容器。
+
+```sh
+python3 backend/host/tools/bootstrap-preflight.py --all-sources "$ZIP"
+```
+
+该入口一次核对全部 38 个 CSV 的路径、角色、字节身份及清单，并分别输出目录、第 25、30、35、40、41、90 组和诊断清单的结果。第 40 组核对费用依据及其关联，第 41 组核对费率标准、项目、单元和条件组。第 90 组的钢筋数据保留 `REFERENCE_ONLY` 角色，未参与计算清单保留 `DIAGNOSTIC_ONLY` 角色。
+
+费用项的父项在同一计价依据中查找，费率项目、项目父项和工程类别的父项在同一费率标准中查找。费率单元与条件组按标准和项目标识双键查项目。回执单列费率单元中工程类别可识别、空白及待核的数量。此阶段不执行费用表达式或选取费率。
+
+钢筋参考回执按沿海定额库核对加工子目，并将摘要中的消耗行数和关键资源编号与同子目的标准消耗对照。诊断回执按来源、原因以及键和上下文的填写情况汇总。清单记录描述的是排除原因，不要求和各业务表中的排除行逐行对应。
+
+顶层 `sourceCoverage` 按三种来源角色汇总文件数和记录数，各来源只统计一次。固定包应合计 38 个文件、152,825 条。若第 30 组存在已登记隔离且其余组均通过，退出码为 0，顶层为 `PREFLIGHT_PASS_WITH_QUARANTINE`。任一组出现关系错误时退出码为 1，可在相应组回执中定位。文件身份或角色校验失败时，错误码见标准错误。对外回传退出码、状态、角色计数及有问题的组和错误码即可，原始行保留在本机。

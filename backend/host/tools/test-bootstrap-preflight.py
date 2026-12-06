@@ -129,6 +129,9 @@ class GroupPreflightTest(unittest.TestCase):
         cls.group25 = load("supplement_fixture", "test-bootstrap-group25.py")
         cls.group30 = load("conversion_fixture", "test-bootstrap-conversion.py")
         cls.group35 = load("auxiliary_fixture", "test-bootstrap-auxiliary.py")
+        cls.fee_basis = load("fee_basis_fixture", "test-bootstrap-fee-basis.py")
+        cls.fee_rates = load("fee_rates_fixture", "test-bootstrap-fee-rates.py")
+        cls.reference = load("reference_fixture", "test-bootstrap-reference-audit.py")
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -187,6 +190,80 @@ class GroupPreflightTest(unittest.TestCase):
         for result in (combined, audit):
             for flag in ("databaseWritten", "adoptionAllowed", "calculationAllowed"):
                 self.assertIs(result[flag], False)
+
+    def all_sources(self, base):
+        source = self.with_auxiliary_sources(base)
+        self.reference.extend_catalog(source)
+        source.update(self.fee_basis.sources())
+        source.update(self.fee_rates.sources())
+        source.update(self.reference.sources())
+        return source
+
+    def test_all_sources_cli_covers_pinned_inventory_once_and_accounts_by_role(self):
+        source = self.all_sources(self.sources)
+        pinned = {e["path"]: e["role"] for e in p.trusted_inventory(p.INVENTORY.read_bytes())["files"]}
+        self.assertEqual(source.keys(), pinned.keys())
+        raw = self.group25.write_archive(self.path, source, roles=pinned)
+        self.assertNotIn("sourceCoverage", p.preflight(self.path, raw))
+        with patch.object(p, "bounded", wraps=p.bounded) as reader:
+            code, report = self.run_cli(raw, "--all-sources")
+        self.assertEqual((code, report["status"], report["files"]), (0, "PREFLIGHT_PASS", 38))
+        self.assertCountEqual([call.args[1].filename for call in reader.call_args_list],
+                              ["manifest.json", *("data/" + path for path in source)])
+        self.assertEqual(report["catalogAudit"]["status"], "CATALOG_RELATION_PASS")
+        for group_number in (25, 30, 35, 40, 41, 90):
+            self.assertEqual(report[f"group{group_number}Audit"]["status"], f"GROUP{group_number}_STRUCTURE_AUDITED")
+        self.assertEqual(report["diagnosticAudit"]["status"], "DIAGNOSTIC_STRUCTURE_AUDITED")
+        coverage = report["sourceCoverage"]
+        self.assertEqual({role: counts["files"] for role, counts in coverage.items()},
+                         {"CANDIDATE_DISABLED": 35, "REFERENCE_ONLY": 2, "DIAGNOSTIC_ONLY": 1})
+        candidate_count = sum(report["catalogAudit"]["records"].values())
+        candidate_count += sum(report[f"group{n}Audit"]["records"] for n in (25, 30, 35, 40, 41))
+        self.assertEqual(coverage["CANDIDATE_DISABLED"]["records"], candidate_count)
+        self.assertEqual(coverage["REFERENCE_ONLY"]["records"], report["group90Audit"]["records"])
+        self.assertEqual(coverage["DIAGNOSTIC_ONLY"]["records"], report["diagnosticAudit"]["records"])
+        self.assertEqual(sum(item["records"] for item in coverage.values()), report["records"])
+        for result in (report, report["group40Audit"], report["group41Audit"], report["group90Audit"],
+                       report["diagnosticAudit"]):
+            for flag in ("databaseWritten", "adoptionAllowed", "calculationAllowed"):
+                self.assertIs(result[flag], False)
+
+    def test_all_sources_requires_exact_source_roles_and_paths(self):
+        source = self.all_sources(self.sources)
+        roles = p.reference.ROLES
+        for path, role in [(next(iter(p.fee_basis.PATHS)), "REFERENCE_ONLY"),
+                           (next(iter(p.reference.REFERENCE_PATHS)), "CANDIDATE_DISABLED"),
+                           (p.reference.DIAGNOSTIC_PATH, "REFERENCE_ONLY")]:
+            with self.subTest(path=path):
+                raw = self.group25.write_archive(self.path, source, roles={**roles, path: role})
+                with self.assertRaisesRegex(ValueError, "ALL_SOURCES_ROLE_MISMATCH"):
+                    p.preflight(self.path, raw, all_sources=True)
+        source["synthetic/extra.csv"] = source.pop(p.reference.DIAGNOSTIC_PATH)
+        raw = self.group25.write_archive(self.path, source, roles=roles)
+        with self.assertRaisesRegex(ValueError, "ALL_SOURCES_MEMBERS_MISMATCH"):
+            p.preflight(self.path, raw, all_sources=True)
+
+    def test_all_sources_reports_diagnostic_failure_alongside_quarantine(self):
+        source = self.all_sources(self.cross_library_sources())
+        for broken in (False, True):
+            with self.subTest(broken=broken):
+                if broken:
+                    path = p.reference.DIAGNOSTIC_PATH
+                    reader = csv.DictReader(io.StringIO(source[path].decode("utf-8-sig")))
+                    rows = list(reader)
+                    rows[0] = dict.fromkeys(reader.fieldnames, "")
+                    source[path] = self.group25.csv_bytes(reader.fieldnames, rows)
+                raw = self.group25.write_archive(self.path, source, roles=p.reference.ROLES)
+                manifest = p.preflight(self.path, raw)["manifestSha256"]
+                with patch.object(p.conversion, "QUARANTINE_MANIFEST_SHA256", manifest):
+                    code, report = self.run_cli(raw, "--all-sources")
+                self.assertEqual(report["group30Audit"]["status"], "GROUP30_AUDITED_WITH_QUARANTINE")
+                self.assertEqual(report["group90Audit"]["status"], "GROUP90_STRUCTURE_AUDITED")
+                if broken:
+                    self.assertEqual((code, report["status"]), (1, "PREFLIGHT_BLOCKED"))
+                    self.assertEqual(report["diagnosticAudit"]["status"], "DIAGNOSTIC_RELATION_BLOCKED")
+                else:
+                    self.assertEqual((code, report["status"]), (0, "PREFLIGHT_PASS_WITH_QUARANTINE"))
 
     def test_group35_failure_takes_precedence_over_group30_quarantine(self):
         source = self.with_auxiliary_sources(self.cross_library_sources())
