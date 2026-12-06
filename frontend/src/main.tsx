@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Workbench } from './Workbench';
+import { ProjectSectionsDisclosure } from './ProjectSectionsDisclosure';
 import { ProjectSummaryPanel } from './ProjectSummaryPanel';
 import { RateReferencePanel } from './RateReferencePanel';
 import { OrdinaryReferencePanel } from './OrdinaryReferencePanel';
@@ -37,6 +38,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectQuery,setProjectQuery]=useState('');
+  const [expandedProject,setExpandedProject]=useState<string|null>(null);
   const [stageFilter,setStageFilter]=useState('');
   const [projectSort,setProjectSort]=useState<ProjectSort>('server');
   const searchInput=useRef<HTMLInputElement>(null);
@@ -46,10 +48,14 @@ function App() {
   if(projectSort!=='server')visibleProjects.sort((a,b)=>(projectSort==='name-asc'?1:-1)*projectNameCollator.compare(a.name,b.name));
   const projectFiltersActive=projectQuery!==''||stageFilter!==''||projectSort!=='server';
   function resetProjectFilters(focus=false){
-    setProjectQuery('');setStageFilter('');setProjectSort('server');
+    setProjectQuery('');setStageFilter('');setProjectSort('server');setExpandedProject(null);
     if(focus)searchInput.current?.focus();
   }
   const [selected, setSelected] = useState<Project | null>(null);
+  const [initialSectionId,setInitialSectionId]=useState<string|null>(null);
+  function openProject(p:Project,sectionId:string|null=null){
+    setExpandedProject(null);setInitialSectionId(sectionId);setSelected(p);
+  }
   const [summaryProject,setSummaryProject]=useState<Project|null>(null);
   const [rateReferenceOpen,setRateReferenceOpen]=useState(false);
   const [ordinaryReferenceOpen,setOrdinaryReferenceOpen]=useState(false);
@@ -76,6 +82,7 @@ function App() {
     return { 'Content-Type': 'application/json', 'X-Access-Token': s.token, 'X-Tenant-Id': s.tenant, 'X-Version': 'v3' };
   }
   async function read(s: { token: string; tenant: string }) {
+    setExpandedProject(null);
     const rows = await request<Project[]>('/api/v1/projects', { headers: headers(s) });
     setProjects(rows);
     // Available stages come only from the authorized returned list.
@@ -135,11 +142,11 @@ function App() {
     </form> : <>
       <h2>项目列表</h2>
       <p>当前企业：{session.tenant} <button disabled={busy} onClick={() => {
-        const clear=()=>{setSelected(null); setSummaryProject(null); setRateReferenceOpen(false); setOrdinaryReferenceOpen(false); setSession(null); setProjects([]); resetProjectFilters(); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
+        const clear=()=>{setSelected(null); setInitialSectionId(null); setSummaryProject(null); setRateReferenceOpen(false); setOrdinaryReferenceOpen(false); setSession(null); setProjects([]); resetProjectFilters(); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
         if(selected){workbench.current?.requestSessionExit(clear);return;}
         clear();
       }}>清除本地会话</button></p>
-      <p><button disabled={busy||selected!==null||summaryProject!==null||rateReferenceOpen||ordinaryReferenceOpen} onClick={()=>setRateReferenceOpen(true)}>费率来源参考查询</button> <button disabled={busy||selected!==null||summaryProject!==null||rateReferenceOpen||ordinaryReferenceOpen} onClick={()=>setOrdinaryReferenceOpen(true)}>普通定额双价格与取费参考</button></p>
+      <p><button disabled={busy||selected!==null||summaryProject!==null||rateReferenceOpen||ordinaryReferenceOpen} onClick={()=>{setExpandedProject(null);setRateReferenceOpen(true);}}>费率来源参考查询</button> <button disabled={busy||selected!==null||summaryProject!==null||rateReferenceOpen||ordinaryReferenceOpen} onClick={()=>{setExpandedProject(null);setOrdinaryReferenceOpen(true);}}>普通定额双价格与取费参考</button></p>
       <form onSubmit={e => { e.preventDefault(); void create(); }}>
         <label>预算项目名称 <input required maxLength={200} value={name} onChange={e => {
           setName(e.target.value); setCommand(crypto.randomUUID());
@@ -152,11 +159,11 @@ function App() {
       <section aria-label="项目列表筛选及结果" className="project-list-panel">
         <div className="project-list-filters">
           <label>搜索项目名称 <input ref={searchInput} type="search" maxLength={200} value={projectQuery}
-            disabled={filterDisabled} onChange={e=>setProjectQuery(e.target.value)} /></label>
-          <label>项目阶段 <select aria-label="项目阶段" value={stageFilter} disabled={filterDisabled} onChange={e=>setStageFilter(e.target.value)}>
+            disabled={filterDisabled} onChange={e=>{setExpandedProject(null);setProjectQuery(e.target.value);}} /></label>
+          <label>项目阶段 <select aria-label="项目阶段" value={stageFilter} disabled={filterDisabled} onChange={e=>{setExpandedProject(null);setStageFilter(e.target.value);}}>
             <option value="">全部已读取阶段</option>{stageOptions.map(stage=><option key={stage} value={stage}>{stageName(stage)}</option>)}
           </select></label>
-          <label>项目排序 <select aria-label="项目排序" value={projectSort} disabled={filterDisabled} onChange={e=>setProjectSort(e.target.value as ProjectSort)}>
+          <label>项目排序 <select aria-label="项目排序" value={projectSort} disabled={filterDisabled} onChange={e=>{setExpandedProject(null);setProjectSort(e.target.value as ProjectSort);}}>
             <option value="server">原列表顺序</option><option value="name-asc">名称升序</option><option value="name-desc">名称降序</option>
           </select></label>
           <button type="button" disabled={filterDisabled||!projectFiltersActive} onClick={()=>resetProjectFilters(true)}>清除筛选</button>
@@ -165,7 +172,16 @@ function App() {
         <div className="project-list-table"><table aria-label="已授权项目列表"><thead><tr>
           <th scope="col">项目名称</th><th scope="col">阶段</th><th scope="col">修订</th><th scope="col">状态</th><th scope="col">操作</th>
         </tr></thead>
-          <tbody>{visibleProjects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td><button disabled={filterDisabled} onClick={() => setSelected(p)}>打开项目</button> <button disabled={filterDisabled} onClick={()=>setSummaryProject(p)}>项目工程费汇总</button></td></tr>)}</tbody>
+          <tbody>{visibleProjects.map(p => {
+            const expanded=!filterDisabled&&expandedProject===p.id;
+            return <Fragment key={p.id}><tr><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td>
+              <button type="button" aria-expanded={expanded} aria-controls={expanded?'project-sections-'+p.id:undefined}
+                aria-label={(expanded?'折叠':'展开')+'单位工程 '+p.name} disabled={filterDisabled} onClick={()=>setExpandedProject(expanded?null:p.id)}>{expanded?'折叠单位工程':'展开单位工程'}</button> <button disabled={filterDisabled} onClick={()=>openProject(p)}>打开项目</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setSummaryProject(p);}}>项目工程费汇总</button>
+            </td></tr>{expanded&&<tr className="project-section-expanded"><td colSpan={5}>
+              <ProjectSectionsDisclosure key={session.tenant+':'+session.userId+':'+p.id} project={p} tenantId={session.tenant}
+                headers={headers(session)} disabled={filterDisabled} onOpen={id=>openProject(p,id)}/>
+            </td></tr>}</Fragment>;
+          })}</tbody>
         </table></div>
         {visibleProjects.length===0&&<p className="empty-grid" data-testid="project-list-empty" role="status">{projects.length===0?'暂无可访问项目。可按权限创建预算项目或重新读取。':'没有找到项目，请清除筛选或新建项目。'}</p>}
         <small>仅筛选本次已授权并读取的项目；不查询其他企业或扩大访问范围。</small>
@@ -173,7 +189,7 @@ function App() {
       {rateReferenceOpen&&<RateReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setRateReferenceOpen(false)}/>}
       {ordinaryReferenceOpen&&<OrdinaryReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setOrdinaryReferenceOpen(false)}/>}
       {summaryProject&&<ProjectSummaryPanel key={summaryProject.id} project={summaryProject} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={()=>setSummaryProject(null)}/>}
-      {selected && <Workbench ref={workbench} key={selected.id} project={selected} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={() => setSelected(null)} />}
+      {selected && <Workbench ref={workbench} key={selected.id} project={selected} initialSectionId={initialSectionId} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={()=>{setSelected(null);setInitialSectionId(null);}} />}
     </>}
   </main>;
 }

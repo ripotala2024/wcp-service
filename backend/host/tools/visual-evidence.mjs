@@ -29,6 +29,7 @@ const nativeBook=[role('book-table','table','造价书子目明细'),...bookDeta
 const fee=[role('fee-heading','heading','施工取费'),label('fee-state','计取状态'),label('fee-value','费率')];
 export const CAPTURES=Object.freeze({
   'project-list-1440':spec('STATE-projects-populated',[role('project-heading','heading','项目列表'),role('create','button','创建项目 / 重试'),role('fixture-project','cell','Synthetic browser project'),label('project-search','搜索项目名称'),label('stage-filter','项目阶段'),label('project-sort','项目排序')]),
+  'project-sections-1440':spec('STATE-projects-populated',[role('expanded-project','button','折叠单位工程 Synthetic browser project'),role('section-list','region','单位工程列表 Synthetic browser project'),id('section-row','project-section-row'),role('direct-open','button','进入造价书 Synthetic browser coastal section')]),
   'project-empty-1440':spec('STATE-projects-empty',[id('empty-project-list','project-list-empty','text:没有找到项目，请清除筛选或新建项目。'),role('clear-filter','button','清除筛选','enabled'),role('create','button','创建项目 / 重试','enabled'),css('no-project-rows','table[aria-label="已授权项目列表"] tbody tr','absent')]),
   'book-empty-1440':spec('STATE-book-empty',[role('book-heading','heading','造价书'),text('empty-book','还没有定额子目，请从右侧定额库套用。'),role('adopt','button','套用定额 SYNTH-ARITH-001'),id('no-current','current-total','text:—')]),
   'book-1440':spec('STATE-book-populated',nativeBook),

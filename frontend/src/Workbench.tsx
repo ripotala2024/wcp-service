@@ -8,12 +8,14 @@ import {isDecimalDraft,isOptionalDecimalDraft,isFractionDraft,DECIMAL_DRAFT_HINT
 import {draftKey,readJournal,writeJournal,validXs,xsFromChange,xsEqual,xsChange,xsText} from './localDraft';
 import {createJournalLease} from './journalLease';
 import {createServerEditLease} from './serverEditLease';
+import {authorizedSectionList} from './sectionList';
+import type {SectionSummary} from './sectionList';
 import {downloadScope,verifiedSyntheticDownload,saveVerifiedDownload,XLSX_MIME} from './verifiedDownload';
 import type {ServerLeaseState,LeaseProof} from './serverEditLease';
 import type {Change,Journal,Identity,XsFactors} from './localDraft';
 
 type Project = { id: string; name: string };
-type Section = { id: string; tenantId: string; projectId: string; name: string; configurationId: string; inputRevision: string; calculationState: string; pricePlanVersionId:string; ratePlanVersionId:string };
+type Section = SectionSummary;
 type Config = { id: string; evidenceKind: string; adoptionAllowed: boolean };
 type Quota = { id: string; name: string; unit: string; basis: string; sourceRef: string };
 type Item = { id: string; quotaId: string; quantity: string | null; adoptedRevision: string };
@@ -44,7 +46,7 @@ class ApiError extends Error {
 }
 
 export type WorkbenchHandle = {requestSessionExit:(action:()=>void)=>void};
-export function Workbench({ project, identity, headers, onClose, ref }: { project: Project; identity:Identity; headers: Record<string,string>; onClose: () => void; ref?:Ref<WorkbenchHandle> }) {
+export function Workbench({ project, identity, headers, onClose, initialSectionId, ref }: { project: Project; identity:Identity; headers: Record<string,string>; onClose: () => void; initialSectionId?:string|null; ref?:Ref<WorkbenchHandle> }) {
   const [sections,setSections]=useState<Section[]>([]);
   const [configs,setConfigs]=useState<Config[]>([]);
   const [sectionName,setSectionName]=useState('');
@@ -156,10 +158,19 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
     } finally { running.current=false;setBusy(false); }
   }
   async function projectLoad() {
-    const [s,c]=await Promise.all([api<Section[]>(pp),api<Config[]>('/api/v1/standards/configurations')]);
-    setSections(s); setConfigs(c); setConfig(old=>old||c.find(v=>v.adoptionAllowed)?.id||'');
+    const [raw,c]=await Promise.all([api<unknown>(pp),api<Config[]>('/api/v1/standards/configurations')]);
+    const s=authorizedSectionList(raw,identity.tenantId,project.id);
+    setSections(s);setConfigs(c);setConfig(old=>old||c.find(v=>v.adoptionAllowed)?.id||'');
+    return s;
   }
-  useEffect(()=>{ void guarded(projectLoad); },[project.id]);
+  useEffect(()=>{void guarded(async()=>{
+    const visible=await projectLoad();
+    if(initialSectionId){
+      if(!visible.some(row=>row.id===initialSectionId))throw new Error('所选单位工程已不在本次授权列表，请重新读取');
+      // Reuse the existing authorization, consistency, journal and lease path.
+      await load(initialSectionId);
+    }
+  });},[project.id,initialSectionId]);
   function key(id:string) {return draftKey(identity,project.id,id);}
   function baseDraft(i:Item[],v:Inputs):Draft {
     return {quantities:Object.fromEntries(i.map(row=>[row.id,row.quantity??''])),

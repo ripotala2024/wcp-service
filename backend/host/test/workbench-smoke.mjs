@@ -60,6 +60,18 @@ try {
   assert.equal(await page.getByRole('table',{name:'已授权项目列表',exact:true}).locator('tbody tr').count(),0);
   await captureVisual(page,page.getByRole('main'),'project-empty-1440');
   await page.getByRole('button',{name:'清除筛选',exact:true}).click();
+  const expandProject=page.getByRole('button',{name:'展开单位工程 '+projectName,exact:true});
+  const collapseProject=page.getByRole('button',{name:'折叠单位工程 '+projectName,exact:true});
+  const disclosed=page.getByRole('region',{name:'单位工程列表 '+projectName,exact:true});
+  let prematureLeases=0;
+  const countPrematureLease=req=>{if(req.method()==='POST'&&req.url().includes('/edit-lease/acquire'))prematureLeases++;};
+  page.on('request',countPrematureLease);
+  await expandProject.click();await disclosed.getByText('此项目暂无已读取单位工程，请打开项目创建。',{exact:true}).waitFor();
+  assert.equal(await collapseProject.getAttribute('aria-expanded'),'true');
+  assert.equal(await disclosed.getByTestId('project-section-row').count(),0);
+  await collapseProject.click();await disclosed.waitFor({state:'detached'});
+  assert.equal(prematureLeases,0);page.off('request',countPrematureLease);
+  pass('PROJECT_SECTION_DISCLOSURE_EMPTY_NO_LEASE');
   await openProject();
   assert.equal(await page.getByLabel('搜索项目名称',{exact:true}).isDisabled(),true);
   await page.getByLabel('单位工程名称').fill(sectionName);
@@ -502,6 +514,59 @@ try {
   assert.equal(await page.getByRole('button',{name:'执行计算'}).isEnabled(),true);
   pass('LEASE_LOSS_INVALIDATES_CLEAN_CURRENT_RESULT');
   await closeWorkbench(page);
+  const listPath='**/api/v1/projects/*/sections';
+  let earlyLeases=0;
+  const watchEarly=req=>{if(req.method()==='POST'&&req.url().includes('/edit-lease/acquire'))earlyLeases++;};
+  page.on('request',watchEarly);
+  const foreignList=async route=>{
+    assert.equal(route.request().method(),'GET');
+    const response=await route.fetch({maxRetries:0});assert.equal(response.status(),200);
+    const body=await response.json();assert.equal(body.data.length,1);
+    body.data[0]={...body.data[0],tenantId:'91002',name:'Synthetic forged foreign row'};
+    await route.fulfill({response,json:body});
+  };
+  await page.route(listPath,foreignList);
+  try{
+    await expandProject.click();
+    await disclosed.getByRole('alert').filter({hasText:'单位工程列表范围或身份不一致'}).waitFor();
+    assert.equal(await disclosed.getByTestId('project-section-row').count(),0);
+    assert.equal(await page.getByText('Synthetic forged foreign row',{exact:true}).count(),0);
+    assert.equal(earlyLeases,0);
+    pass('PROJECT_SECTION_DISCLOSURE_SCOPE_MISMATCH_REJECTED');
+  }finally{await page.unroute(listPath,foreignList);}
+  await disclosed.getByRole('button',{name:'重新读取单位工程',exact:true}).click();
+  const direct=disclosed.getByRole('button',{name:'进入造价书 '+sectionName,exact:true});
+  await direct.waitFor();assert.equal(await disclosed.getByTestId('project-section-row').count(),1);
+  assert.match(await disclosed.getByTestId('project-section-row').innerText(),/修订 3.*已有计算结果/s);
+  await captureVisual(page,page.getByRole('main'),'project-sections-1440');
+  // A stale disclosed row is not an authorization token. The real workbench
+  // list must re-confirm that precise section before any lease is attempted.
+  const missingList=async route=>{
+    const response=await route.fetch({maxRetries:0});assert.equal(response.status(),200);
+    const body=await response.json();assert.equal(body.data.length,1);
+    await route.fulfill({response,json:{...body,data:[]}});
+  };
+  await page.route(listPath,missingList);
+  try{
+    await direct.click();
+    await page.getByRole('region',{name:'项目工作台',exact:true}).getByRole('status').filter({hasText:'所选单位工程已不在本次授权列表'}).waitFor();
+    assert.equal(await page.getByTestId('current-total').count(),0);
+    assert.equal(await page.getByRole('combobox',{name:'单位工程',exact:true}).inputValue(),'');
+    assert.equal(earlyLeases,0);
+    await closeWorkbench(page);
+    pass('PROJECT_SECTION_DIRECT_OPEN_REVALIDATES_MEMBERSHIP');
+  }finally{await page.unroute(listPath,missingList);page.off('request',watchEarly);}
+  await expandProject.click();await direct.waitFor();
+  await direct.click();await total('396.00');
+  await page.waitForFunction(()=>document.querySelector('[data-testid="calc-state"]')?.textContent==='VALID');
+  assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'250');
+  assert.ok(await page.getByRole('combobox',{name:'单位工程',exact:true}).inputValue());
+  await page.getByRole('button',{name:'执行计算',exact:true}).waitFor({state:'visible'});
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='执行计算'&&!b.disabled));
+  assert.equal(await disclosed.count(),0);
+  await closeWorkbench(page);
+  assert.deepEqual(pageErrors,[]);
+  pass('PROJECT_SECTION_DIRECT_OPEN_ACTUAL_REOPEN_AND_LEASE');
   console.log('WCP-WORKBENCH TOTAL',count,'assertions');
 } catch(e) {
   console.error('WCP-WORKBENCH FAIL after',count,'assertions:',e.name);
