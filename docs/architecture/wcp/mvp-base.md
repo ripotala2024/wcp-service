@@ -1478,4 +1478,18 @@ Git compare f0e20d40e6f3ed03cc064513b80ab22eeceb6db4 相对前实施 3f6904a9dc7
 
 疏浚特殊辅助单独关联目录。来源登记 91 条单值和 40 条“待拆行”选项，后者展开应有 955 次引用、191 个不同的同库编号。整格存在标志与拆开后的逐项引用分开核对。[来源差异说明 §2.2](https://github.com/ripotala2024/wcp-docs/blob/dda42d6040839970fbf46a1a463bdfd2db36857d/业务与表关系梳理/26-数据差异与待核项.md)
 
-服务入口为 `bootstrap-preflight.py --group35 <zip>`，输出三表来源核对汇总。辅助定额次数、分段系数和特殊选项的业务计算均保持禁用。上述数值来自固定来源文档，真实 ZIP 的本机预检回执待补。[命令说明](../../../backend/host/tools/bootstrap-staging.md)
+服务入口为 `bootstrap-preflight.py --group35 <zip>`，输出三表来源核对汇总。辅助定额次数、分段系数和特殊选项的业务计算均保持禁用。上述数值来自固定来源文档。§137 记录了真实 ZIP 的首次本机回执及后续检查。[命令说明](../../../backend/host/tools/bootstrap-staging.md)
+
+### 137. 第 35 组首次真实回执与主定额列表的分隔符
+
+操作者在 Mac 对[服务提交](https://github.com/ripotala2024/wcp-service/commit/2609af0fbb8732351e32a10042ab8cf2ff5ae741) `2609af0fbb8732351e32a10042ab8cf2ff5ae741` 执行 `bootstrap-preflight.py --group35`。使用[数据包提交](https://github.com/ripotala2024/wcp-docs/commit/dda42d6040839970fbf46a1a463bdfd2db36857d) `dda42d6040839970fbf46a1a463bdfd2db36857d`，已复核 ZIP SHA-256 为 `9765bdca057a2b681df6045e3aa52c9ee7439891ef1b20df3051e371cfbdac9a`。退出码为 1，目录核对通过，顶层为 `PREFLIGHT_BLOCKED`，组回执为 `GROUP35_RELATION_BLOCKED`。唯一错误码为 `SPECIAL_SPLIT_HOST_QUOTA_MISSING`，出现 40 次。写库、采用和计算均为 false。
+
+| 来源 | 本机回执 |
+| --- | --- |
+| 2,573 条辅助定额 | 2,573 个主定额引用和 2,573 个辅助定额引用均在同库命中。来源标为有分段的定义共 416 条，取整方式 4 的 134 条继续待核。 |
+| 412 条分段规则 | 410 条匹配定义，2 条按来源排除。规则类型 2 共 208 条，类型 3 共 204 条。 |
+| 131 条疏浚特殊辅助 | 131 个辅助定额引用和 91 个单值主定额命中。40 条待拆记录共查到 955 次同库主定额引用，涉及 191 个不同编号。 |
+
+[来源关系 R-021c](https://github.com/ripotala2024/wcp-docs/blob/dda42d6040839970fbf46a1a463bdfd2db36857d/业务与表关系梳理/00-全量关系索引.md#L492)登记的有效引用也是 955 次、191 个编号。旧版将每条记录按逗号拆开，去除各项外侧空白，随后将每一项都送入目录查找。因此本机旧回执只能确定 995 项中 955 项命中、40 项未命中。额外 40 项的内容及位置需由新版真实回执确定。
+
+新版只读检查分别计数首尾空项、内部空项及同库缺失的非空编号，并单列其中只在其他库出现的次数。合法列表边缘的分隔符不计作定额引用。列表结构不完整、真实缺号和跨库引用均会阻断。第 35 组真实 ZIP 的新版结果待本机复核。

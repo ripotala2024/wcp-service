@@ -113,3 +113,7 @@ python3 backend/host/tools/bootstrap-preflight.py --group35 "$ZIP"
 `group35Audit` 核对辅助定额、辅助定额分段规则和疏浚特殊辅助三张 CSV。定义表的主子目与辅助子目都按库标识和定额编号查目录。分段按库标识、主定额编号和辅助定额编号查定义表，其中来源标记为“不参与计算”的未匹配记录单列计数。疏浚选项直接查定额目录。“待拆行”选项保留原始主定额字段，核对时逐一检查逗号分隔的编号。
 
 该命令只读，无需启动 Podman。单独执行时读取顶层状态和 `group35Audit` 即可。也可以与 `--group25`、`--group30` 组合使用。若第 30 组存在已登记隔离而其余检查通过，顶层返回 `PREFLIGHT_PASS_WITH_QUARANTINE`。任何组出现待处理的关系错误时，顶层返回 `PREFLIGHT_BLOCKED`。
+
+主定额列表使用半角逗号。只读预检逐项去除外侧空白，保留编号中的前导零。列表至少含两个非空成员时，服务允许首尾各有一个分隔符。它记录两端的空项，逐个在疏浚库查找非空编号。内部空项（包括连续边界分隔产生的额外空项）、全空或仅含一个非空成员的待拆列表会阻断。源 CSV 保留原文。
+
+`group35Audit.observations` 中的 `splitHostLeadingEmptySlots`、`splitHostTrailingEmptySlots` 和 `splitHostInteriorEmptySlots` 分别统计首、尾和内部空项次数。`splitHostNonemptyMissingReferences` 统计在本库找不到的非空编号次数，其中仅在其他库能找到的次数见 `splitHostReferencesInOtherLibraries`。命中次数和不同同库编号仍分别取自 `references.specialSplitHostReferences` 和 `references.distinctSplitHostQuotas`。所有计数均不输出具体编号。

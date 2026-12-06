@@ -209,6 +209,42 @@ class GroupPreflightTest(unittest.TestCase):
                     self.assertEqual((code, result["status"]), (0, "PREFLIGHT_PASS_WITH_QUARANTINE"))
                     self.assertEqual(result["group35Audit"]["status"], "GROUP35_STRUCTURE_AUDITED")
 
+    def test_group35_split_host_list_diagnostics_through_cli(self):
+        source = self.with_auxiliary_sources(self.sources)
+        catalog = self.group25.core.fixture()
+        quotas = catalog["定额目录.csv"]
+        quotas.extend([dict(quotas[0], 定额编号="Q-only"),
+                       dict(quotas[0], 库标识=p.auxiliary.DREDGING_LIBRARY),
+                       dict(quotas[0], 库标识=p.auxiliary.DREDGING_LIBRARY, 定额编号="002")])
+        source[self.group25.PREFIX + "定额目录.csv"] = self.group25.core.encode(catalog)["定额目录.csv"]
+        tables = self.group35.fixture()
+        option = tables[p.auxiliary.SPECIAL][0]
+        option.update(主定额存在="0", 发布状态="待拆行")
+        for cell, issues, interior, missing, other_library in [
+            ("001,002,", {}, 0, 0, 0),
+            ("001,,002,", {"SPECIAL_SPLIT_HOST_EMPTY_MEMBER": 1}, 1, 0, 0),
+            ("001,missing,002,", {"SPECIAL_SPLIT_HOST_QUOTA_MISSING": 1}, 0, 1, 0),
+            ("001,Q-only,002,", {"SPECIAL_SPLIT_HOST_QUOTA_MISSING": 1}, 0, 1, 1),
+        ]:
+            with self.subTest(cell=cell):
+                option["主定额编号"] = cell
+                raw = self.group25.write_archive(self.path, {**source, **self.group35.sources(tables)})
+                code, report = self.run_cli(raw, "--group35")
+                self.assertEqual((code, report["status"]),
+                                 (1, "PREFLIGHT_BLOCKED") if issues else (0, "PREFLIGHT_PASS"))
+                audit = report["group35Audit"]
+                self.assertEqual(audit["issues"], issues)
+                self.assertEqual(audit["references"]["specialSplitHostReferences"], 2)
+                self.assertEqual(audit["references"]["distinctSplitHostQuotas"], 2)
+                observed = audit["observations"]
+                self.assertEqual(observed["splitHostTrailingEmptySlots"], 1)
+                self.assertEqual(observed["splitHostLeadingEmptySlots"], 0)
+                self.assertEqual(observed["splitHostInteriorEmptySlots"], interior)
+                self.assertEqual(observed["splitHostNonemptyMissingReferences"], missing)
+                self.assertEqual(observed["splitHostReferencesInOtherLibraries"], other_library)
+                for flag in ("databaseWritten", "adoptionAllowed", "calculationAllowed"):
+                    self.assertIs(audit[flag], False)
+
     def test_group35_requires_trusted_members_and_verified_catalog(self):
         auxiliary = self.group35.sources()
         source = self.with_auxiliary_sources(self.sources)

@@ -29,11 +29,15 @@ def audit(files, catalog, entries):
     libraries = {r["库标识"] for r in checked_rows(catalog["定额库.csv"], ("库标识",), "AUXILIARY_CATALOG")}
     quotas = {(r["库标识"], r["定额编号"]) for r in checked_rows(
         catalog["定额目录.csv"], ("库标识", "定额编号"), "AUXILIARY_CATALOG")}
+    quota_codes = {code for _, code in quotas}
     issues, counts = Counter(), Counter()
     references = dict.fromkeys(("ruleHostQuotas", "ruleAuxiliaryQuotas", "segmentsWithRule", "specialAuxiliaryQuotas",
                                 "specialSingleHostRows", "specialSplitHostReferences", "distinctSplitHostQuotas"), 0)
     observations = dict.fromkeys(("excludedUnmatchedSegments", "pendingSplitRows", "rulesFlaggedForSegments",
-                                  "rulesWithUnverifiedRounding", "segmentsWithMultipleRuleParameters"), 0)
+                                  "rulesWithUnverifiedRounding", "segmentsWithMultipleRuleParameters",
+                                  "splitHostLeadingEmptySlots", "splitHostTrailingEmptySlots",
+                                  "splitHostInteriorEmptySlots", "splitHostNonemptyMissingReferences",
+                                  "splitHostReferencesInOtherLibraries"), 0)
 
     def table(name):
         seen = set()
@@ -117,11 +121,29 @@ def audit(files, catalog, entries):
                 issues["SPECIAL_SPLIT_STATE_MISMATCH"] += 1
             else:
                 observations["pendingSplitRows"] += 1
-            for part in host.split(","):
-                code = part.strip()
-                quota_reference(library, code, "specialSplitHostReferences", "SPECIAL_SPLIT_HOST_QUOTA_MISSING")
-                if (library, code) in quotas:
-                    split_quotas.add((library, code))
+            # One delimiter at either boundary is allowed around a multi-code list.
+            # Empty interior slots remain visible, including any repeated boundary delimiter.
+            slots = [part.strip() for part in host.split(",")]
+            observations["splitHostLeadingEmptySlots"] += not slots[0]
+            observations["splitHostTrailingEmptySlots"] += not slots[-1]
+            interior_empty = slots[1:-1].count("")
+            if interior_empty:
+                observations["splitHostInteriorEmptySlots"] += interior_empty
+                issues["SPECIAL_SPLIT_HOST_EMPTY_MEMBER"] += interior_empty
+            codes = [code for code in slots if code]
+            if not codes:
+                issues["SPECIAL_SPLIT_HOST_NO_MEMBERS"] += 1
+            elif len(codes) == 1:
+                issues["SPECIAL_SPLIT_HOST_SINGLE_MEMBER"] += 1
+            for code in codes:
+                key = (library, code)
+                if key in quotas:
+                    references["specialSplitHostReferences"] += 1
+                    split_quotas.add(key)
+                else:
+                    issues["SPECIAL_SPLIT_HOST_QUOTA_MISSING"] += 1
+                    observations["splitHostNonemptyMissingReferences"] += 1
+                    observations["splitHostReferencesInOtherLibraries"] += code in quota_codes
         else:
             if row["发布状态"] != "可发布":
                 issues["SPECIAL_SINGLE_STATE_MISMATCH"] += 1

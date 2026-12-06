@@ -38,7 +38,7 @@ def catalog():
             "定额目录.csv": encode(["库标识", "定额编号"],
                                  [{"库标识": lib, "定额编号": q} for lib in ("Q", auxiliary.DREDGING_LIBRARY)
                                   for q in ("001", "002", "003")]
-                                 + [{"库标识": "Z", "定额编号": "001"}])}
+                                 + [{"库标识": "Z", "定额编号": q} for q in ("001", "009")])}
 
 
 def check(tables):
@@ -97,14 +97,74 @@ class AuxiliaryAuditTest(unittest.TestCase):
         self.assertEqual(result["references"]["distinctSplitHostQuotas"], 3)
         self.assertEqual(result["references"]["specialSingleHostRows"], 1)
         self.assertEqual(original, sources(tables))
-        for host in ("001,missing", "001,,002", "001,"):
+        for host, error in (("001,missing", "SPECIAL_SPLIT_HOST_QUOTA_MISSING"),
+                            ("001,,002", "SPECIAL_SPLIT_HOST_EMPTY_MEMBER"),
+                            ("001,", "SPECIAL_SPLIT_HOST_SINGLE_MEMBER")):
             tables[auxiliary.SPECIAL][-1]["主定额编号"] = host
             with self.subTest(host=host):
-                self.assertIn("SPECIAL_SPLIT_HOST_QUOTA_MISSING", check(tables)["issues"])
+                self.assertIn(error, check(tables)["issues"])
         tables[auxiliary.SPECIAL][-1].update(主定额编号="001,002", 主定额存在="1", 发布状态="可发布")
         issues = check(tables)["issues"]
         self.assertIn("SPECIAL_HOST_EXISTS_FLAG_MISMATCH", issues)
         self.assertIn("SPECIAL_SPLIT_STATE_MISMATCH", issues)
+
+    def test_split_boundaries_and_invalid_slots_are_reported_separately(self):
+        tables = fixture()
+        special = tables[auxiliary.SPECIAL][0]
+        special.update(主定额存在="0", 发布状态="待拆行")
+        for host, leading, trailing, blanks, matched, expected in (
+                ("001,002", 0, 0, 0, 2, {}),
+                (",001,002", 1, 0, 0, 2, {}),
+                ("001,002, ", 0, 1, 0, 2, {}),
+                (",001,001,002,", 1, 1, 0, 3, {}),
+                ("001, ,002", 0, 0, 1, 2, {"SPECIAL_SPLIT_HOST_EMPTY_MEMBER": 1}),
+                (",,001,002,,", 1, 1, 2, 2, {"SPECIAL_SPLIT_HOST_EMPTY_MEMBER": 2}),
+                (",001,", 1, 1, 0, 1, {"SPECIAL_SPLIT_HOST_SINGLE_MEMBER": 1}),
+                (" , ", 1, 1, 0, 0, {"SPECIAL_SPLIT_HOST_NO_MEMBERS": 1}),
+                (",,", 1, 1, 1, 0, {"SPECIAL_SPLIT_HOST_NO_MEMBERS": 1, "SPECIAL_SPLIT_HOST_EMPTY_MEMBER": 1})):
+            with self.subTest(host=host):
+                special["主定额编号"] = host
+                original = sources(tables)
+                result = check(tables)
+                self.assertEqual(result["issues"], expected)
+                self.assertEqual(result["status"], "GROUP35_RELATION_BLOCKED" if expected else "GROUP35_STRUCTURE_AUDITED")
+                self.assertEqual(result["references"]["specialSplitHostReferences"], matched)
+                stats = result["observations"]
+                self.assertEqual((stats["splitHostLeadingEmptySlots"], stats["splitHostTrailingEmptySlots"],
+                                  stats["splitHostInteriorEmptySlots"]), (leading, trailing, blanks))
+                self.assertEqual((stats["splitHostNonemptyMissingReferences"], stats["splitHostReferencesInOtherLibraries"]),
+                                 (0, 0))
+                self.assertEqual(original, sources(tables))
+
+    def test_boundary_does_not_hide_unknown_or_cross_library_references(self):
+        tables = fixture()
+        tables[auxiliary.SPECIAL][0].update(主定额编号=",001,009, ,missing-code,009,", 主定额存在="0", 发布状态="待拆行")
+        result = check(tables)
+        self.assertEqual(result["status"], "GROUP35_RELATION_BLOCKED")
+        self.assertEqual(result["issues"], {"SPECIAL_SPLIT_HOST_EMPTY_MEMBER": 1, "SPECIAL_SPLIT_HOST_QUOTA_MISSING": 3})
+        self.assertEqual(result["references"]["specialSplitHostReferences"], 1)
+        self.assertEqual(result["observations"]["splitHostNonemptyMissingReferences"], 3)
+        self.assertEqual(result["observations"]["splitHostReferencesInOtherLibraries"], 2)
+        self.assertNotIn("missing-code", json.dumps(result))
+
+    def test_forty_trailing_delimiters_keep_all_955_verified_references(self):
+        tables = fixture()
+        template = dict(tables[auxiliary.SPECIAL][0], 主定额存在="0", 发布状态="待拆行")
+        unique_codes = [f"fixture-{i:03}" for i in range(191)]
+        occurrences = unique_codes * 5
+        tables[auxiliary.SPECIAL] = [
+            dict(template, 来源ID=str(i + 1), 主定额编号=",".join(occurrences[i::40]) + ",") for i in range(40)]
+        catalog_files = catalog()
+        catalog_files["定额目录.csv"] = encode(["库标识", "定额编号"],
+            [{"库标识": auxiliary.DREDGING_LIBRARY, "定额编号": code} for code in ["001", *unique_codes]]
+            + [{"库标识": "Q", "定额编号": "001"}])
+        result = auxiliary.audit(sources(tables), catalog_files, inventory(tables))
+        self.assertEqual(result["status"], "GROUP35_STRUCTURE_AUDITED")
+        self.assertEqual(result["issues"], {})
+        self.assertEqual(result["references"]["specialSplitHostReferences"], 955)
+        self.assertEqual(result["references"]["distinctSplitHostQuotas"], 191)
+        self.assertEqual(result["observations"]["splitHostTrailingEmptySlots"], 40)
+        self.assertEqual(result["observations"]["splitHostNonemptyMissingReferences"], 0)
 
     def test_exact_codes_library_scope_and_source_states(self):
         for name, change, error in (
