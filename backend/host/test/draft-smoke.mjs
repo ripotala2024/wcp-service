@@ -75,11 +75,11 @@ async function journal(p){return p.evaluate(()=>{const keys=Object.keys(localSto
 function sql(statement){execFileSync('docker',['exec','-i','-e','MYSQL_PWD','wcp-mvp-mysql','mysql','-uroot','jeecg-boot'],{input:statement,stdio:['pipe','ignore','pipe']});}
 let second,grant=false,nativeConfirmCount=0;
 page.on('dialog',d=>{if(d.type()==='confirm'||d.type()==='alert'||d.type()==='prompt')nativeConfirmCount++;void d.dismiss();});
-async function cancelDialog(trigger,title){
+async function cancelDialog(trigger,title,capture=true){
   await trigger.click();
   const dialog=page.getByRole('dialog',{name:title,exact:true});await dialog.waitFor({state:'visible'});
   assert.equal(await dialog.getByRole('button',{name:'取消',exact:true}).evaluate(el=>el===document.activeElement),true);
-  if(title==='确认离开工作台')await captureVisual(page,dialog,'book-confirm-1440');
+  if(capture&&title==='确认离开工作台')await captureVisual(page,dialog,'book-confirm-1440');
   await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
   assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
 }
@@ -103,6 +103,13 @@ try {
     assert.equal(await value(page),'251');
     await cancelDialog(page.getByRole('button',{name:'清除本地会话',exact:true}),'确认清除本地会话');
     assert.equal(await value(page),'251');assert.equal(await journal(page),null);
+    const mainNav=page.getByRole('navigation',{name:'主导航',exact:true});
+    await cancelDialog(mainNav.getByRole('button',{name:'项目管理',exact:true}),'确认离开工作台',false);
+    await cancelDialog(mainNav.getByRole('button',{name:'基础数据中心',exact:true}),'确认离开工作台',false);
+    assert.equal(await value(page),'251');assert.equal(await journal(page),null);
+    assert.equal(await page.getByTestId('project-manager-page').count(),0);
+    assert.equal(await mainNav.getByRole('button',{name:'计价工作台',exact:true}).getAttribute('aria-current'),'page');
+    pass('APPLICATION_NAV_VOLATILE_DRAFT_CANCEL_PRESERVES_WORKBENCH');
     pass('VOLATILE_DRAFT_CANCEL_AND_FOCUS');
   }finally{await page.evaluate(()=>window.wcpRestoreTestStorage?.());}
   await set(page,'250');assert.equal(await journal(page),null);

@@ -73,7 +73,8 @@ try {
   assert.equal(prematureLeases,0);page.off('request',countPrematureLease);
   pass('PROJECT_SECTION_DISCLOSURE_EMPTY_NO_LEASE');
   await openProject();
-  assert.equal(await page.getByLabel('搜索项目名称',{exact:true}).isDisabled(),true);
+  assert.equal(await page.getByTestId('project-manager-page').count(),0);
+  assert.equal(await page.getByRole('navigation',{name:'主导航',exact:true}).getByRole('button',{name:'计价工作台',exact:true}).getAttribute('aria-current'),'page');
   await page.getByLabel('单位工程名称').fill(sectionName);
   await page.getByRole('button',{name:'创建单位工程',exact:true}).click();
   await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).waitFor();pass('REAL_SECTION');
@@ -682,8 +683,13 @@ try {
   assert.equal(await planRows.nth(1).getAttribute('data-kind'),'RATE');
   assert.match(await planRows.nth(0).innerText(),/单位工程/);
   assert.equal(await association.getByRole('button',{name:/采用|修改|复制|共享|切换版本|保存/}).count(),0);
-  assert.equal(await expandProject.isDisabled(),true);
-  assert.equal(await page.getByRole('button',{name:'创建项目 / 重试',exact:true}).isDisabled(),true);
+  const overview=association.getByRole('table',{name:'单位工程关联概况',exact:true});
+  assert.equal(await overview.getByTestId('association-overview-row').count(),1);
+  assert.equal(await overview.getByTestId('association-overview-price').innerText(),actual.pricePlanVersionId);
+  assert.equal(await overview.getByTestId('association-overview-rate').innerText(),actual.ratePlanVersionId);
+  assert.equal(await page.getByTestId('project-manager-page').count(),0);
+  assert.equal(await page.getByRole('button',{name:'创建项目 / 重试',exact:true}).count(),0);
+  assert.match(await page.getByTestId('application-scope').innerText(),/计价工作台.*关联文件/);
   await captureVisual(page,association,'project-associated-versions-1440');
   assert.equal(associationWrites,0);
   pass('PROJECT_ASSOCIATIONS_ACTUAL_INDEPENDENT_PRICE_RATE_REFERENCES');
@@ -698,6 +704,7 @@ try {
     await association.getByRole('button',{name:'重新读取关联文件',exact:true}).click();
     await association.getByRole('alert').filter({hasText:'读取单位工程失败'}).waitFor();
     assert.equal(await planRows.count(),0);assert.equal(await association.getByTestId('association-count').count(),0);
+    assert.equal(await overview.count(),0);assert.equal(await association.getByTestId('association-overview-row').count(),0);
   }finally{await page.unroute(listPath,deniedAssociation);}
   await association.getByRole('button',{name:'重新读取关联文件',exact:true}).click();
   await association.getByTestId('association-count').waitFor();
@@ -706,6 +713,29 @@ try {
   assert.equal(await expandProject.isEnabled(),true);assert.equal(associationWrites,0);
   page.off('request',watchAssociation);
   pass('PROJECT_ASSOCIATIONS_DENIED_REFRESH_CLEARS_STALE_AND_RECOVERS');
+  const nav=page.getByRole('navigation',{name:'主导航',exact:true});
+  const workbenchNav=nav.getByRole('button',{name:'计价工作台',exact:true});
+  assert.equal(await workbenchNav.isDisabled(),true);
+  await page.getByRole('button',{name:'查看项目属性 '+projectName,exact:true}).click();
+  assert.equal(await workbenchNav.isEnabled(),true);
+  await workbenchNav.click();
+  const openedWorkbench=page.getByRole('region',{name:'项目工作台',exact:true});
+  await openedWorkbench.waitFor();
+  await page.getByRole('option',{name:sectionName,exact:true}).waitFor({state:'attached'});
+  await page.getByRole('combobox',{name:'单位工程',exact:true}).selectOption({label:sectionName});await total('396.00');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='执行计算'&&!b.disabled));
+  await nav.getByRole('button',{name:'基础数据中心',exact:true}).click();
+  await page.getByRole('region',{name:'基础数据中心',exact:true}).getByTestId('configuration-count').waitFor();
+  assert.equal(await openedWorkbench.count(),0);assert.equal(await page.getByTestId('project-manager-page').count(),0);
+  assert.equal(await nav.getByRole('button',{name:'基础数据中心',exact:true}).getAttribute('aria-current'),'page');
+  await nav.getByRole('button',{name:'项目管理',exact:true}).click();
+  await page.getByTestId('project-manager-page').waitFor();
+  await expandProject.click();await direct.waitFor();
+  await direct.click();await total('396.00');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='执行计算'&&!b.disabled));
+  assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'250');
+  await closeWorkbench(page);
+  pass('APPLICATION_NAV_AUTHORIZED_SCOPE_EXIT_RELEASE_AND_REOPEN');
   console.log('WCP-WORKBENCH TOTAL',count,'assertions');
 } catch(e) {
   console.error('WCP-WORKBENCH FAIL after',count,'assertions:',e.name);

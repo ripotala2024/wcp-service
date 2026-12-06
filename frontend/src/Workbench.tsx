@@ -47,7 +47,7 @@ class ApiError extends Error {
   constructor(readonly status: number, code: string) { super(code); }
 }
 
-export type WorkbenchHandle = {requestSessionExit:(action:()=>void)=>void};
+export type WorkbenchHandle = {requestSessionExit:(action:()=>void)=>void;requestNavigationExit:(action:()=>void)=>void};
 export function Workbench({ project, identity, headers, onClose, initialSectionId, ref }: { project: Project; identity:Identity; headers: Record<string,string>; onClose: () => void; initialSectionId?:string|null; ref?:Ref<WorkbenchHandle> }) {
   const [sections,setSections]=useState<Section[]>([]);
   const [configs,setConfigs]=useState<Config[]>([]);
@@ -313,6 +313,10 @@ export function Workbench({ project, identity, headers, onClose, initialSectionI
   async function relinquish(){await serverLease.release();lease.release();setOwnedJournalKey(null);}
   function closeWorkbench(action:()=>void){void guarded(async()=>{await relinquish();action();});}
   useImperativeHandle(ref,()=>({
+    requestNavigationExit(action){
+      if(busy||running.current){setMessage('操作进行中，请完成后再切换页面。');return;}
+      leave(()=>closeWorkbench(action));
+    },
     requestSessionExit(action){
       if(busy||running.current){setMessage('操作进行中，请完成后再清除本地会话。');return;}
       if(confirmation.isOpen)return;

@@ -65,6 +65,7 @@ function App() {
   const [baseDataOpen,setBaseDataOpen]=useState(false);
   const [rateReferenceOpen,setRateReferenceOpen]=useState(false);
   const [ordinaryReferenceOpen,setOrdinaryReferenceOpen]=useState(false);
+  const [referenceReturnToCatalog,setReferenceReturnToCatalog]=useState(false);
   const [name, setName] = useState('');
   const [command, setCommand] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
@@ -116,7 +117,7 @@ function App() {
     } finally { setBusy(false); }
   }
   async function create() {
-    if (!session) return;
+    if (!session||busy||panelOpen) return;
     setBusy(true); setError('');
     try {
       await request<Project>('/api/v1/projects', {
@@ -133,6 +134,23 @@ function App() {
   const panelOpen=selected!==null||summaryProject!==null||associatedProject!==null||baseDataOpen||rateReferenceOpen||ordinaryReferenceOpen;
   const filterDisabled=busy||panelOpen;
   const inspectedProject=panelOpen?null:visibleProjects.find(p=>p.id===inspectionId)??null;
+  const activeModule=selected||summaryProject||associatedProject?'workbench':baseDataOpen||rateReferenceOpen||ordinaryReferenceOpen?'base':'projects';
+  function clearPanels(){
+    setSelected(null);setInitialSectionId(null);setSummaryProject(null);setAssociatedProject(null);setBaseDataOpen(false);setRateReferenceOpen(false);setOrdinaryReferenceOpen(false);setReferenceReturnToCatalog(false);
+    setExpandedProject(null);setInspectionId(null);
+  }
+  function navigateModule(target:'projects'|'base'){
+    if(busy||activeModule===target)return;
+    const open=()=>{clearPanels();if(target==='base')setBaseDataOpen(true);};
+    if(selected){workbench.current?.requestNavigationExit(open);return;}
+    open();
+  }
+  function openReference(kind:'rate'|'ordinary'){
+    if(busy||(panelOpen&&!baseDataOpen))return;
+    setReferenceReturnToCatalog(baseDataOpen);setBaseDataOpen(false);setExpandedProject(null);setInspectionId(null);
+    if(kind==='rate')setRateReferenceOpen(true);else setOrdinaryReferenceOpen(true);
+  }
+  function closeReference(){setRateReferenceOpen(false);setOrdinaryReferenceOpen(false);setBaseDataOpen(referenceReturnToCatalog);setReferenceReturnToCatalog(false);}
   return <main className="app-shell">
     <h1>WCP 水运工程造价</h1>
     <p>开发验证 · 合成计价规则，不可作为实际行业造价出具</p>
@@ -147,13 +165,28 @@ function App() {
         <button type="button" disabled={busy} onClick={() => void refreshCaptcha()}>刷新</button></p>
       <button disabled={busy || !image}>登录</button>
     </form> : <>
-      <h2>项目列表</h2>
-      <p>当前企业：{session.tenant} <button disabled={busy} onClick={() => {
-        const clear=()=>{setSelected(null); setInitialSectionId(null); setSummaryProject(null); setAssociatedProject(null); setBaseDataOpen(false); setRateReferenceOpen(false); setOrdinaryReferenceOpen(false); setSession(null); setProjects([]); resetProjectFilters(); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
+      <header className="application-nav">
+        <nav aria-label="主导航">
+          <button type="button" aria-current={activeModule==='projects'?'page':undefined} disabled={busy||activeModule==='projects'} onClick={()=>navigateModule('projects')}>项目管理</button>
+          <button type="button" aria-current={activeModule==='workbench'?'page':undefined} disabled={busy||activeModule==='workbench'||!inspectedProject} onClick={()=>{if(inspectedProject)openProject(inspectedProject);}}>计价工作台</button>
+          <button type="button" aria-current={activeModule==='base'?'page':undefined} disabled={busy||activeModule==='base'} onClick={()=>navigateModule('base')}>基础数据中心</button>
+        </nav>
+        <div className="application-session"><span>当前企业：{session.tenant}</span><button disabled={busy} onClick={() => {
+        const clear=()=>{clearPanels(); setSession(null); setProjects([]); resetProjectFilters(); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
         if(selected){workbench.current?.requestSessionExit(clear);return;}
         clear();
-      }}>清除本地会话</button></p>
-      <p><button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setBaseDataOpen(true);}}>基础数据中心</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setRateReferenceOpen(true);}}>费率来源参考查询</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setOrdinaryReferenceOpen(true);}}>普通定额双价格与取费参考</button></p>
+      }}>清除本地会话</button></div>
+      </header>
+      <div className="application-scope" data-testid="application-scope">
+        {activeModule==='projects'?'项目管理 / 已授权项目':activeModule==='workbench'?'计价工作台 / '+(selected?.name??summaryProject?.name??associatedProject?.name??'')+' / '+(selected?'单位工程':summaryProject?'项目报表':'关联文件'):'基础数据中心 / '+(baseDataOpen?'计价配置':rateReferenceOpen?'费率来源参考':'普通定额与取费参考')}
+        {activeModule==='projects'&&<small>选择项目属性或展开单位工程后，可进入计价工作台。</small>}
+      </div>
+      {activeModule!=='workbench'&&<nav className="application-reference-nav" aria-label="来源参考入口">
+        <button type="button" disabled={busy||rateReferenceOpen||ordinaryReferenceOpen} onClick={()=>openReference('rate')}>费率来源参考查询</button>
+        <button type="button" disabled={busy||rateReferenceOpen||ordinaryReferenceOpen} onClick={()=>openReference('ordinary')}>普通定额双价格与取费参考</button>
+      </nav>}
+      {!panelOpen&&<section className="project-manager-page" data-testid="project-manager-page" aria-label="项目管理页面">
+      <h2>项目列表</h2>
       <form onSubmit={e => { e.preventDefault(); void create(); }}>
         <label>预算项目名称 <input required maxLength={200} value={name} onChange={e => {
           setName(e.target.value); setCommand(crypto.randomUUID());
@@ -204,9 +237,10 @@ function App() {
         </div>
         <small>仅筛选本次已授权并读取的项目；不查询其他企业或扩大访问范围。</small>
       </section>
+      </section>}
       {baseDataOpen&&<BaseDataPanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setBaseDataOpen(false)}/>}
-      {rateReferenceOpen&&<RateReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setRateReferenceOpen(false)}/>}
-      {ordinaryReferenceOpen&&<OrdinaryReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setOrdinaryReferenceOpen(false)}/>}
+      {rateReferenceOpen&&<RateReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={closeReference}/>}
+      {ordinaryReferenceOpen&&<OrdinaryReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={closeReference}/>}
       {associatedProject&&<ProjectAssociationPanel key={session.tenant+':'+session.userId+':'+associatedProject.id} project={associatedProject} tenantId={session.tenant} headers={headers(session)} onClose={()=>setAssociatedProject(null)}/>}
       {summaryProject&&<ProjectSummaryPanel key={summaryProject.id} project={summaryProject} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={()=>setSummaryProject(null)}/>}
       {selected && <Workbench ref={workbench} key={selected.id} project={selected} initialSectionId={initialSectionId} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={()=>{setSelected(null);setInitialSectionId(null);}} />}

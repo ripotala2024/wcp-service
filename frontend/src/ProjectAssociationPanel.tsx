@@ -19,13 +19,30 @@ export function ProjectAssociationPanel({project,tenantId,headers,onClose}:{
     {state.status==='loading'&&<p role="status" className="message">正在读取项目的已授权关联版本…</p>}
     {state.status==='error'&&<p role="alert" className="warning">{state.message}</p>}
     {state.status==='ready'&&<>
-      {state.rows.length===0?<p className="empty-grid" role="status">此项目暂无已读取单位工程的关联版本。</p>:<div className="grid-scroll"><table className="cost-grid" aria-label="当前关联版本">
+      {state.rows.length===0?<p className="empty-grid" role="status">此项目暂无已读取单位工程的关联版本。</p>:<div className="association-cards">
+        <section className="association-card" aria-label="项目关联概况">
+          <header><h3>项目关联概况</h3><small>已读取单位工程的当前绑定 · {state.rows.length} 个工程</small></header>
+          <div className="grid-scroll"><table className="cost-grid" aria-label="单位工程关联概况">
+            <thead><tr><th scope="col">单位工程</th><th scope="col">专业 / 阶段</th><th scope="col">计价配置</th><th scope="col">工料机价格版本</th><th scope="col">施工费率版本</th><th scope="col">输入修订</th></tr></thead>
+            <tbody>{state.rows.map(section=><tr key={section.id} data-testid="association-overview-row">
+              <td>{section.name}</td><td>{section.professional} / {section.stage}</td><td>{section.configurationId}</td>
+              <td className="association-version" data-testid="association-overview-price">{section.pricePlanVersionId}</td>
+              <td className="association-version" data-testid="association-overview-rate">{section.ratePlanVersionId}</td><td className="numeric">{section.inputRevision}</td>
+            </tr>)}</tbody>
+          </table></div>
+          <p className="association-note">当前接口仅返回实际绑定及工程修订，不提供行业金额、文件条目数或物理文件信息。</p>
+        </section>
+        <section className="association-card" aria-label="关联版本清单">
+          <header><h3>关联版本清单</h3><small>{rows.length} 条工程与版本的绑定关系；按工程列出，不推断共享或归属权</small></header>
+          <div className="grid-scroll"><table className="cost-grid" aria-label="当前关联版本">
         <thead><tr><th scope="col">单位工程</th><th scope="col">计价配置</th><th scope="col">输入修订</th><th scope="col">关联类型</th><th scope="col">实际采用版本 ID</th><th scope="col">作用域</th></tr></thead>
         <tbody>{rows.map(row=><tr key={row.section.id+':'+row.kind} data-testid="associated-plan-row" data-kind={row.kind}>
           <td>{row.section.name}</td><td>{row.section.configurationId}</td><td className="numeric">{row.section.inputRevision}</td>
           <td>{row.label}</td><td className="association-version" data-testid="associated-plan-version">{row.version}</td><td>单位工程</td>
         </tr>)}</tbody>
-      </table></div>}
+      </table></div>
+        </section>
+      </div>}
       <p className="message">{state.rows.length===100?'本次单位工程读取达到100条上限，可能存在未显示记录。':''}以上为读取时快照，不自动刷新或改变工程输入；历史计算与冻结报表仍使用各自原绑定版本，不将当前版本当作历史依赖。</p>
     </>}
   </section>;

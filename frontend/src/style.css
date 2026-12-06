@@ -122,3 +122,32 @@ input[data-draft-decimal][aria-invalid=true]{border-color:#b83232;background:#ff
 .report-empty p{color:var(--wcp-muted)}
 .report-workspace [data-report-target]:focus{outline:2px solid #85a9e4;outline-offset:2px}
 @media(max-width:1020px){.report-workspace{grid-template-columns:minmax(0,1fr)}.report-paper{padding:12px}.report-catalog{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.report-catalog header,.report-catalog p{grid-column:1/-1}}
+
+/* §126: project association overview and current reference list. No physical
+   file uploads, sharing actions, calculated counts or inferred ownership. */
+.association-cards{display:grid;gap:9px;padding:9px;background:#f5f7fb}
+.association-card,.base-data-group{min-width:0;border:1px solid var(--wcp-line);border-radius:7px;background:#fff;overflow:hidden}
+.association-card>header,.base-data-group>header{display:flex;align-items:baseline;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:9px 10px;border-bottom:1px solid var(--wcp-line);background:#fafbfd}
+.association-card>header h3,.base-data-group>header h3{margin:0;font-size:13px;color:#40536e}
+.association-card>header small,.base-data-group>header small,.association-note{font-size:11px;color:var(--wcp-muted);line-height:1.6}
+.association-card .grid-scroll,.base-data-group .grid-scroll{margin:0;max-width:100%;border:0;border-bottom:1px solid var(--wcp-line);border-radius:0}
+.association-note{margin:7px 10px}
+.base-data-group-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:9px;background:#f5f7fb;align-items:start}
+.base-data-basis,.base-data-types{grid-column:1/-1}
+.base-data-unavailable{padding:12px;color:#40536e;font-size:12px;line-height:1.7}
+.base-data-unavailable p{margin:5px 0 0;color:var(--wcp-muted)}
+/* §126: top-level scopes share the original close/leave and lease path. */
+.application-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--wcp-line);border-radius:7px;padding:8px 10px}
+.application-nav nav,.application-session,.application-reference-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.application-nav nav button{padding:7px 13px;font-weight:600;border-color:transparent;background:#fff}
+.application-nav nav button[aria-current="page"]{background:#e9f0ff;color:#2261d9;border-color:#dbe7ff;opacity:1}
+.application-nav nav button:not(:disabled):hover{background:#f0f5ff;border-color:#dbe7ff}
+.application-session{color:var(--wcp-muted);font-size:12px}
+.application-scope{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:9px 4px;font-size:12px;color:#40536e;overflow-wrap:anywhere}
+.application-scope small{color:var(--wcp-muted)}
+.application-reference-nav{padding:0 0 6px}
+.application-reference-nav button{font-size:12px;padding:4px 9px}
+.project-manager-page{min-width:0}
+.project-manager-page h2{margin:6px 0 10px}
+.app-shell>.workbench{margin-top:8px}
+@media(max-width:900px){.base-data-group-grid{grid-template-columns:minmax(0,1fr)}.application-nav{align-items:flex-start}.application-nav nav button{padding:6px 8px}}

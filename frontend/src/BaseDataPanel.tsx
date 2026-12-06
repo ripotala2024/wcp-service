@@ -63,7 +63,10 @@ export function BaseDataPanel({headers,onClose}:{headers:Record<string,string>;o
     {state.status==='loading'&&<p role="status" className="message">正在读取计价配置…</p>}
     {state.status==='error'&&<p role="alert" className="warning">{state.message}</p>}
     {state.status==='ready'&&<>
-      {state.rows.length===0?<p className="empty-grid" role="status">暂无已登记计价配置。</p>:<div className="grid-scroll"><table className="cost-grid" aria-label="计价配置版本目录">
+      <div className="base-data-group-grid">
+        <section className="base-data-group base-data-basis" aria-label="计价依据">
+          <header><h3>计价依据</h3><small>当前已登记配置与固定版本 · {state.rows.length} 项</small></header>
+          {state.rows.length===0?<p className="empty-grid" role="status">暂无已登记计价配置。</p>:<div className="grid-scroll"><table className="cost-grid" aria-label="计价配置版本目录">
         <thead><tr><th scope="col">配置 ID / 依据</th><th scope="col">数据修订</th><th scope="col">专业 / 阶段</th><th scope="col">证据类型</th><th scope="col">组件版本</th><th scope="col">采用及计算边界</th><th scope="col">来源定位</th></tr></thead>
         <tbody>{state.rows.map(row=><tr key={row.id} data-testid="configuration-row" data-config-id={row.id}>
           <td><strong>{row.id}</strong><small>{row.profileCode}</small></td><td>{row.revisionCode}</td><td>沿海 / 预算</td>
@@ -73,6 +76,24 @@ export function BaseDataPanel({headers,onClose}:{headers:Record<string,string>;o
           <td className="configuration-source">{row.sourceRef}</td>
         </tr>)}</tbody>
       </table></div>}
+        </section>
+        <section className="base-data-group" aria-label="定额调整类型">
+          <header><h3>定额调整类型</h3><small data-testid="base-adjustments-status">行业目录未接入</small></header>
+          <div className="base-data-unavailable"><strong>尚无已核定的行业调整类型目录</strong><p>当前研发工作台已有合成 XS 换算验证能力，仅用于对应合成子目，不等同于行业调整类型目录、配合比或附注条件规则。</p></div>
+        </section>
+        <section className="base-data-group" aria-label="精度配置">
+          <header><h3>精度配置</h3><small data-testid="base-precision-status">行业目录未接入</small></header>
+          <div className="base-data-unavailable"><strong>尚无已核定的行业精度目录</strong><p>计算明细保留服务端精确十进制文本。合成计算自身的舍入与报表显示策略不作为行业精度配置。</p></div>
+        </section>
+        <section className="base-data-group base-data-types" aria-label="工程类型">
+          <header><h3>工程类型</h3><small data-testid="base-types-status">行业取费工程类型目录未接入</small></header>
+          <div className="base-data-unavailable"><strong>当前配置覆盖范围（非工程类型目录）</strong><p>以下仅列出本次已读取配置实际声明的专业、阶段；不推导取费工程类型或其适用费率。</p></div>
+          {state.rows.length>0&&<div className="grid-scroll"><table className="cost-grid" aria-label="已登记配置范围">
+            <thead><tr><th scope="col">配置 ID</th><th scope="col">专业</th><th scope="col">阶段</th><th scope="col">采用边界</th></tr></thead>
+            <tbody>{state.rows.map(row=><tr key={row.id} data-testid="base-config-scope-row"><td>{row.id}</td><td>{row.professional==='COASTAL'?'沿海':row.professional}</td><td>{row.stage==='BUDGET'?'预算':row.stage}</td><td>{row.adoptionAllowed?'仅合成工程':'仅来源参考，不可采用'}</td></tr>)}</tbody>
+          </table></div>}
+        </section>
+      </div>
       <p className="message">当前仅支持配置版本查询。费率原始候选与普通定额参考可从既有只读入口核对；实际标准包导入、启用、工程类型、调整类型、行业精度及适用性规则待授权和核定，不提供虚假的导入或启用按钮。</p>
     </>}
   </section>;

@@ -70,7 +70,13 @@ try{
     assert.equal(await row.getByTestId('configuration-calculation').innerText(),'行业计算未放行');
   }
   assert.equal(await basePanel.getByRole('button',{name:/导入|启用|采用|计算|修改|删除/}).count(),0);
-  assert.equal(await page.getByRole('button',{name:'费率来源参考查询',exact:true}).isDisabled(),true);
+  assert.equal(await page.getByRole('button',{name:'费率来源参考查询',exact:true}).isEnabled(),true);
+  assert.equal(await page.getByTestId('project-manager-page').count(),0);
+  for(const name of ['计价依据','定额调整类型','精度配置','工程类型'])await basePanel.getByRole('region',{name,exact:true}).waitFor();
+  assert.match(await basePanel.getByTestId('base-adjustments-status').innerText(),/未接入/);
+  assert.match(await basePanel.getByTestId('base-precision-status').innerText(),/未接入/);
+  assert.match(await basePanel.getByTestId('base-types-status').innerText(),/未接入/);
+  assert.equal(await basePanel.getByTestId('base-config-scope-row').count(),configs.length);
   assert.equal(writes,0);
   await captureVisual(page,basePanel,'base-data-configurations-1440');
   pass('BASE_DATA_ACTUAL_CONFIGURATIONS_NO_ADOPTION_OR_INDUSTRY_APPROVAL');
@@ -85,10 +91,19 @@ try{
     await basePanel.getByRole('button',{name:'重新读取计价配置',exact:true}).click();
     await basePanel.getByRole('alert').filter({hasText:'目录版本或放行标记不一致'}).waitFor();
     assert.equal(await configRows.count(),0);assert.equal(await basePanel.getByTestId('configuration-count').count(),0);
+    assert.equal(await basePanel.getByTestId('base-config-scope-row').count(),0);
   }finally{await page.unroute(configPath,wrongFlag);}
   await basePanel.getByRole('button',{name:'重新读取计价配置',exact:true}).click();
   await basePanel.getByTestId('configuration-count').waitFor();
   assert.equal(await configRows.count(),2);
+  await page.getByRole('button',{name:'费率来源参考查询',exact:true}).click();await panel.waitFor();
+  assert.equal(await basePanel.count(),0);
+  assert.equal(await field('证据来源').inputValue(),'REFERENCE_ONLY');
+  await panel.getByRole('button',{name:'关闭费率参考',exact:true}).click();
+  await basePanel.getByTestId('configuration-count').waitFor();
+  assert.equal(await panel.count(),0);assert.equal(await basePanel.getByTestId('base-config-scope-row').count(),2);
+  assert.equal(await page.getByRole('navigation',{name:'主导航',exact:true}).getByRole('button',{name:'基础数据中心',exact:true}).getAttribute('aria-current'),'page');
+  pass('BASE_DATA_REFERENCE_NAV_REOPENS_AUTHORIZED_CATALOG');
   await basePanel.getByRole('button',{name:'关闭基础数据中心',exact:true}).click();await basePanel.waitFor({state:'detached'});
   assert.equal(writes,0);page.off('request',watchWrites);
   pass('BASE_DATA_TAMPERED_APPROVAL_FLAGS_REJECTED_AND_RECOVERY');
