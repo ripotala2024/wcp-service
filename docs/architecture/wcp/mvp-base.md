@@ -1298,3 +1298,36 @@ Git compare f0e20d40e6f3ed03cc064513b80ab22eeceb6db4 相对前实施 3f6904a9dc7
 用户明确希望继续利用云端执行环境。实际本地容器已核实 Java/Node/Python、Chromium及Python Playwright可用，Docker/Maven命令不可用；github.com/api.github.com/raw.githubusercontent.com DNS/curl均失败（HTTP000，curl6）。GitHub连接器可读私有源仓。为避免把原件或业务数据复制到服务仓/普通Foundation CI，不增加跨仓库token、不修改主干：在私有源仓 wcp-docs 固定d2907c85基础上建立独立分支 audit/mvp-01-private-prototype-cloud，提交 [095350c165fddeb75d208200b3e1088347a57459](https://github.com/ripotala2024/wcp-docs/commit/095350c165fddeb75d208200b3e1088347a57459)，只增加专用工作流（只读contents权限）。原件固定blob、字节长度及Git SHA校验；独立runner仅读取HTML单一blob，不checkout实际工程库，不输出原始文本/图/数据，不上传工件；浏览器执行沿用§118原UI动作、隔离上下文及路由/CSP，输出固定状态、无文本布局几何、截屏尺寸及摘要，临时文件清理。即使运行成功亦仅机械原件状态采集，不替代人工逐态视觉对照或业务验收。
 
 [专用审计运行 47610419395](https://github.com/ripotala2024/wcp-docs/actions/runs/47610419395) attempt1 job145958574392、attempt2 job145958790861 均completed/failure，steps为空、原始日志下载均返回BlobNotFound，未观察到任何实际HTML读取/浏览器执行/清理。具体启动失败原因尚未取得，不能断言配额、权限或代码故障；保留两次失败，不标记原件已运行。源仓仅增加上述非主干审计分支，无源码或真实数据搬运，无新授权/密钥。若能取得批准的固定index.html原文件或授权专用runner执行条件，直接按§118工具运行；不制造模拟原型冒充固定原件。此轮不推进真实规则采用、G05或生产出具；D-041不变、AD-002 PROPOSED、PR #2保持Draft不合并。
+
+### 121. 固定原型原件云容器实际运行与逐态截图对照（2026-12-06）
+
+用户直接上传批准的 index.html 原件。独立读取1251160字节、Git blob SHA1 53a8ec81f9bb991b05afc16e5863c369a494d6df 与固定源完全一致；SHA256 42737b3a8e08d8a93fd481ab15e09d775796bf674c8a3e0ccb084e9ac7ee3772。此前源仓专用审计的 ubuntu-latest/no external action 第二提交8a94093c7ca77cdec9cf97fc70bbb50d73f1a65c，run47610758531/job145959669146 仍runner_id=0/steps=[]，不得记为执行；本轮实际在ChatGPT云容器完成，不依赖该源仓runner。
+
+**执行方法与范围。** Linux Debian Chromium 144.0.7559.96 / Python Playwright，1440x960 CSS viewport、DPR1，每态独立浏览器context，offline、阻断请求、禁止service worker/下载、popup/原生dialog及pageerror检查。首次HTTP内存路由导航被环境浏览器策略拒绝（ERR_BLOCKED_BY_ADMINISTRATOR）；改用Playwright page.set_content载入已核对的原件UTF-8文本，未改HTML、未注入S/计算规则、未修改正式业务数据或点击正式出具/重置确认。实际该轮不是§118 Node CLI完整执行，而是按同一状态契约移植的独立Python审计；无外部请求、成功状态无页面异常。15张实际全视口PNG全部解码校验。浏览器版本、字体、seed数据不同；候选截图为工作区域/弹层而非完整视口，不作像素阈值验收。原件、原始截图及完整几何/本地诊断不提交仓库；本次私有对照包（5张逐态拼图、候选备选图、audit.json）SHA256 b9cbfd8fd0616da83ed1ba25af8a5b0d1bd5a557b42fbf966535d9cbb7583de0，audit.json SHA256 2d17556d4880162f4e461ea3a198b077a6bf79df0538b779d14dec5cd270336d，仅会话私有证据，不声称可从GitHub下载。
+
+**实际对照候选。** c2661aee9abce6a36e83d0e20c19415c15e7242d，Foundation Push47605947922 attempt1 artifact15969377600，ZIP SHA256 941e6305064701581d3b3c64d5f14bb5ac190cbc8fee875252f845b026946db5。再次独立核对55项文件/27张PNG解码、尺寸、SHA256、sidecar和manifest身份；使用其中1440x960 viewport对应的截图（并查看专业表格、工程树、单价、施工取费、项目汇总等备选图）。原件9/9页面成功打开、15/17状态捕获；候选15/17状态局部捕获；14/17可实际配对并完成初步目视差异检查。三者不等于视觉通过。原件两个异常状态遍历现有可见有子目种子工程未找到可达错误（SEED_STATE_NOT_REACHABLE），不是证明状态不存在；禁止直接改feeValid制造证据。
+
+| 状态 | 原件运行 | 候选截图 | 初步差异/边界 |
+| --- | --- | --- | --- |
+| STATE-projects-empty | CAPTURED | PARTIAL | 均有筛选空态；原件保留项目摘要、树式工作区及右侧详情，候选为简化列表。 |
+| STATE-projects-populated | CAPTURED | PARTIAL | 候选已可展开工程、进入造价书；原件统一树及属性抽屉、紧凑筛选操作与候选布局不同。 |
+| STATE-book-empty | CAPTURED | PARTIAL | 均有空子目/套额入口；原件库章节树、子目区域与空详情布局更接近批准设计。 |
+| STATE-book-populated | CAPTURED | PARTIAL | 候选专业网格/工程树/原生表均有；原件单一密集工程→部→定额→合计、基价与市场价分列、右库上下分区、底部工料机2/3+换算1/3及通栏调整列表，候选分模式和三栏布局尚未对齐。 |
+| STATE-book-adjust | CAPTURED | PARTIAL | 原件实际标准换算页签与三面板；候选XS试算和采用证据不是标准换算/配合比/辅助全功能。 |
+| STATE-book-confirm | CAPTURED | PARTIAL | 原件重置确认，候选离开工作台确认；两者均有自定义弹窗，不是同一业务动作，不比较文字/尺寸等同性。 |
+| STATE-glj-populated | CAPTURED | PARTIAL | 原件全工程资源价格汇总、多价格/耗量/税率列、批量刷价；候选合成采用价格/计算追溯，右定额库仍常驻，待按作用域重排。 |
+| STATE-fee-populated | CAPTURED | PARTIAL | 原件类别分列费率、右设置区、下费用组成、乘系数入口；候选合成费用表/选择器，真实费率规则及对应布局未闭合。 |
+| STATE-section-report-preview | CAPTURED | PARTIAL | 原件独立报表树、预设/纸型、纸面预览；候选研发明细预览，不冒充正式模板。 |
+| STATE-section-report-invalid | NOT_CAPTURED | PARTIAL | 原件现有seed未触发；候选有效性拒绝已有截图；不可配对。 |
+| STATE-part23-populated | CAPTURED | PARTIAL | 原件项目科目树及金额/公式编辑，候选参考算术面板；实际行业科目、取值口径与编辑界面未闭合。 |
+| STATE-project-report-preview | CAPTURED | PARTIAL | 原件项目独立报表树及纸面汇总；候选明确纳入/冻结工程费及版本记录更严格但不是正式项目报表。 |
+| STATE-project-report-check | CAPTURED | PARTIAL | 原件方案互斥/锁定/空表/表头及快照示意；候选核对明确工程、修订、运行及授权的研发批量导出；保留后端门禁，不能只抄原型的示意成功。 |
+| STATE-project-report-invalid | NOT_CAPTURED | NOT_CAPTURED | 原件seed未触发，候选未捕获；真实项目费用有效性门禁仍待闭合。 |
+| STATE-files-populated | CAPTURED | PARTIAL | 原件工程关联概况/文件清单双表；候选当前关联版本只读目录，真实共享/复制/删除待OQ-17/19。 |
+| STATE-basedata-populated | CAPTURED | PARTIAL | 原件计价依据、调整类型、精度、取费工程类型四组只读表；候选版本目录，真实目录与权限分界待实施。 |
+| STATE-basedata-rejected | CAPTURED | NOT_CAPTURED | 原件提交表单后固定缺失项拒绝演示实测；候选OQ-11未开放，不能以模拟拒绝替代真实导入。 |
+
+原件成功态在1440宽无整页横向溢出；造价书、单位工程报表、基础数据中心等有纵向滚动，未作900/1280原件全面审计，亦未覆盖辅助技术/OS IME/Office。界面结构/视觉密度差异来自实际截图观察；候选为局部区域，不能据此断言全局顶部导航不存在。原件含参考/历史/演示数据，本次不比较金额、不批准行业结果。
+
+**收敛顺序：** 先在已批准的设计承接范围内做主导航/项目与单位工程双作用域、统一项目树及右侧详情、造价书密集列和库/底部联动布局对齐，保持现有真实授权、租约、草稿、幂等和计算状态。次序推进工料机及施工取费的布局与真实可用数据映射；报表独立树/预览及二三部分科目在已批准业务规则与模板范围内收敛，明确研发参考输出；基础数据四组只读信息以授权原始源为准，OQ-11不擅自放开导入。不能凭原型静态演示补正式业务门禁，不能把原件捕获标成视觉验收PASS。当前AC-03/06/11 PARTIAL、AC-14 BLOCKED、真实源四组NOT_RUN、D-041开发边界与AD-002 PROPOSED保持；PR #2 Draft不合并。7651b30的四工作流平台状态已见success，本节不冒充已归档该提交全部原始日志或继承为后续提交PASS。
+
