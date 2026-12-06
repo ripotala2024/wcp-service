@@ -22,15 +22,19 @@ REQUIRED = {
     "标准消耗.csv": ("工料机库标识", "工料机编号", "消耗量", "仅计量"),
 }
 
-def rows(data, name):
+def checked_rows(data, fields, code, *, exact=False):
     reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
     header = next(reader, [])
-    if len(header) != len(set(header)) or not set(SPEC[name] + REQUIRED[name] + ("发布状态",)).issubset(header):
-        raise ValueError("CATALOG_HEADER_MISMATCH")
-    for number, values in enumerate(reader, 1):
+    if len(header) != len(set(header)) or not set(fields).issubset(header) or (exact and len(header) != len(fields)):
+        raise ValueError(code + "_HEADER_MISMATCH")
+    for values in reader:
         if len(values) != len(header):
-            raise ValueError("CATALOG_ROW_WIDTH")
-        yield number, dict(zip(header, values))
+            raise ValueError(code + "_ROW_WIDTH")
+        yield dict(zip(header, values))
+
+def rows(data, name):
+    required = SPEC[name] + REQUIRED[name] + ("发布状态",)
+    return enumerate(checked_rows(data, required, "CATALOG"), 1)
 
 def audit(files):
     """Input bytes must already have passed pinned archive validation.

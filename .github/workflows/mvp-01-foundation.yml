@@ -69,10 +69,9 @@ jobs:
           node --check backend/host/test/xs-adoption-smoke.mjs
           node --test backend/host/tools/reference-import.test.mjs
           node --test backend/host/tools/coastal-fee-source-audit.test.mjs
-          python3 backend/host/tools/test-bootstrap-preflight.py
-          python3 backend/host/tools/test-bootstrap-catalog-audit.py
-          python3 backend/host/tools/test-bootstrap-ship-components.py
-          python3 backend/host/tools/test-bootstrap-stage.py
+          for suite in backend/host/tools/test-bootstrap-*.py; do
+            python3 "$suite" || exit 1
+          done
           python3 backend/host/tools/test-g05-intake.py
           python3 backend/host/tools/test-g05-reference-diagnostics.py
           python3 backend/host/tools/test-g05-report-readback.py
