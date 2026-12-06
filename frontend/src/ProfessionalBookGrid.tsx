@@ -2,9 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ListTable } from '@visactor/vtable';
 import {isOptionalDecimalDraft,isFractionDraft,DECIMAL_DRAFT_HINT,FRACTION_DRAFT_HINT} from './decimalDraft';
 
-export type BookGridRow = {id:string;index:number;code:string;name:string;unit:string;basis:string;quantity:string};
+export type BookGridRow = {id:string;index:number;code:string;name:string;unit:string;basis:string;quantity:string;direct:string};
 type CellEdit = {id:string;initial:string;left:number;top:number;width:number;height:number};
-export type PriceGridRow = {id:string;index:number;name:string;kind:string;unit:string;consumption:string;basePrice:string;price:string};
+export type PriceGridRow = {id:string;index:number;name:string;kind:string;unit:string;consumption:string;basePrice:string;price:string;actualQuantity:string;currentAmount:string};
 type DecimalRow = {id:string;index:number;value:string;name?:string;kind?:string};
 type Props = {rows:BookGridRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onQuantityChange:(id:string,value:string)=>void};
 type PriceProps = {rows:PriceGridRow[];selectedId:string|null;onSelect:(id:string)=>void;disabled:boolean;onPriceChange:(id:string,value:string)=>void;onBatchChange:(updates:ReadonlyArray<{id:string;value:string}>)=>boolean};
@@ -18,7 +18,8 @@ const bookColumns=[
   {field:'name',title:'名称',width:240},
   {field:'unit',title:'单位',width:80},
   {field:'basis',title:'计量基数',width:100,style:numericStyle,headerStyle:numericStyle},
-  {field:'value',title:'工程量',width:125,style:numericStyle,headerStyle:numericStyle}
+  {field:'value',title:'工程量',width:125,style:numericStyle,headerStyle:numericStyle},
+  {field:'direct',title:'当前直接费',width:135,style:numericStyle,headerStyle:numericStyle}
 ];
 const priceColumns=[
   {field:'index',title:'子目',width:72,style:indexStyle,headerStyle:indexStyle},
@@ -27,7 +28,9 @@ const priceColumns=[
   {field:'unit',title:'单位',width:80},
   {field:'consumption',title:'标准耗量',width:100,style:numericStyle,headerStyle:numericStyle},
   {field:'basePrice',title:'标准基价',width:100,style:numericStyle,headerStyle:numericStyle},
-  {field:'value',title:'采用价格',width:125,style:numericStyle,headerStyle:numericStyle}
+  {field:'value',title:'采用价格',width:125,style:numericStyle,headerStyle:numericStyle},
+  {field:'actualQuantity',title:'当前实际耗量',width:135,style:numericStyle,headerStyle:numericStyle},
+  {field:'currentAmount',title:'当前合价',width:135,style:numericStyle,headerStyle:numericStyle}
 ];
 const feeColumns=[
   {field:'id',title:'费用编号',width:150},

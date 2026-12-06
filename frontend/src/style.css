@@ -71,3 +71,12 @@ input[data-draft-decimal][aria-invalid=true]{border-color:#b83232;background:#ff
 @media(max-width:1280px){.workspace-grid.workspace-book,.project-dock-layout{grid-template-columns:minmax(0,1fr) 236px}}
 @media(max-width:1180px){.workspace-book .drawer-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:1020px){.project-dock-layout,.workspace-grid.workspace-book{grid-template-columns:minmax(0,1fr)}.workspace-grid.workspace-book{grid-template-areas:"sheet" "library" "drawer"}.workspace-book>.quota-library{max-height:330px}}
+
+/* §123: shared current calculation projection, dense accessible hierarchy. */
+.calculation-readback-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:6px 12px;border-bottom:1px solid var(--wcp-line);background:#fafbfd}
+.calculation-readback-bar small{color:var(--wcp-muted);line-height:1.5}
+.calculation-readback-bar button{padding:4px 8px}
+.cost-grid .book-section-row th,.cost-grid .book-part-row th,.cost-grid .book-total-row th{position:static;white-space:normal;font-size:12px;font-weight:600}
+.cost-grid .book-section-row th{background:#edf3ff;color:#34527b}
+.cost-grid .book-part-row th{background:#fafbfd;color:#526b88;padding-left:22px}
+.cost-grid .book-total-row th,.cost-grid .book-total-row td{background:#f4f8fe;border-top:1px solid #dbe6f7;color:#2d4769;font-weight:600}

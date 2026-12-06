@@ -221,7 +221,7 @@ try {
   assert.equal(await page.getByLabel('采用价格 1 MATERIAL',{exact:true}).inputValue(),'32');
   assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);pass('VTABLE_PRICE_BATCH_RESTORE_AND_FALLBACK');
   const nativePriceTable=page.getByRole('table',{name:'工料机单价明细',exact:true});
-  await nativePriceTable.waitFor();assert.equal(await nativePriceTable.getByRole('columnheader').count(),6);
+  await nativePriceTable.waitFor();assert.equal(await nativePriceTable.getByRole('columnheader').count(),9);
   const nativePrice=nativePriceTable.getByLabel('采用价格 1 MATERIAL',{exact:true});
   const described=(await nativePrice.getAttribute('aria-describedby')).split(' ');
   assert.equal(described.length,2);assert.ok(await page.locator('[id='+JSON.stringify(described[0])+']').innerText());
@@ -249,6 +249,46 @@ try {
   await total('396.00');pass('REOPEN_RESULT_FROM_DB');
   await page.getByRole('button',{name:'造价书',exact:true}).click();
   assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'250');pass('REOPEN_INPUT_FROM_DB');
+  const currentRead=page.getByRole('button',{name:'读取当前计算明细',exact:true});
+  const currentDirect=page.getByTestId('book-current-direct-1');
+  const detailPattern='**/api/v1/calculations/*/trace';
+  assert.match(await page.getByTestId('book-section-heading').innerText(),/Synthetic browser coastal section/);
+  assert.match(await page.getByTestId('book-part-heading').innerText(),/第一部分/);
+  assert.equal(await currentDirect.innerText(),'—');
+  const wrongDetail=async route=>{
+    const response=await route.fetch({maxRetries:0});assert.equal(response.status(),200);
+    const body=await response.json();assert.equal(body.data.items.length,1);
+    body.data.items[0]={...body.data.items[0],itemId:'foreign-detail-row'};
+    await route.fulfill({response,json:body});
+  };
+  await page.route(detailPattern,wrongDetail);
+  try{
+    await currentRead.click();await status('CURRENT_CALCULATION_DETAIL_MISMATCH');
+    assert.equal(await currentDirect.innerText(),'—');
+  }finally{await page.unroute(detailPattern,wrongDetail);}
+  const actualDetailResponse=page.waitForResponse(r=>r.url().endsWith('/trace')&&r.status()===200);
+  await currentRead.click();const detailBody=(await (await actualDetailResponse).json()).data;
+  await status('已读取当前计算明细');
+  assert.equal(await currentDirect.innerText(),detailBody.items[0].direct);
+  assert.equal(await page.getByTestId('book-direct-total').innerText(),detailBody.run.direct);
+  const nativeDraftQuantity=page.getByLabel('工程量 1',{exact:true});
+  await nativeDraftQuantity.fill('01');await total('—');
+  assert.equal(await currentDirect.innerText(),'—');
+  assert.equal(await page.getByTestId('book-direct-total').innerText(),'—');
+  assert.equal(await currentRead.isDisabled(),true);
+  await nativeDraftQuantity.fill('250');await total('396.00');
+  assert.equal(await currentDirect.innerText(),detailBody.items[0].direct);
+  await page.getByRole('button',{name:'工料机单价',exact:true}).click();
+  for(const row of detailBody.resources){
+    assert.equal(await page.getByTestId('price-current-quantity-'+row.instanceId).innerText(),row.amountQuantity);
+    assert.equal(await page.getByTestId('price-current-amount-'+row.instanceId).innerText(),row.amount);
+  }
+  await page.getByLabel('采用价格 1 MATERIAL',{exact:true}).fill('');
+  assert.deepEqual(await page.getByTestId(/^price-current-amount-/).allTextContents(),detailBody.resources.map(()=>'—'));
+  await page.getByLabel('采用价格 1 MATERIAL',{exact:true}).fill('32');await total('396.00');
+  assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),false);
+  await page.getByRole('button',{name:'造价书',exact:true}).click();
+  pass('CURRENT_DETAIL_REOPEN_SCOPE_REJECT_RESTORE_AND_EXACT_RESOURCE_COLUMNS');
   const select=page.getByRole('button',{name:'查看子目 1 明细',exact:true});
   await select.focus();await page.keyboard.press('Enter');
   assert.equal(await select.getAttribute('aria-pressed'),'true');
@@ -364,7 +404,7 @@ try {
   assert.equal(await page.getByRole('button',{name:'保存输入'}).isEnabled(),true);
   await page.getByRole('button',{name:'可访问表格',exact:true}).click();
   const nativeBook=page.getByRole('table',{name:'造价书子目明细',exact:true});
-  await nativeBook.waitFor();assert.equal(await nativeBook.getByRole('columnheader').count(),6);
+  await nativeBook.waitFor();assert.equal(await nativeBook.getByRole('columnheader').count(),7);
   const nativeQuantity=nativeBook.getByLabel('工程量 1',{exact:true});
   assert.equal(await nativeQuantity.inputValue(),'251');
   await nativeQuantity.fill('01');assert.equal(await nativeQuantity.getAttribute('aria-invalid'),'true');

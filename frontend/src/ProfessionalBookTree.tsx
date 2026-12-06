@@ -2,18 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ListTable } from '@visactor/vtable';
 import type { BookGridRow } from './ProfessionalBookGrid';
 
-type TreeRow={id:string;name:string;code:string;unit:string;basis:string;quantity:string;kind:'section'|'part'|'item';children?:TreeRow[]};
+type TreeRow={id:string;name:string;code:string;unit:string;basis:string;quantity:string;direct:string;kind:'section'|'part'|'item';children?:TreeRow[]};
 /** Presentation-only hierarchy. The server has not yet implemented editable
  * work breakdown groups. Only existing item UUIDs are selectable as items. */
-export function ProfessionalBookTree({sectionId,sectionName,rows,selectedId,onSelect}:{sectionId:string;sectionName:string;rows:BookGridRow[];selectedId:string|null;onSelect:(id:string|null)=>void}){
+export function ProfessionalBookTree({sectionId,sectionName,rows,selectedId,onSelect,currentDirect}:{sectionId:string;sectionName:string;rows:BookGridRow[];selectedId:string|null;onSelect:(id:string|null)=>void;currentDirect:string}){
   const host=useRef<HTMLDivElement>(null);
   const instance=useRef<ListTable|null>(null);
   const latest=useRef({rows,onSelect});latest.current={rows,onSelect};
   const [expanded,setExpanded]=useState(true);
   const [visibleRows,setVisibleRows]=useState(0);
-  const records=useMemo<TreeRow[]>(()=>[{id:'section:'+sectionId,name:sectionName,code:'',unit:'',basis:'',quantity:'',kind:'section',children:[
-    {id:'part:'+sectionId,name:'第一部分 工程费用',code:'',unit:'',basis:'',quantity:'',kind:'part',children:rows.map(r=>({id:r.id,name:r.name,code:r.code,unit:r.unit,basis:r.basis,quantity:r.quantity,kind:'item'}))}
-  ]}],[sectionId,sectionName,rows]);
+  const records=useMemo<TreeRow[]>(()=>[{id:'section:'+sectionId,name:sectionName,code:'',unit:'',basis:'',quantity:'',direct:currentDirect,kind:'section',children:[
+    {id:'part:'+sectionId,name:'第一部分 工程费用',code:'',unit:'',basis:'',quantity:'',direct:'—',kind:'part',children:rows.map(r=>({id:r.id,name:r.name,code:r.code,unit:r.unit,basis:r.basis,quantity:r.quantity,direct:r.direct,kind:'item'}))}
+  ]}],[sectionId,sectionName,rows,currentDirect]);
   useEffect(()=>{
     if(!host.current)return;
     const table=new ListTable(host.current,{records:structuredClone(records),columns:[
@@ -21,7 +21,8 @@ export function ProfessionalBookTree({sectionId,sectionName,rows,selectedId,onSe
       {field:'code',title:'定额编号',width:155},
       {field:'unit',title:'单位',width:80},
       {field:'basis',title:'计量基数',width:100,style:{textAlign:'right'},headerStyle:{textAlign:'right'}},
-      {field:'quantity',title:'工程量',width:125,style:{textAlign:'right'},headerStyle:{textAlign:'right'}}
+      {field:'quantity',title:'工程量',width:125,style:{textAlign:'right'},headerStyle:{textAlign:'right'}},
+      {field:'direct',title:'当前直接费',width:135,style:{textAlign:'right'},headerStyle:{textAlign:'right'}}
     ],hierarchyExpandLevel:expanded?3:1,frozenColCount:1,defaultRowHeight:28,defaultHeaderRowHeight:30,widthMode:'standard',heightMode:'standard',keyboardOptions:{copySelected:true,pasteValueToCell:false}});
     instance.current=table;
     setVisibleRows(table.rowCount-1);
