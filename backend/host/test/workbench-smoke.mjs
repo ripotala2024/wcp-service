@@ -506,6 +506,24 @@ try {
   pass('NATIVE_FEE_ENABLED_REQUIRED_AND_ZERO_VALID');
   await page.getByRole('button',{name:'可访问取费表',exact:true}).click();
   await page.getByRole('button',{name:'单位工程报表',exact:true}).click();
+  const sectionDirectory=page.getByRole('navigation',{name:'单位工程报表目录',exact:true});
+  const summaryJump=sectionDirectory.getByRole('button',{name:'定位 计算汇总',exact:true});
+  const resourceJump=sectionDirectory.getByRole('button',{name:'定位 工料机明细',exact:true});
+  assert.equal(await summaryJump.isDisabled(),true);assert.equal(await resourceJump.isDisabled(),true);
+  const wrongReportPattern='**/api/v1/calculations/*/report';
+  const malformedReport=async route=>{
+    const response=await route.fetch({maxRetries:0});assert.equal(response.status(),200);
+    const body=await response.json();body.data.adjustments=[{itemId:'unexpected-adjustment'}];
+    await route.fulfill({response,json:body});
+  };
+  await page.route(wrongReportPattern,malformedReport);
+  try{
+    await page.getByRole('button',{name:'预览计算明细',exact:true}).click();
+    await page.getByRole('status').filter({hasText:'CURRENT_CALCULATION_DETAIL_MISMATCH'}).waitFor();
+    assert.equal(await page.getByTestId('section-report-preview').count(),0);
+    assert.equal(await page.getByRole('button',{name:'导出 Excel',exact:true}).isDisabled(),true);
+    assert.equal(await resourceJump.isDisabled(),true);
+  }finally{await page.unroute(wrongReportPattern,malformedReport);}
   console.log('WCP-REPORT STEP PREVIEW');
   const previewResponse=page.waitForResponse(r=>r.request().method()==='GET'&&/\/api\/v1\/calculations\/[0-9a-f-]{36}\/report$/.test(new URL(r.url()).pathname));
   await page.getByRole('button',{name:'预览计算明细'}).click();
@@ -513,6 +531,17 @@ try {
   console.log('WCP-REPORT PREVIEW_HTTP_STATUS',previewStatus);
   assert.equal(previewStatus,200);
   await page.waitForFunction(()=>document.querySelector('[data-testid="report-total"]')?.textContent==='396.00');
+  const reportNavBounds=await sectionDirectory.boundingBox(),reportPaperBounds=await page.getByTestId('section-report-preview').boundingBox();
+  assert.ok(reportNavBounds&&reportPaperBounds&&reportPaperBounds.x>=reportNavBounds.x+reportNavBounds.width-2);
+  let jumpRequests=0;
+  const watchJump=req=>{if(new URL(req.url()).pathname.startsWith('/api/v1/calculations/'))jumpRequests++;};
+  page.on('request',watchJump);
+  try{
+    await resourceJump.click();assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-report-target')),'resources');
+    await summaryJump.click();assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-report-target')),'summary');
+    assert.equal(jumpRequests,0);
+  }finally{page.off('request',watchJump);}
+  pass('SECTION_REPORT_DIRECTORY_AND_INVALID_FROZEN_READBACK_REJECTED');
   await screenshot('section-report-1440');pass('REPORT_PREVIEW_FROZEN_CURRENT');
   console.log('WCP-REPORT STEP DOWNLOAD');
   const pendingDownload=page.waitForEvent('download');
@@ -557,6 +586,7 @@ try {
   await page.getByRole('button',{name:'单位工程报表',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'导出 Excel',exact:true}).isEnabled(),false);
   assert.equal(await page.getByTestId('section-report-preview').count(),0);
+  assert.equal(await resourceJump.isDisabled(),true);assert.equal(await page.getByRole('button',{name:'返回造价书',exact:true}).isEnabled(),true);
   await screenshot('section-report-invalid-1440');
   await page.getByRole('button',{name:'造价书',exact:true}).click();
   await page.getByLabel('工程量 1',{exact:true}).fill('250');await total('396.00');pass('REPORT_LOCAL_DRAFT_BLOCKS_EXPORT');

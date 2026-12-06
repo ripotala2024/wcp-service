@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {ProjectFeeReferencePreview} from './ProjectFeeReferencePreview';
+import {ReportWorkspace} from './ReportWorkspace';
 import type {Identity} from './localDraft';
 import {freezeKey,parseFreeze,sameFreeze,withFreezeLock} from './summaryFreezeJournal';
 import type {FreezeIntent,FreezeMember} from './summaryFreezeJournal';
@@ -222,7 +223,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
     finally{if(running.current===controller){running.current=null;setBusy(false);}}
   }
   return <section className="workbench project-summary" aria-label="项目工程费汇总">
-    <header className="wb-header"><div><h2>{project.name}</h2><small>项目级 / 第一部分工程费 · 合成预览</small></div><button onClick={onClose}>关闭项目汇总</button></header>
+    <header className="wb-header"><div><h2>{project.name}</h2><small>项目级 / 项目报表 · 第一部分工程费 · 合成预览</small></div><button onClick={onClose}>关闭项目汇总</button></header>
     <p className="warning">仅汇总明确纳入的单位工程当前有效合成结果；不包含二三部分费用、专项或完整项目总造价；互斥方案尚未建模，不可正式出具。</p>
     {message&&<p role="alert" className="warning">{message}</p>}
     {journalError&&<p role="alert" className="warning">本地冻结记录损坏或不可访问；新冻结已阻断。请核对历史再处理本地记录。</p>}
@@ -233,6 +234,14 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
     </section>}
     {(pending||journalError)&&<button disabled={busy||confirmation.isOpen} onClick={discardJournal}>处理本地冻结记录</button>}
     {confirmation.element}
+    <ReportWorkspace scope="项目级 · 明确纳入与冻结" label="项目报表目录" entries={[
+      {id:'scope',label:'纳入范围',available:true,status:snapshot?'已选 '+selected.length+' / '+snapshot.sections.length:'待读取'},
+      {id:'preview',label:'所选工程费预览',available:!!preview,status:preview?'当前选择 · '+preview.selectedCount+' 项':'待明确预览'},
+      {id:'history',label:'历史冻结批次',available:!!history,status:history?history.batches.length+' 个历史批次':'待读取历史'},
+      {id:'frozen',label:'冻结工程费报表',available:!!frozen,status:frozen?'已核对历史快照':'未打开批次'},
+      {id:'reference',label:'二三部分费用参考',available:!!frozen,status:frozen?'基于当前冻结批次':'须先打开冻结批次'}
+    ]}>
+    <div tabIndex={-1} data-report-target="scope" className="report-scope-panel">
     <div className="toolbar"><strong>明确纳入范围</strong><button disabled={busy} onClick={load}>重新读取汇总范围</button>
       <button disabled={busy||!selected.length||!snapshot} onClick={calculate}>预览所选工程费</button>
       <button disabled={busy} onClick={readHistory}>读取历史冻结批次</button>
@@ -245,7 +254,9 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
         <td>{row.sectionName}</td><td>{row.inputRevision}</td><td>{states[row.availability]??'不可纳入'}</td><td className="numeric">{row.total??'—'}</td></tr>)}</tbody>
     </table>{!snapshot.sections.length&&<p className="empty-grid">此项目尚无单位工程。</p>}</div>}
     {snapshot&&snapshot.sections.some(row=>row.availability!=='READY')&&<p data-testid="summary-ineligible-note" className="warning" role="status">有 {snapshot.sections.filter(row=>row.availability!=='READY').length} 个单位工程尚无可纳入的有效结果，不能纳入本次汇总或当前工程报表。请返回相应工程完成核价；这不影响已授权历史冻结报表。</p>}
-    {preview&&<section aria-label="所选工程费预览" className="summary-preview">
+    </div>
+    {preview&&<section tabIndex={-1} data-report-target="preview" aria-label="所选工程费预览" className="summary-preview report-paper">
+      <header className="report-paper-head"><span>WCP · 研发参考预览</span><h4>所选单位工程费汇总</h4><p>{project.name}</p><small>本次明确纳入范围 · 未冻结 · 非完整项目总造价</small></header>
       <div className="result-strip"><strong>所选单位工程费合计：</strong><output data-testid="project-summary-total">{preview.selectedSectionTotal}</output>
       <span>纳入 {preview.selectedCount} 项，未纳入 {preview.unselectedCount} 项；仅本次读取快照</span></div>
       <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>单位工程</th><th>修订</th><th>运行 ID</th><th>规则版本</th><th className="numeric">工程费</th></tr></thead>
@@ -257,7 +268,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
       </div>
       <p className="message">单位工程包：仅当前有效运行，每份独立 Excel，最多20份；非正式出具。{preview.members.length>20?'请缩小纳入范围后重新预览。':''}</p>
     </section>}
-    {history&&<section aria-label="历史冻结批次"><h3>历史冻结批次</h3>
+    {history&&<section tabIndex={-1} data-report-target="history" aria-label="历史冻结批次" className="report-history-panel"><h3>历史冻结批次</h3>
       {history.hasMore&&<p role="status">仅显示最近100条；历史记录未删除。</p>}
       {!history.batches.length&&<p>暂无冻结批次。</p>}
       <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>选择</th><th>批次 ID</th><th>冻结时间</th><th>纳入数</th><th>所选工程费</th><th>操作</th></tr></thead>
@@ -269,7 +280,8 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
         <button disabled={busy||selectedReports.length===0} onClick={()=>setSelectedReports([])}>清空报表选择</button></div>
       <p className="message">历史批次分别输出，不合并、不重复计总；读取新历史时清空选择。</p>
     </section>}
-    {frozen&&<section aria-label="冻结工程费报表" className="summary-preview" data-testid="project-frozen-preview">
+    {frozen&&<section tabIndex={-1} data-report-target="frozen" aria-label="冻结工程费报表" className="summary-preview report-paper" data-testid="project-frozen-preview">
+      <header className="report-paper-head"><span>WCP · 研发参考预览</span><h4>{project.name}</h4><small>历史冻结快照 · 非当前项目总造价</small></header>
       <h3>冻结工程费报表（历史快照）</h3>
       <p className="warning">仅研发验证，不可正式出具；冻结历史不随当前核价变化，不是完整项目总造价。</p>
       <p>批次 <span data-testid="project-frozen-id">{frozen.header.batchId}</span> · {frozen.header.frozenAt}</p>
@@ -278,7 +290,8 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
       <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>序号</th><th>工程</th><th>工程 ID</th><th>运行 ID</th><th>输入修订</th><th>配置</th><th>价格</th><th>费率</th><th>定额</th><th>资源</th><th>规则</th><th>引擎</th><th>构建</th><th>工程费</th></tr></thead>
       <tbody>{frozen.members.map(m=><tr key={m.sectionId}><td>{m.order}</td><td>{m.sectionName}</td><td>{m.sectionId}</td><td>{m.runId}</td><td>{m.inputRevision}</td><td>{m.configurationId}</td><td>{m.pricePlanVersionId}</td><td>{m.ratePlanVersionId}</td><td>{m.quotaVersion}</td><td>{m.resourceVersion}</td><td>{m.ruleVersion}</td><td>{m.engineVersion}</td><td>{m.buildId}</td><td>{m.total}</td></tr>)}</tbody></table></div>
       <button disabled={busy} onClick={()=>void download()}>导出冻结 Excel</button>
-      <ProjectFeeReferencePreview key={frozen.header.batchId} header={frozen.header} headers={headers} disabled={busy}/>
+      <div tabIndex={-1} data-report-target="reference" className="report-reference-panel"><ProjectFeeReferencePreview key={frozen.header.batchId} header={frozen.header} headers={headers} disabled={busy}/></div>
     </section>}
+    </ReportWorkspace>
   </section>;
 }

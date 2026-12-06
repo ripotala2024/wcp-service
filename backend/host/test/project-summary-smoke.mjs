@@ -64,6 +64,12 @@ try{
   await panel.waitFor();await chosen('A').waitFor();
   assert.equal(await chosen('A').isChecked(),false);assert.equal(await chosen('B').isChecked(),false);
   assert.equal(await chosen('Pending').isDisabled(),true);assert.equal(await preview.isDisabled(),true);
+  const reportDirectory=panel.getByRole('navigation',{name:'项目报表目录',exact:true});
+  const currentPreviewJump=reportDirectory.getByRole('button',{name:'定位 所选工程费预览',exact:true});
+  const historyJump=reportDirectory.getByRole('button',{name:'定位 历史冻结批次',exact:true});
+  const frozenJump=reportDirectory.getByRole('button',{name:'定位 冻结工程费报表',exact:true});
+  const referenceJump=reportDirectory.getByRole('button',{name:'定位 二三部分费用参考',exact:true});
+  assert.equal(await currentPreviewJump.isDisabled(),true);assert.equal(await historyJump.isDisabled(),true);assert.equal(await frozenJump.isDisabled(),true);assert.equal(await referenceJump.isDisabled(),true);
   assert.equal(await amount.count(),0);pass('SUMMARY_NO_DEFAULT_ADOPTION_OR_AMOUNT');
   await captureVisual(page,panel,'project-summary-unselected-1440');
   assert.match(await panel.getByTestId('summary-ineligible-note').innerText(),/有 1 个单位工程尚无可纳入的有效结果/);
@@ -106,6 +112,11 @@ try{
   assert.match(await members.nth(1).innerText(),/[0-9a-f-]{36}/);
   assert.match(await panel.innerText(),/纳入 2 项，未纳入 1 项/);
   assert.equal(await panel.getByRole('button',{name:/导出|出具/}).count(),0);
+  const projectNavBox=await reportDirectory.boundingBox(),projectPaperBox=await panel.getByRole('region',{name:'所选工程费预览',exact:true}).boundingBox();
+  assert.ok(projectNavBox&&projectPaperBox&&projectPaperBox.x>=projectNavBox.x+projectNavBox.width-2);
+  await currentPreviewJump.click();assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-report-target')),'preview');
+  assert.equal(await chosen('A').isChecked(),true);assert.equal(await chosen('B').isChecked(),true);await expectTotal('1155.00');
+  pass('PROJECT_REPORT_DIRECTORY_CURRENT_SCOPE_PRESERVED');
   await captureVisual(page,panel,'project-summary-1440');
   pass('SUMMARY_BROWSER_EXPLICIT_MULTI_AND_PREVIEW_ONLY');
   stage='UNIT_ARCHIVE_REVIEW';
@@ -190,6 +201,10 @@ try{
   assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');
   assert.equal(await frozen.getByRole('row').count(),3);
   assert.match(await frozen.innerText(),/不可正式出具/);
+  assert.equal(await frozenJump.isEnabled(),true);assert.equal(await referenceJump.isEnabled(),true);
+  await frozenJump.click();assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-report-target')),'frozen');
+  await referenceJump.click();assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-report-target')),'reference');
+  assert.equal(await page.getByTestId('project-frozen-id').innerText(),batchId);
   pass('SUMMARY_BROWSER_FROZEN_PREVIEW');
   stage='XLSX';
   const pendingDownload=page.waitForEvent('download');
@@ -245,6 +260,8 @@ try{
     assert.equal(await frozen.count(),0);assert.equal(await panel.getByRole('button',{name:'导出冻结 Excel',exact:true}).count(),0);
   }finally{await page.unroute(detailPath,wrongHeader);}
   await openHistory.click();await frozen.waitFor();
+  await historyJump.click();assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('data-report-target')),'history');
+  assert.equal(await page.getByTestId('project-frozen-id').innerText(),batchId);
   pass('SUMMARY_HISTORY_HEADER_MISMATCH_REJECTED_AND_RECOVERY');
   assert.equal(await page.getByTestId('project-frozen-id').innerText(),batchId);
   assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');

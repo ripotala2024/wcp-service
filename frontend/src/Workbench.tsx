@@ -4,7 +4,8 @@ import type { Ref } from 'react';
 import { useConfirmation } from './ConfirmationDialog';
 import { ProfessionalBookGrid, ProfessionalPriceGrid, ProfessionalFeeGrid } from './ProfessionalBookGrid';
 import { ProfessionalBookTree } from './ProfessionalBookTree';
-import {readCurrentBookDetail} from './currentBookDetail';
+import {readCurrentBookDetail,checkCurrentSectionReport} from './currentBookDetail';
+import {ReportWorkspace} from './ReportWorkspace';
 import {isDecimalDraft,isOptionalDecimalDraft,isFractionDraft,DECIMAL_DRAFT_HINT,FRACTION_DRAFT_HINT} from './decimalDraft';
 import {draftKey,readJournal,writeJournal,validXs,xsFromChange,xsEqual,xsChange,xsText} from './localDraft';
 import {createJournalLease} from './journalLease';
@@ -468,9 +469,20 @@ export function Workbench({ project, identity, headers, onClose, initialSectionI
   const editBlocked=blocked||!draft;
   const current=runs.find(v=>v.current);
   const validCurrent=current&&!dirty&&!pending&&!conflict&&!needsRefresh?current.run:null;
-  const visibleReport=report&&validCurrent?.runId===report.run.runId?report:null;
   const detailScope=useMemo(()=>({items:items.map(i=>{const q=quotas.find(v=>v.id===i.quotaId);return {...i,sourceRef:q?.sourceRef??'',unit:q?.unit??'',basis:q?.basis??''};}),
     resources:(inputs?.resources??[]).map(r=>({...r,adjusted:!!inputs?.adjustments.some(a=>a.itemId===r.itemId)}))}),[items,quotas,inputs]);
+  const visibleReport=useMemo(()=>{
+    if(!report||!validCurrent||!inputs)return null;
+    try{checkCurrentSectionReport(report,validCurrent,detailScope.items,detailScope.resources,inputs.adjustments);return report;}catch{return null;}
+  },[report,validCurrent,inputs,detailScope]);
+  function previewSectionReport(){
+    if(!validCurrent||!inputs||navigationBlocked||!online)return;
+    const pin=validCurrent,scope=detailScope,adjustments=inputs.adjustments;
+    void guarded(async()=>{setReport(null);const value=await api<Trace>('/api/v1/calculations/'+pin.runId+'/report');
+      checkCurrentSectionReport(value,pin,scope.items,scope.resources,adjustments);
+      setReport(value);setMessage('已核对当前单位工程报表');
+    });
+  }
   const projectedDetail=useMemo(()=>{
     if(!validCurrent||!inputs||currentDetail===null)return null;
     try{return readCurrentBookDetail(currentDetail,validCurrent,detailScope.items,detailScope.resources);}catch{return null;}
@@ -596,14 +608,24 @@ export function Workbench({ project, identity, headers, onClose, initialSectionI
             <section className="fee-composition" aria-label="当前费用组成"><h4>工程总费用组成（合成研发）</h4><table className="cost-grid"><thead><tr><th scope="col">直接费</th><th scope="col">取费</th><th scope="col">工程费合计</th></tr></thead><tbody><tr><td className="numeric">{validCurrent?.direct??'—'}</td><td className="numeric" data-testid="fee-composition-fee">{validCurrent?.fee??'—'}</td><td className="numeric" data-testid="fee-composition-total">{validCurrent?.total??'—'}</td></tr></tbody></table><small>仅显示实际当前计算返回的费用组成，不代入行业费率或新增取费类别。</small></section>
           </>}
           {tab==='report'&&<section aria-label="单位工程报表"><h3>单位工程计算明细</h3><p className="warning">合成研发验证 · 不可正式出具。仅预览或导出当前已保存的有效计算结果，金额与数量以精确十进制文本保存。</p>
-            <div className="toolbar"><button disabled={navigationBlocked||!validCurrent||!online} onClick={()=>void guarded(async()=>{setReport(null);setReport(await api<Trace>('/api/v1/calculations/'+validCurrent!.runId+'/report'));})}>预览计算明细</button>
-            <button disabled={navigationBlocked||!visibleReport||!online} onClick={()=>void guarded(async()=>{try{await downloadReport(visibleReport!.run);}catch(e){setReport(null);throw e;}})}>导出 Excel</button></div>
-            {!validCurrent&&<p role="status">请先保存并取得当前有效计算结果。</p>}
-            {visibleReport&&<div data-testid="section-report-preview"><p>修订 {visibleReport.run.inputRevision} · 运行 {visibleReport.run.runId} · {visibleReport.run.ruleVersion}</p>
-            <table className="cost-grid"><thead><tr><th>直接费</th><th>取费</th><th>合计</th></tr></thead><tbody><tr><td>{visibleReport.run.direct}</td><td>{visibleReport.run.fee}</td><td data-testid="report-total">{visibleReport.run.total}</td></tr></tbody></table>
-            <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>定额编号</th><th>来源</th><th>工程量</th><th>直接费</th></tr></thead><tbody>{visibleReport.items.map(i=><tr key={i.itemId}><td>{i.quotaId}</td><td>{i.sourceRef}</td><td>{i.quantity}</td><td>{i.direct}</td></tr>)}</tbody></table></div>
-            <div className="grid-scroll"><table className="cost-grid"><thead><tr><th>资源来源</th><th>采用价格</th><th>实际消耗</th><th>金额</th></tr></thead><tbody>{visibleReport.resources.map(v=><tr key={v.instanceId}><td>{v.sourceId}</td><td>{v.adoptedPrice}</td><td>{v.amountQuantity}</td><td>{v.amount}</td></tr>)}</tbody></table></div>
-             <FrozenXsDetails adjustments={visibleReport.adjustments}/></div>}
+            <ReportWorkspace scope="单位工程级 · 计算明细" label="单位工程报表目录" entries={[
+              {id:'summary',label:'计算汇总',available:!!visibleReport,status:visibleReport?'已核对当前运行':'待预览'},
+              {id:'items',label:'定额明细',available:!!visibleReport,status:visibleReport?visibleReport.items.length+' 条子目':'待预览'},
+              {id:'resources',label:'工料机明细',available:!!visibleReport,status:visibleReport?visibleReport.resources.length+' 条资源实例':'待预览'},
+              {id:'xs',label:'冻结换算追溯',available:!!visibleReport?.adjustments.length,status:visibleReport?(visibleReport.adjustments.length+' 项已保存换算'):'待预览'}
+            ]}>
+              <div className="toolbar report-toolbar"><button disabled={navigationBlocked||!validCurrent||!online} onClick={previewSectionReport}>预览计算明细</button>
+                <button disabled={navigationBlocked||!visibleReport||!online} onClick={()=>void guarded(async()=>{try{await downloadReport(visibleReport!.run);}catch(e){setReport(null);throw e;}})}>导出 Excel</button><small>{visibleReport?'当前运行已核对 · 可按原门禁导出':'预览与下载均以服务端当前运行核验为准'}</small></div>
+              {!validCurrent?<div className="report-empty" data-testid="section-report-blocked"><strong>当前结果不可用于报表</strong><p role="status">请先保存并取得当前有效计算结果。</p><button type="button" onClick={()=>setTab('book')}>返回造价书</button></div>:!visibleReport?<div className="report-empty"><strong>尚未取得已核对的报表明细</strong><p>点击预览计算明细，核对本次运行、定额及工料机冻结数据。</p></div>:null}
+              {visibleReport&&<div className="report-paper" data-testid="section-report-preview">
+                <header className="report-paper-head"><span>WCP · 研发参考预览</span><h4>单位工程计算明细</h4><p>{project.name} / {section.name}</p><small>非正式出具 · 纸面样式，不代表实际分页</small></header>
+                <div tabIndex={-1} data-report-target="summary" className="report-paper-block"><h5>计算汇总</h5><p className="report-identity">修订 {visibleReport.run.inputRevision} · 运行 {visibleReport.run.runId} · {visibleReport.run.ruleVersion}</p>
+                  <table className="cost-grid"><thead><tr><th scope="col">直接费</th><th scope="col">取费</th><th scope="col">合计</th></tr></thead><tbody><tr><td className="numeric">{visibleReport.run.direct}</td><td className="numeric">{visibleReport.run.fee}</td><td className="numeric" data-testid="report-total">{visibleReport.run.total}</td></tr></tbody></table></div>
+                <div tabIndex={-1} data-report-target="items" className="report-paper-block"><h5>定额明细</h5><div className="grid-scroll"><table className="cost-grid"><thead><tr><th scope="col">定额编号</th><th scope="col">来源</th><th scope="col">工程量</th><th scope="col">直接费</th></tr></thead><tbody>{visibleReport.items.map(i=><tr key={i.itemId}><td>{i.quotaId}</td><td>{i.sourceRef}</td><td className="numeric">{i.quantity}</td><td className="numeric">{i.direct}</td></tr>)}</tbody></table></div></div>
+                <div tabIndex={-1} data-report-target="resources" className="report-paper-block"><h5>工料机明细</h5><div className="grid-scroll"><table className="cost-grid"><thead><tr><th scope="col">资源来源</th><th scope="col">采用价格</th><th scope="col">实际消耗</th><th scope="col">金额</th></tr></thead><tbody>{visibleReport.resources.map(v=><tr key={v.instanceId}><td>{v.sourceId}</td><td className="numeric">{v.adoptedPrice}</td><td className="numeric">{v.amountQuantity}</td><td className="numeric">{v.amount}</td></tr>)}</tbody></table></div></div>
+                {visibleReport.adjustments.length>0&&<div tabIndex={-1} data-report-target="xs" className="report-paper-block"><FrozenXsDetails adjustments={visibleReport.adjustments}/></div>}
+              </div>}
+            </ReportWorkspace>
           </section>}
           {tab==='history'&&<><h3>计算历史</h3><table><thead><tr><th>修订</th><th>运行状态</th><th>有效性</th><th>金额</th><th>操作</th></tr></thead><tbody>{runs.map(v=><tr key={v.run.runId}><td>{v.run.inputRevision}</td><td>{v.run.status}</td><td>{v.current&&!dirty&&!pending&&!conflict&&!needsRefresh?'当前':'历史'}</td><td>{v.run.total??'—'}</td><td><button disabled={busy} onClick={()=>void guarded(async()=>setTrace(await api<Trace>('/api/v1/calculations/'+v.run.runId+'/trace')))}>查看修订 {v.run.inputRevision} 过程</button></td></tr>)}</tbody></table></>}
         </div>

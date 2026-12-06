@@ -59,3 +59,40 @@ export function readCurrentBookDetail(raw:unknown,expected:DetailRunPin,items:De
   need([...directByItem].every(([id,amount])=>sumEquals(byItem.get(id)!,amount))&&sumEquals([...directByItem.values()],expected.direct));
   return {directByItem,resources:amounts};
 }
+
+type AdjustmentPin={itemId:string;adoptedRevision:string;ruleVersion:string;factors:{quotaFactor:string;laborFactor:string;materialFactor:string;machineFactor:string}};
+const factorNames=['quotaFactor','laborFactor','materialFactor','machineFactor'] as const;
+
+/** Validate the paper preview against the same authorized inputs as the book.
+ * Frozen adjustment rows are checked for complete membership and identity.
+ * Their effective consumptions must agree with the frozen resource rows.
+ * This is readback integrity, not independent calculation of industry rules. */
+export function checkCurrentSectionReport(raw:unknown,expected:DetailRunPin,items:DetailItemPin[],resources:DetailResourcePin[],adjustments:AdjustmentPin[]):void{
+  const detail=readCurrentBookDetail(raw,expected,items,resources);
+  const report=object(raw);
+  need(Array.isArray(report.adjustments)&&report.adjustments.length===adjustments.length&&adjustments.length<=items.length);
+  const pins=new Map(adjustments.map(a=>[a.itemId,a]));
+  need(pins.size===adjustments.length&&adjustments.every(a=>items.some(i=>i.id===a.itemId)));
+  const seen=new Set<string>();
+  for(const rawAdjustment of report.adjustments){
+    const row=object(rawAdjustment);
+    need(typeof row.itemId==='string'&&!seen.has(row.itemId));
+    const pin=pins.get(row.itemId);
+    need(pin&&row.adoptedRevision===pin.adoptedRevision&&row.ruleVersion===pin.ruleVersion);
+    const factors=object(row.factors);
+    need(Object.keys(factors).length===factorNames.length&&factorNames.every(k=>equalDecimal(factors[k],pin.factors[k])));
+    const source=resources.filter(r=>r.itemId===row.itemId);
+    need(Array.isArray(row.resources)&&row.resources.length===source.length);
+    const resourcePins=new Map(source.map(r=>[r.id,r])),matched=new Set<string>();
+    for(const rawResource of row.resources){
+      const line=object(rawResource);
+      need(typeof line.instanceId==='string'&&!matched.has(line.instanceId));
+      const resource=resourcePins.get(line.instanceId),frozen=detail.resources.get(line.instanceId);
+      need(resource&&resource.adjusted&&frozen&&equalDecimal(line.originalConsumption,resource.consumptionPerBasis)&&
+        decimal(line.multiplier)&&equalDecimal(line.effectiveConsumption,frozen.effectiveConsumption));
+      matched.add(line.instanceId);
+    }
+    seen.add(row.itemId);
+  }
+  need(resources.every(r=>r.adjusted===pins.has(r.itemId)));
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readCurrentBookDetail as read} from '../src/currentBookDetail.ts';
+import {readCurrentBookDetail as read,checkCurrentSectionReport as checkReport} from '../src/currentBookDetail.ts';
 function fixture(){
   const run={runId:'run-1',sectionId:'section-1',configurationId:'SYNTH-COASTAL-BUDGET-01',pricePlanVersionId:'price-1',ratePlanVersionId:'rate-1',inputRevision:'3',status:'SUCCESS',direct:'360',fee:'36',total:'396.00',ruleVersion:'SYNTH-RULE-1',engineVersion:'SYNTH-BIGDECIMAL-1'};
   const items=[{id:'item-1',quotaId:'quota-1',sourceRef:'fixture',unit:'m3',basis:'100',quantity:'250.00000000'}];
@@ -33,4 +33,34 @@ test('reject item or resource sum divergence exactly, including below IEEE754 re
 test('effective consumption may differ from original only for saved adjustment',()=>{
   const f=fixture();f.raw.resources[0].consumptionPerBasis='0.8';rejects(f);
   f.resources[0].adjusted=true;assert.equal(load(f).resources.get('r-1').effectiveConsumption,'0.8');
+});
+
+test('paper preview rejects invalid current run and malformed or unexpected frozen adjustments',()=>{
+  const f=fixture();f.raw.adjustments=[];
+  assert.doesNotThrow(()=>checkReport(f.raw,f.run,f.items,f.resources,[]));
+  f.raw.adjustments=null;
+  assert.throws(()=>checkReport(f.raw,f.run,f.items,f.resources,[]),/CURRENT_CALCULATION_DETAIL_MISMATCH/);
+  f.raw.adjustments=[{itemId:'foreign'}];
+  assert.throws(()=>checkReport(f.raw,f.run,f.items,f.resources,[]),/CURRENT_CALCULATION_DETAIL_MISMATCH/);
+  f.raw.adjustments=[];f.raw.resources[0].amount='100.00000000000000000001';
+  assert.throws(()=>checkReport(f.raw,f.run,f.items,f.resources,[]),/CURRENT_CALCULATION_DETAIL_MISMATCH/);
+});
+test('paper preview binds frozen adjustment and each resource to saved input and run detail',()=>{
+  const f=fixture(),factors={quotaFactor:'1.5',laborFactor:'2',materialFactor:'0.5',machineFactor:'1'};
+  const adopted={itemId:'item-1',adoptedRevision:'3',ruleVersion:'SYNTH-XS-REFERENCE-1',factors};
+  for(const r of f.resources)r.adjusted=true;
+  f.raw.resources[0].consumptionPerBasis='1.2';
+  f.raw.adjustments=[{...adopted,factors:{...factors},resources:f.resources.map((r,i)=>({instanceId:r.id,originalConsumption:r.consumptionPerBasis,multiplier:['3','0.75','1.5'][i],effectiveConsumption:f.raw.resources[i].consumptionPerBasis}))}];
+  const verify=()=>checkReport(f.raw,f.run,f.items,f.resources,[adopted]);
+  assert.doesNotThrow(verify);
+  const initial=structuredClone(f.raw.adjustments);
+  for(const mutate of [
+    a=>{a[0].itemId='foreign';},a=>{a[0].adoptedRevision='2';},a=>{a[0].factors.laborFactor='3';},
+    a=>{a[0].resources.pop();},a=>{a[0].resources[0]=a[0].resources[1];},a=>{a[0].resources[0].originalConsumption='99';},
+    a=>{a[0].resources[0].effectiveConsumption='1.3';},a=>{a[0].resources[0].multiplier='NaN';}
+  ]){
+    f.raw.adjustments=structuredClone(initial);mutate(f.raw.adjustments);
+    assert.throws(verify,/CURRENT_CALCULATION_DETAIL_MISMATCH/);
+  }
+  f.raw.adjustments=structuredClone(initial);assert.doesNotThrow(verify);
 });
