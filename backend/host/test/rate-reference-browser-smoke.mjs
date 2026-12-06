@@ -3,8 +3,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import {closeWorkbench,expireOpenedLease} from './browser-lease-fixture.mjs';
-import { mkdirSync,readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {captureVisual} from '../tools/visual-evidence.mjs';
 
 // Test-only pinned Playwright installed outside the application lockfile.
 const require = createRequire(import.meta.url);
@@ -82,7 +81,7 @@ try{
   await panel.getByRole('button',{name:'清空原始键',exact:true}).click();
   assert.equal(await status.count(),0);assert.equal(await button.isDisabled(),true);
   pass('RATE_REFERENCE_BROWSER_ZERO_MISSING_AND_RESET');
-  if(process.env.WCP_VISUAL_DIR){mkdirSync(process.env.WCP_VISUAL_DIR,{recursive:true});await panel.screenshot({path:join(process.env.WCP_VISUAL_DIR,'rate-reference-1440.png'),animations:'disabled'});}
+  await captureVisual(page,panel,'rate-reference-1440');
   await panel.getByRole('button',{name:'关闭费率参考',exact:true}).click();
   await panel.waitFor({state:'detached'});
   await page.getByRole('button',{name:'费率来源参考查询',exact:true}).click();await panel.waitFor();

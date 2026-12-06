@@ -1177,3 +1177,7 @@ Git compare 827c33bab0c219628d958fa4a9b911efdaab1547 相对前实施 c19b2000455
 ### 107.1. 首次截图采集失败保留与锚点诊断修正（2026-12-06）
 
 固定 bc5b3eb82eb477a7385a3dced0fdaefea3db5a5d [Foundation 47595216727](https://github.com/ripotala2024/wcp-service/actions/runs/47595216727) core/frontend通过，新增5组visual机制测试PASS；实际宿主145910493949在ACTIVE_TAB_HOVER_CONTRAST后工作台37组、9张真实截图已采集，随后TimeoutError退出，临时存储清理通过；未生成完整截图包，绝不将部分结果认定为候选PASS。静态复查原费率状态select只有包裹label，严格getByLabel可能包含option文本（具体失败锚点原日志未输出，尚需验证）。补明确aria-label保持名称语义，不放宽精确匹配；项目阶段/排序select同样明确名称。锚点前/后失败只记录固定capture名、阶段、锚点键和异常名，不输出DOM/凭据。子候选完整复测，保留此前失败，不改变业务校验或视觉通过边界。
+
+### 108.1. 实际项目筛选与截图采集完成，费率截图集合修正（2026-12-06）
+
+预备 b03a4e616402c2c83049043709f93241eb1911f8 [47595591665](https://github.com/ripotala2024/wcp-service/actions/runs/47595591665) core/frontend成功、浏览器前三组后在阶段/排序断言失败；修正候选 0871c713c24964f4ec4ba7751f3ca45267ca8c85 [47595724503](https://github.com/ripotala2024/wcp-service/actions/runs/47595724503) core/frontend成功，实际宿主145912129475的完整运行脚本已PASS（项目列表13组、工作台48、项目汇总21；739 HTTP/集成、162 Chromium，正常停止及临时存储清理），21张新制式截图与sidecar全部采集，施工取费锚点亦通过。末尾新增证据清单步骤因未迁移旧 rate-reference-1440.png 明确 VISUAL_FILE_SET_MISMATCH，故整个CI仍失败、无完整artifact、不得快进实施分支。核对原费率参考脚本，改为相同captureVisual并增加固定来源、原始键、未查询/禁用锚点，不将费率参考假冒批准原型状态。保留原文件和严格集合检查，实际应为22张PNG、22份sidecar与1份总清单（原基线实际15张，§107的14张计数漏记费率参考）。组合重新执行全量真实CI，视觉验收仍NOT_RUN，不改业务行为或规则。
