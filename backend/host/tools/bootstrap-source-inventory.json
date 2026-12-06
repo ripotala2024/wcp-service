@@ -1,0 +1,235 @@
+{
+  "format": "WCP-SOURCE-INVENTORY-1",
+  "sourceRevision": "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc",
+  "status": "METADATA_ONLY",
+  "files": [
+    {
+      "path": "发布数据/标准规则-v0/依据关联.csv",
+      "gitBlob": "60282d25edec21222a4e281f744d346c4bb3be23",
+      "bytes": 3179,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/定额库.csv",
+      "gitBlob": "55d32f0b29eadedeccb6dd8d3ea26025f7706e6f",
+      "bytes": 1043,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/定额目录.csv",
+      "gitBlob": "01652a0e03d7ed6f37f4b27b7dcc20a7fe8febee",
+      "bytes": 2052853,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/定额章节.csv",
+      "gitBlob": "e98c6d9bc07a619201791ed4b31e2c1f4f80b6c7",
+      "bytes": 210837,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/工料机.csv",
+      "gitBlob": "98733c4ff0feb249d6692dc25a6ab01424275d8e",
+      "bytes": 1425380,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/工料机子类.csv",
+      "gitBlob": "760687e70101793b11828abf133c3f8ff75ac400",
+      "bytes": 54237,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/工料机库.csv",
+      "gitBlob": "9e947e605e8210b1890bdcb05d46d8b21dd5e5d2",
+      "bytes": 327,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/工料机类型.csv",
+      "gitBlob": "057bfea0859eee4aeb388cd416cc8e6779ea9a46",
+      "bytes": 1636,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/工料机精度.csv",
+      "gitBlob": "7e1d7c5375705a8f02e54d8450f0a0abb5d52501",
+      "bytes": 822,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/工程类别.csv",
+      "gitBlob": "220cea516d3573e428bda22e2a413788009c9a1b",
+      "bytes": 8034,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/换算作用域.csv",
+      "gitBlob": "18a77a2af670e9afa0ad1832c47ebaff1be3f8ff",
+      "bytes": 1161150,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/换算分段.csv",
+      "gitBlob": "7bb7815a7c60d30ea21bd83152ba694dd7ba76bf",
+      "bytes": 95189,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/换算动作.csv",
+      "gitBlob": "59cc3897c8349eee1e8c4d4eba782b474ad5252a",
+      "bytes": 1967150,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/换算区间替换.csv",
+      "gitBlob": "ed8ae3bbe7d1a41bdd5fe67aaeb05b2781d06c91",
+      "bytes": 20696,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/换算条件.csv",
+      "gitBlob": "554f57df14f1a13f5114c9d537d5899bb08a3b80",
+      "bytes": 1074806,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/未参与计算清单.csv",
+      "gitBlob": "23c94260fdc06c5c815d33387ba3df363c539b60",
+      "bytes": 5969,
+      "role": "DIAGNOSTIC_ONLY"
+    },
+    {
+      "path": "发布数据/标准规则-v0/标准消耗.csv",
+      "gitBlob": "37ba1796c460115a8cc8b588636381791d1788df",
+      "bytes": 8294537,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/混凝土输送距离.csv",
+      "gitBlob": "8ad38cb6d27256a30906c9796948eb659e5c774b",
+      "bytes": 4402,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/混凝土配合比.csv",
+      "gitBlob": "7de591a122f7a7bcf8d02750309a88923fcfa414",
+      "bytes": 540128,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/现拌改商品混凝土.csv",
+      "gitBlob": "15b7acadb36f67c468ddca27a5bfd64d11be3f35",
+      "bytes": 2278,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/疏浚工况级别.csv",
+      "gitBlob": "421b27c7cb23e0abcd5115ac009e57c2b590838d",
+      "bytes": 4992,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/疏浚排泥管线.csv",
+      "gitBlob": "fc1b361b774a31c876bd060621c9f74c59234975",
+      "bytes": 151026,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/疏浚标准岸管.csv",
+      "gitBlob": "b407d8e04eab2dd667a34f5896bf7eeb993fd9dd",
+      "bytes": 28278,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/疏浚特殊辅助.csv",
+      "gitBlob": "cbd3708eeecabcee6ef69fad260f64a882369d43",
+      "bytes": 26497,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/疏浚船机替换.csv",
+      "gitBlob": "213584b4955e316a79547c326bad67f474ba23ab",
+      "bytes": 140755,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/精度方案.csv",
+      "gitBlob": "b7239e9a6861011d6eade4fec7c9eb275ef506a7",
+      "bytes": 88,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/船机台班组成.csv",
+      "gitBlob": "74665bd8fdb5ec21ed94a1522d7f3972cd1e9b7f",
+      "bytes": 585616,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/计价依据.csv",
+      "gitBlob": "87a345c9f5ce0efa876dff5fbc7397b583dd7eb9",
+      "bytes": 255,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/计算精度默认.csv",
+      "gitBlob": "49afd13e4f3561bc47de08b816eedcfe6137bdf2",
+      "bytes": 266,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/费率单元.csv",
+      "gitBlob": "54b94c5eee21548764d7f855d48d583d56a5116e",
+      "bytes": 226197,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/费率条件组.csv",
+      "gitBlob": "e7753493ee28258cfa446ef9c25ee6df27935477",
+      "bytes": 1576,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/费率标准.csv",
+      "gitBlob": "249103100db017229f42a4f629eeef483c39dee9",
+      "bytes": 314,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/费率项目.csv",
+      "gitBlob": "01bcbf2bb804858d1453d476de651756e3852665",
+      "bytes": 3664,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/费用项.csv",
+      "gitBlob": "9bafefab7df33259a04827e19f9a5588c8c9e065",
+      "bytes": 9426,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/辅助定额.csv",
+      "gitBlob": "bfc1d3782b04d419f7ef6027121061fe7327b5ad",
+      "bytes": 674187,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "发布数据/标准规则-v0/辅助定额分段规则.csv",
+      "gitBlob": "3b21e2f5acf6e70e54c5d83820a2be1d9343c898",
+      "bytes": 47987,
+      "role": "CANDIDATE_DISABLED"
+    },
+    {
+      "path": "导入数据/钢筋含量参考/构件钢筋含量参考表.csv",
+      "gitBlob": "a0d2df0e5009178a9f6686a334443fff97792c3b",
+      "bytes": 14226,
+      "role": "REFERENCE_ONLY"
+    },
+    {
+      "path": "导入数据/钢筋含量参考/钢筋加工定额资源对照.csv",
+      "gitBlob": "23fee4ee004aea4e157b543f3225ea0692ca9924",
+      "bytes": 4508,
+      "role": "REFERENCE_ONLY"
+    }
+  ]
+}

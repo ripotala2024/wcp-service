@@ -1,0 +1,71 @@
+{
+  "sourceRepository": "ripotala2024/wcp-docs",
+  "sourceRevision": "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc",
+  "sourceBlobs": {
+    "计价依据.csv": {
+      "bytes": 255,
+      "sha": "87a345c9f5ce0efa876dff5fbc7397b583dd7eb9"
+    },
+    "依据关联.csv": {
+      "bytes": 3179,
+      "sha": "60282d25edec21222a4e281f744d346c4bb3be23"
+    },
+    "费用项.csv": {
+      "bytes": 9426,
+      "sha": "9bafefab7df33259a04827e19f9a5588c8c9e065"
+    },
+    "费率标准.csv": {
+      "bytes": 314,
+      "sha": "249103100db017229f42a4f629eeef483c39dee9"
+    },
+    "费率项目.csv": {
+      "bytes": 3664,
+      "sha": "01bcbf2bb804858d1453d476de651756e3852665"
+    },
+    "费率条件组.csv": {
+      "bytes": 1576,
+      "sha": "e7753493ee28258cfa446ef9c25ee6df27935477"
+    },
+    "费率单元.csv": {
+      "bytes": 226197,
+      "sha": "54b94c5eee21548764d7f855d48d583d56a5116e"
+    },
+    "工程类别.csv": {
+      "bytes": 8034,
+      "sha": "220cea516d3573e428bda22e2a413788009c9a1b"
+    },
+    "计算精度默认.csv": {
+      "bytes": 266,
+      "sha": "49afd13e4f3561bc47de08b816eedcfe6137bdf2"
+    },
+    "工料机精度.csv": {
+      "bytes": 822,
+      "sha": "7e1d7c5375705a8f02e54d8450f0a0abb5d52501"
+    },
+    "精度方案.csv": {
+      "bytes": 88,
+      "sha": "b7239e9a6861011d6eade4fec7c9eb275ef506a7"
+    }
+  },
+  "sourceDirectory": "发布数据/标准规则-v0",
+  "auditRevision": "7f8fc51b230b4ab737050b124fa06fdcba48a9d1",
+  "method": "Read all 11 fixed connector blobs; verified returned blob IDs against manifest (same original file identities independently byte-verified in coastal-fee-source-structure.json). Executed exact committed parseCsv and inspectCoastalFeeSources function bodies in V8; no native Node CLI, Java source mapping, database or HTTP run.",
+  "mode": "STRUCTURE_ONLY",
+  "status": "STRUCTURE_OK",
+  "adoptionAllowed": false,
+  "calculationAllowed": false,
+  "issueAllowed": false,
+  "candidateDiagnostics": {
+    "rawIdentityGroups": 924,
+    "rawKeyPotentialWildcardOverlapRows": 0,
+    "rawKeyPotentialWildcardOverlapPairs": 0,
+    "zeroRateRows": 581,
+    "duplicateSourceIds": 0,
+    "incompatibleReferencePercentage": 0,
+    "invalidRawKeyShape": 0,
+    "feeRowsWithExpression": 17,
+    "feeCodesAlsoUsedByRateProject": 15
+  },
+  "nativeAudit": "NOT_RUN",
+  "industryAcceptance": "BLOCKED"
+}

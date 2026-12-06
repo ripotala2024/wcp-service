@@ -1,0 +1,232 @@
+name: WCP MVP-01 foundation
+on:
+  push:
+    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host, prep/mvp-01-reference-run-ui, prep/mvp-01-ordinary-rate-host, prep/mvp-01-ordinary-rate-ui, prep/mvp-01-source-rate-archive, prep/mvp-01-source-rate-archive-ui, prep/mvp-01-authorized-source-rate-run, prep/mvp-01-source-rate-hardening, prep/mvp-01-reference-evidence-capture, prep/mvp-01-g05-reference-diagnostics, prep/mvp-01-reference-report, prep/mvp-01-reference-report-ui, prep/mvp-01-g05-report-readback, prep/mvp-01-professional-editor-ime, prep/mvp-01-native-decimal-accessibility, prep/mvp-01-report-download-integrity, prep/mvp-01-visual-evidence-manifest, prep/mvp-01-project-list-filter, prep/mvp-01-visual-anchor-fix, prep/mvp-01-visual-rate-capture, prep/mvp-01-project-section-disclosure, prep/mvp-01-project-associated-versions, prep/mvp-01-base-data-configurations, prep/mvp-01-project-report-review, prep/mvp-01-summary-readback-integrity, prep/mvp-01-foreground-trial, prep/mvp-01-bootstrap-staging]
+    paths: ['backend/**','frontend/**','docs/architecture/wcp/evidence/**','.github/workflows/mvp-01-foundation.yml']
+  pull_request:
+    branches: [main]
+    paths: ['backend/**','frontend/**','docs/architecture/wcp/evidence/**','.github/workflows/mvp-01-foundation.yml']
+permissions:
+  contents: read
+concurrency:
+  group: wcp-foundation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check runtime script syntax before build
+        run: |
+          bash -n backend/host/verify-dev-runtime.sh
+          node --check backend/host/test/trial-browser-smoke.mjs
+          bash backend/host/test/trial-mode-preflight.sh
+          bash -n backend/host/verify-mvp-contract.sh
+          python3 -m py_compile backend/host/test/calculation-lock-race.py backend/host/test/report-smoke.py backend/host/test/item-capacity-smoke.py backend/host/test/section-lease-smoke.py backend/host/test/fixture_lease.py backend/host/test/project-smoke.py backend/host/test/calculation-smoke.py backend/host/test/reference-read-smoke.py backend/host/test/project-summary-smoke.py backend/host/test/xs-adoption-smoke.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Native pinned Harness MVP contract mechanics
+        run: bash backend/host/verify-mvp-contract.sh --pinned-validator
+      - name: Native evidence record validity and fail-closed handoff regression
+        run: node backend/host/tools/check-pinned-evidence.mjs
+      - name: Check bounded reference import mapping (synthetic fixtures only)
+        run: |
+          node --check backend/host/test/workbench-smoke.mjs
+          node --experimental-strip-types --test frontend/tools/current-book-detail.test.mjs
+          node --check backend/host/test/failed-reopen-late-smoke.mjs
+          node --check backend/host/tools/reference-store.mjs
+          node --check backend/host/test/reference-storage-smoke.mjs
+          node --check backend/host/test/reference-roundtrip-smoke.mjs
+          node --check backend/host/test/readback-failure-smoke.mjs
+          node --check backend/host/test/autosave-smoke.mjs
+          node --check backend/host/test/draft-smoke.mjs
+          node --check backend/host/test/browser-lease-fixture.mjs
+          node --check backend/host/test/project-summary-smoke.mjs
+          node --check backend/host/test/rate-reference-smoke.mjs
+          node --check backend/host/test/rate-reference-browser-smoke.mjs
+          node --check backend/host/test/ordinary-reference-smoke.mjs
+          node --check backend/host/test/ordinary-reference-browser-smoke.mjs
+          node --check backend/host/test/ordinary-reference-run-smoke.mjs
+          node --check backend/host/test/ordinary-rate-bound-smoke.mjs
+          node --check backend/host/test/ordinary-reference-report-helper.mjs
+          python3 -m py_compile backend/host/tools/ordinary-reference-report-check.py
+          node --check backend/host/test/ordinary-rate-bound-browser-smoke.mjs
+          node --check backend/host/test/authorized-source-rate-run-smoke.mjs
+          node --check backend/host/tools/source-reference-evidence.mjs
+          node --test backend/host/tools/authorized-source-rate-scenario.test.mjs
+          node --test backend/host/tools/visual-evidence.test.mjs
+          node --check backend/host/tools/original-prototype-capture.mjs
+          node --test backend/host/tools/original-prototype-capture.test.mjs
+          node --check backend/host/tools/coastal-rate-reference-store.mjs
+          node --check backend/host/test/xs-adoption-smoke.mjs
+          node --test backend/host/tools/reference-import.test.mjs
+          node --test backend/host/tools/coastal-fee-source-audit.test.mjs
+          node --test backend/host/tools/pinned-reference-summary.test.mjs
+          for suite in backend/host/tools/test-bootstrap-*.py; do
+            python3 "$suite" || exit 1
+          done
+          python3 backend/host/tools/test-g05-intake.py
+          python3 backend/host/tools/test-g05-inventory-repository.py
+          python3 backend/host/tools/test-g05-reference-diagnostics.py
+          python3 backend/host/tools/test-g05-report-readback.py
+      - name: Compile and test independent core
+        run: |
+          java -version
+          bash backend/calculation-core/check.sh
+          git diff --check c3583e426b5665a5ee5bec33d7683c7d668595f3 HEAD
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify committed frontend lock
+        run: |
+          set -euo pipefail
+          node -v
+          npm -v
+          test "$(npm -v)" = 10.9.2
+          git ls-files --error-unmatch package-lock.json
+          sha256sum package-lock.json
+      - name: Clean install and build
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          test -f dist/index.html
+      - name: Upload resolved lock for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-resolved-lock
+          path: frontend/package-lock.json
+          if-no-files-found: error
+      - name: Require committed lock for foundation gate
+        run: |
+          git ls-files --error-unmatch package-lock.json
+          git diff --exit-code -- package-lock.json
+  podman-bootstrap-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stage and replay all 38 synthetic sources over the local Podman socket
+        run: |
+          set -euo pipefail
+          podman --version
+          sudo -n systemctl start podman.socket
+          sudo -n test -S /run/podman/podman.sock
+          receipt="$RUNNER_TEMP/wcp-podman-receipt.json"
+          sudo -n env CI=true GITHUB_ACTIONS=true python3 backend/host/tools/bootstrap-rehearse.py \
+            --engine podman --synthetic-check --all-sources | tee "$receipt"
+          python3 - "$receipt" <<'PY'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              r = json.load(stream)
+          g = r["group25"]
+          other = r["remaining"]
+          assert (r["engine"], r["source"], r["mysqlVersion"]) == ("podman", "SYNTHETIC", "8.4.13")
+          assert (r["status"], r["preflightStatus"]) == ("ALL_SOURCES_STAGED_DISABLED", "PREFLIGHT_PASS")
+          assert (g["status"], other["status"]) == ("GROUP25_STAGED_DISABLED", "REMAINING_STAGED_DISABLED")
+          assert (r["fileMetadataCount"], r["packageRecords"], r["catalogRecords"]) == (38, 152825, 97866)
+          assert (g["fileCount"], g["recordCount"], r["sourceRowsSpotChecked"]) == (12, 15745, 14)
+          assert (other["fileCount"], other["recordCount"], r["stagedRecords"]) == (19, 39214, 152825)
+          assert other["roleCounts"] == {"CANDIDATE_DISABLED": 39054, "REFERENCE_ONLY": 118, "DIAGNOSTIC_ONLY": 42}
+          assert (other["quarantinedActions"], other["quarantinedSegments"]) == (0, 0)
+          assert r["candidateId"] == g["candidateId"] == other["candidateId"]
+          assert r["manifestSha256"] == g["manifestSha256"] == other["manifestSha256"]
+          for batch in (r, g, other):
+              assert batch["adoptionAllowed"] is False and batch["calculationAllowed"] is False
+              assert batch["replayMatched"] is True
+          assert r["disposableContainerRemoved"] is True
+          PY
+          remaining=$(sudo -n podman --remote=false container ls -aq --filter label=wcp.rehearsal)
+          test -z "$remaining"
+          echo 'WCP-BOOTSTRAP PODMAN_FULL_SCALE_152825_REPLAY_AND_CLEANUP PASS (synthetic)'
+  candidate-host-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: jeecgboot/JeecgBoot
+          ref: 49c29032e18df784f1a75123d90647bc8f74cedb
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Rehearse disabled catalog in a disposable standalone MySQL
+        run: |
+          python3 backend/host/tools/bootstrap-rehearse.py --synthetic-check
+          python3 backend/host/tools/bootstrap-rehearse.py --synthetic-check --group25
+      - name: Compile candidate host (upstream unit tests not run)
+        run: bash backend/host/build.sh upstream
+      - name: Inspect candidate artifact
+        run: |
+          set -euo pipefail
+          jar=$(find upstream/jeecg-boot/jeecg-module-system/jeecg-system-start/target -maxdepth 1 -name '*.jar' ! -name '*sources*' ! -name '*javadoc*' | head -n1)
+          test -n "$jar"
+          jar tf "$jar" > /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/HealthController.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/application-wcp-foundation.yml' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/project/infrastructure/ProjectController.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/project/infrastructure/SectionController.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/standards/infrastructure/JdbcConfigurationCatalog.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/standards/infrastructure/JdbcQuotaCatalog.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/project/infrastructure/JdbcItemStore.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/project/infrastructure/JdbcInputStore.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/wcp/calculation/SyntheticCalculator.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/wcp/calculation/BuildIdentity.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/calculation/infrastructure/JdbcCalculationStore.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/wcp/expression/FeePlanSnapshot.class' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/lib/qlexpress4-4.1.4.jar' /tmp/wcp-jar-entries.txt
+          grep -F 'BOOT-INF/classes/org/jeecg/wcp/foundation/standards/infrastructure/OrdinaryReferenceRunController.class' /tmp/wcp-jar-entries.txt
+          if grep -F 'SeedProjects.class' /tmp/wcp-jar-entries.txt; then exit 1; fi
+          sha256sum "$jar"
+          echo "Candidate host compile passed; runtime tested separately below."
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Install locked web dependencies and isolated browser test tool
+        run: |
+          set -euo pipefail
+          npm ci --prefix frontend --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/wcp-browser" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/wcp-browser/node_modules/playwright/cli.js" install --with-deps chromium
+          echo "WCP_PLAYWRIGHT_MODULE=$RUNNER_TEMP/wcp-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Verify disposable MySQL Redis migration startup API and browser
+        env:
+          WCP_VISUAL_DIR: ${{ runner.temp }}/wcp-visual
+        run: bash backend/host/verify-dev-runtime.sh upstream
+      - name: Verify isolated foreground trial bootstrap and real browser loop
+        run: bash backend/host/verify-dev-runtime.sh upstream --trial-check
+      - name: Verify synthetic candidate screenshot manifest
+        env:
+          WCP_VISUAL_DIR: ${{ runner.temp }}/wcp-visual
+        run: node backend/host/tools/visual-evidence.mjs collect "$WCP_VISUAL_DIR"
+      - name: Retain synthetic workbench screenshots and state manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: workbench-visual-1440
+          path: |
+            ${{ runner.temp }}/wcp-visual/*.png
+            ${{ runner.temp }}/wcp-visual/*.json
+          if-no-files-found: error

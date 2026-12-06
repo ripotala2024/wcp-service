@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "WCP-ORDINARY-RATE-SOURCE-OBSERVATION-1",
+  "sourceRepository": "ripotala2024/wcp-docs",
+  "sourceRevision": "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc",
+  "sourceBlobs": {
+    "rateProjects": "01bcbf2bb804858d1453d476de651756e3852665",
+    "rateCells": "54b94c5eee21548764d7f855d48d583d56a5116e"
+  },
+  "standard": "CN-19Water-Coastal-FL",
+  "parserRevision": "c049b2630c58b139d12d272c286dc41335a4387d",
+  "method": "connector fixed blob text and existing parser evaluated in isolated V8; aggregate shape only; no original file, value list or native MySQL/JVM actual source roundtrip",
+  "projectCount": 15,
+  "ordinaryFeeCodeCount": 11,
+  "cellCount": 1428,
+  "zeroCellCount": 581,
+  "fees": [
+    {
+      "feeCode": "Aqwm",
+      "leafProjects": 1,
+      "cells": 84,
+      "zeroCells": 46
+    },
+    {
+      "feeCode": "Lssg",
+      "leafProjects": 1,
+      "cells": 84,
+      "zeroCells": 46
+    },
+    {
+      "feeCode": "Dyjye",
+      "leafProjects": 1,
+      "cells": 168,
+      "zeroCells": 54
+    },
+    {
+      "feeCode": "Cldy",
+      "leafProjects": 1,
+      "cells": 84,
+      "zeroCells": 48
+    },
+    {
+      "feeCode": "Sgfz",
+      "leafProjects": 1,
+      "cells": 84,
+      "zeroCells": 46
+    },
+    {
+      "feeCode": "Sgjtc",
+      "leafProjects": 1,
+      "cells": 294,
+      "zeroCells": 66
+    },
+    {
+      "feeCode": "Whgctc",
+      "leafProjects": 1,
+      "cells": 84,
+      "zeroCells": 76
+    },
+    {
+      "feeCode": "Qygl",
+      "leafProjects": 1,
+      "cells": 294,
+      "zeroCells": 66
+    },
+    {
+      "feeCode": "Lr",
+      "leafProjects": 1,
+      "cells": 84,
+      "zeroCells": 44
+    },
+    {
+      "feeCode": "ShbxZfgjj",
+      "leafProjects": 1,
+      "cells": 84,
+      "zeroCells": 46
+    },
+    {
+      "feeCode": "Sj",
+      "leafProjects": 1,
+      "cells": 84,
+      "zeroCells": 43
+    }
+  ],
+  "nativeAuthorizedSource": "NOT_RUN",
+  "industryRateApplicability": "BLOCKED",
+  "adoptionAllowed": false,
+  "calculationAllowed": false,
+  "issueAllowed": false
+}

@@ -1,0 +1,291 @@
+{
+  "evidence": [
+    {
+      "evidenceId": "EV-MVP01-CI-PUSH",
+      "kind": "ci",
+      "commandOrUrl": "https://github.com/ripotala2024/wcp-service/actions/runs/47561183529",
+      "status": "PASS",
+      "observedAt": "2026-12-05T19:48:30Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561183529",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561183529/job/145802587569",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561183529/job/145802587353",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561183529/job/145802587645"
+      ],
+      "observation": "Three workflow-declared foundation jobs completed/success attempt1 exact candidate; 253 JDK-only Java assertions, 16 native Node tests (11 existing plus 5 authorized scenario mechanics), 14 Python G05 intake tests and pinned historical evidence validation. Strict application typecheck and locked frontend build; actual branch protection not established.",
+      "ci": {
+        "provider": "github-actions",
+        "runId": "47561183529",
+        "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+        "status": "completed",
+        "conclusion": "success",
+        "requiredChecks": [
+          "core",
+          "frontend",
+          "candidate-host-runtime"
+        ],
+        "checks": [
+          {
+            "name": "core",
+            "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "frontend",
+            "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "candidate-host-runtime",
+            "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "evidenceId": "EV-MVP01-CI-PR",
+      "kind": "ci",
+      "commandOrUrl": "https://github.com/ripotala2024/wcp-service/actions/runs/47561188485",
+      "status": "PASS",
+      "observedAt": "2026-12-05T19:49:34Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561188485",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561188485/job/145802603049",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561188485/job/145802602946",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561188485/job/145802602731"
+      ],
+      "observation": "Three workflow-declared foundation jobs completed/success attempt1 exact candidate; 253 JDK-only Java assertions, 16 native Node tests (11 existing plus 5 authorized scenario mechanics), 14 Python G05 intake tests and pinned historical evidence validation. Strict application typecheck and locked frontend build; actual branch protection not established.",
+      "ci": {
+        "provider": "github-actions",
+        "runId": "47561188485",
+        "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+        "status": "completed",
+        "conclusion": "success",
+        "requiredChecks": [
+          "core",
+          "frontend",
+          "candidate-host-runtime"
+        ],
+        "checks": [
+          {
+            "name": "core",
+            "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "frontend",
+            "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "candidate-host-runtime",
+            "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "evidenceId": "EV-MVP01-RUNTIME",
+      "kind": "integration",
+      "commandOrUrl": "bash backend/host/verify-dev-runtime.sh upstream",
+      "status": "PASS",
+      "observedAt": "2026-12-05T19:49:34Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561183529/job/145802587645",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561188485/job/145802602731"
+      ],
+      "observation": "736 HTTP/integration assertion groups per run (prior 731 plus four source archive groups and one full-size catalog group); actual disposable MySQL/Redis/JEECG, V001-V013 initial/repeat migrations, old V012 row bytes and origin constraint, migration readiness recovery, 1428 authored cell full source archive and replay with unavailable live V011, personal scope and prior regressions, STOP_CONFIRMED, SYNTHETIC_FIRST_LOOP_PASS and disposable storage removal. Four authorized real source roundtrips explicitly NOT_RUN.",
+      "acceptanceRefs": [
+        "AC-01",
+        "AC-02",
+        "AC-04",
+        "AC-05",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "AC-13",
+        "AC-15"
+      ],
+      "exitCode": 0
+    },
+    {
+      "evidenceId": "EV-MVP01-BROWSER",
+      "kind": "browser",
+      "commandOrUrl": "backend/host/test/workbench-smoke.mjs and other runtime Chromium probes",
+      "status": "PASS",
+      "observedAt": "2026-12-05T19:49:34Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561183529/job/145802587645",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561188485/job/145802602731"
+      ],
+      "observation": "148 Chromium assertions per run including explicit source rate archive and history reopen/replay in addition to prior workbench/draft/lease/summary/XS regressions. Complete original prototype/IME/accessibility/Office review remains unestablished.",
+      "acceptanceRefs": [
+        "AC-01",
+        "AC-04",
+        "AC-07",
+        "AC-08",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ]
+    },
+    {
+      "evidenceId": "EV-MVP01-REAL-REFERENCE",
+      "kind": "integration",
+      "commandOrUrl": "WCP_VERIFY_PINNED_REFERENCE=1 WCP_AUTHORIZED_REFERENCE_DIR=<authorized-local-directory> bash backend/host/verify-dev-runtime.sh upstream",
+      "status": "NOT_RUN",
+      "observedAt": "2026-12-05T19:49:34Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [],
+      "reason": "All four real native source groups explicitly NOT_RUN: authorized quota storage/HTTP, rate storage/HTTP, ordinary reference arithmetic, and actual source-bound archive/replay. Authorized original files plus explicit reviewed scenario not available in this run; ordinary CI uses authored fixtures only.",
+      "acceptanceRefs": [
+        "AC-03",
+        "AC-06"
+      ],
+      "owner": "研发/授权源文件操作者",
+      "next": "在有权原始文件与一次性环境执行专用真实回读"
+    },
+    {
+      "evidenceId": "EV-MVP01-GOLDEN",
+      "kind": "test",
+      "commandOrUrl": "Independent approved coastal budget golden project",
+      "status": "BLOCKED",
+      "observedAt": "2026-12-05T19:49:34Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [],
+      "reason": "14 synthetic G05 intake tests and 5 authorized scenario mechanics passed. Actual frozen coastal budget project, independent approved expectation, actual source rule/rate/rounding decisions and official report readback remain unavailable. G05 remains BLOCKED.",
+      "acceptanceRefs": [
+        "AC-14"
+      ],
+      "owner": "业务专家与产品负责人",
+      "next": "核定 OQ-02/03/04/16/17/19；按 g05-intake.md 采集真实固定输入、独立逐项期望及候选实测证据。"
+    },
+    {
+      "evidenceId": "EV-MVP01-VISUAL",
+      "kind": "visual",
+      "commandOrUrl": "Fixed approved prototype runtime comparison",
+      "status": "NOT_RUN",
+      "observedAt": "2026-12-05T19:49:34Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [],
+      "reason": "Runtime screenshot artifacts retained; complete original prototype running comparison, IME and accessibility validation not complete.",
+      "acceptanceRefs": [],
+      "owner": "产品/研发",
+      "next": "完成固定原型状态级视觉和适用交互复核"
+    },
+    {
+      "evidenceId": "EV-MVP01-HARNESS",
+      "kind": "static",
+      "commandOrUrl": "Full pinned Harness validate-evidence.mjs",
+      "status": "NOT_RUN",
+      "observedAt": "2026-12-05T19:49:34Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [],
+      "reason": "Pinned historical evidence validity, blocked handoff and stale rejection passed including 07285c8; current-candidate full evidence handoff has not been run and required non-PASS evidence remains.",
+      "acceptanceRefs": [],
+      "owner": "研发",
+      "next": "执行本候选原版 evidence gate，不将阻断回归视为交付通过"
+    },
+    {
+      "evidenceId": "EV-MVP01-POLICY",
+      "kind": "manual",
+      "commandOrUrl": "GitHub branch protection / required checks policy",
+      "status": "BLOCKED",
+      "observedAt": "2026-12-05T19:49:34Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [],
+      "reason": "Workflow-defined jobs observed, branch protection visibility not established. No formal shipping authorization.",
+      "acceptanceRefs": [],
+      "owner": "仓库管理员",
+      "next": "核对真实分支保护及发布门禁"
+    },
+    {
+      "evidenceId": "EV-MVP01-CI-EXPRESSION-PUSH",
+      "kind": "ci",
+      "commandOrUrl": "https://github.com/ripotala2024/wcp-service/actions/runs/47561183460",
+      "status": "PASS",
+      "observedAt": "2026-12-05T19:43:27Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561183460",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561183460/job/145802587031"
+      ],
+      "observation": "Independent QLExpress 4.1.4 typed-reference success attempt1 exact candidate: 5017 Java assertions and 15 native Node tests. Reference fixtures only, not industry approval.",
+      "ci": {
+        "provider": "github-actions",
+        "runId": "47561183460",
+        "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+        "status": "completed",
+        "conclusion": "success",
+        "requiredChecks": [
+          "typed-reference"
+        ],
+        "checks": [
+          {
+            "name": "typed-reference",
+            "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "evidenceId": "EV-MVP01-CI-EXPRESSION-PR",
+      "kind": "ci",
+      "commandOrUrl": "https://github.com/ripotala2024/wcp-service/actions/runs/47561188456",
+      "status": "PASS",
+      "observedAt": "2026-12-05T19:43:28Z",
+      "sourceRevision": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561188456",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47561188456/job/145802602371"
+      ],
+      "observation": "Independent QLExpress 4.1.4 typed-reference success attempt1 exact candidate: 5017 Java assertions and 15 native Node tests. Reference fixtures only, not industry approval.",
+      "ci": {
+        "provider": "github-actions",
+        "runId": "47561188456",
+        "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+        "status": "completed",
+        "conclusion": "success",
+        "requiredChecks": [
+          "typed-reference"
+        ],
+        "checks": [
+          {
+            "name": "typed-reference",
+            "headSha": "457c5654e24ecdfc8588c83480a47e80da36b4b8",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    }
+  ]
+}

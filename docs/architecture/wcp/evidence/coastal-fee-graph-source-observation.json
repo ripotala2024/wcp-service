@@ -1,0 +1,27 @@
+{
+  "mode": "SOURCE_STRUCTURE_AND_UNREVIEWED_TEMPLATE_ONLY",
+  "sourceRepository": "ripotala2024/wcp-docs",
+  "sourceRevision": "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc",
+  "sourceBlob": "9bafefab7df33259a04827e19f9a5588c8c9e065",
+  "sourceBytes": 9426,
+  "profile": "CN.19Water.Coastal.JJB",
+  "codeRevision": "e2f1197aa3249036c901a1819171710674d4530e",
+  "method": "Fixed connector UTF-8 source; prior blob byte validation in §67.1; exact committed CSV and graph/binding pure functions in isolated V8, independent SHA-256 known-vector selftest PASS. Not actual native source directory, Java real-rule compilation, source approval or business calculation.",
+  "observed": {
+    "sourceRows": 26,
+    "uniqueRowProjectionSha256": 26,
+    "sourceExpressions": 17,
+    "feeIdZeroRootRows": 1,
+    "parentZeroRows": 10,
+    "parentBlankRows": 1,
+    "unreviewedGraphRows": 26,
+    "unreviewedExpressions": 17,
+    "nativePayloadEmitted": false
+  },
+  "status": "PENDING_GRAPH_REVIEW",
+  "nativeRealSourceCompilation": "NOT_RUN",
+  "industryAcceptance": "BLOCKED",
+  "adoptionAllowed": false,
+  "calculationAllowed": false,
+  "issueAllowed": false
+}

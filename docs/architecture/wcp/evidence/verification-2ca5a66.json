@@ -1,0 +1,225 @@
+{
+  "evidence": [
+    {
+      "evidenceId": "EV-MVP01-CI-PUSH",
+      "kind": "ci",
+      "commandOrUrl": "https://github.com/ripotala2024/wcp-service/actions/runs/47546217103",
+      "status": "PASS",
+      "observedAt": "2026-12-05T17:16:22Z",
+      "sourceRevision": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47546217103",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47546217103/job/145755318545",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47546217103/job/145755318269"
+      ],
+      "observation": "All three workflow-declared jobs completed/success, attempt 1, fixed candidate. 168 JDK-only assertions and 6 native Node source audit synthetic tests. Branch protection visibility remains unestablished.",
+      "ci": {
+        "provider": "github-actions",
+        "runId": "47546217103",
+        "headSha": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+        "status": "completed",
+        "conclusion": "success",
+        "requiredChecks": [
+          "core",
+          "frontend",
+          "candidate-host-runtime"
+        ],
+        "checks": [
+          {
+            "name": "core",
+            "headSha": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "frontend",
+            "headSha": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "candidate-host-runtime",
+            "headSha": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "evidenceId": "EV-MVP01-CI-PR",
+      "kind": "ci",
+      "commandOrUrl": "https://github.com/ripotala2024/wcp-service/actions/runs/47546223453",
+      "status": "PASS",
+      "observedAt": "2026-12-05T17:16:22Z",
+      "sourceRevision": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47546223453",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47546223453/job/145755338059",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47546223453/job/145755338140"
+      ],
+      "observation": "All three workflow-declared jobs completed/success, attempt 1, fixed candidate. 168 JDK-only assertions and 6 native Node source audit synthetic tests. Branch protection visibility remains unestablished.",
+      "ci": {
+        "provider": "github-actions",
+        "runId": "47546223453",
+        "headSha": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+        "status": "completed",
+        "conclusion": "success",
+        "requiredChecks": [
+          "core",
+          "frontend",
+          "candidate-host-runtime"
+        ],
+        "checks": [
+          {
+            "name": "core",
+            "headSha": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "frontend",
+            "headSha": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "candidate-host-runtime",
+            "headSha": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "evidenceId": "EV-MVP01-RUNTIME",
+      "kind": "integration",
+      "commandOrUrl": "bash backend/host/verify-dev-runtime.sh upstream",
+      "status": "PASS",
+      "observedAt": "2026-12-05T17:16:22Z",
+      "sourceRevision": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47546217103/job/145755318545",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47546223453/job/145755338059"
+      ],
+      "observation": "705 HTTP/integration assertions per run (15 new rate reference; 204 summary, 79 XS). V001-V011 first/repeat migration, actual MySQL/Redis/JEECG. Authored 7-cell snapshot immutable replay, conflict/provenance/flags/duplicate guards, explicit exact/wildcard/zero/missing/ambiguity, parent without rate, tenant/query and expected digest rejection, corrupt digest fail closed, no business writes, earlier regressions and cleanup. Actual authorized original source storage/HTTP still NOT_RUN.",
+      "acceptanceRefs": [
+        "AC-01",
+        "AC-02",
+        "AC-04",
+        "AC-05",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "AC-13",
+        "AC-15"
+      ],
+      "exitCode": 0
+    },
+    {
+      "evidenceId": "EV-MVP01-BROWSER",
+      "kind": "browser",
+      "commandOrUrl": "backend/host/test/workbench-smoke.mjs and other runtime Chromium probes",
+      "status": "PASS",
+      "observedAt": "2026-12-05T17:16:22Z",
+      "sourceRevision": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+      "required": true,
+      "artifacts": [
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47546217103/job/145755318545",
+        "https://github.com/ripotala2024/wcp-service/actions/runs/47546223453/job/145755338059"
+      ],
+      "observation": "135 Chromium assertions per run (5 new rate reference; summary19; XS7). Explicit source, exact/wildcard/zero/missing diagnostics, reset/reopen, no synthetic fallback, exact DB checks, prior regression passed. Prototype/IME/AT/Office review remains separate.",
+      "acceptanceRefs": [
+        "AC-01",
+        "AC-04",
+        "AC-07",
+        "AC-08",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ]
+    },
+    {
+      "evidenceId": "EV-MVP01-REAL-REFERENCE",
+      "kind": "integration",
+      "commandOrUrl": "WCP_VERIFY_PINNED_REFERENCE=1 bash backend/host/verify-dev-runtime.sh upstream",
+      "status": "NOT_RUN",
+      "observedAt": "2026-12-05T17:16:22Z",
+      "sourceRevision": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+      "required": true,
+      "artifacts": [],
+      "reason": "Full source hash and V8 mapping observed separately in §41. Native real-source storage and authenticated API roundtrip explicitly NOT_RUN; ordinary CI uses synthetic data.",
+      "acceptanceRefs": [
+        "AC-03",
+        "AC-06"
+      ],
+      "owner": "研发/授权源文件操作者",
+      "next": "在有权原始文件与一次性环境执行专用真实回读"
+    },
+    {
+      "evidenceId": "EV-MVP01-GOLDEN",
+      "kind": "test",
+      "commandOrUrl": "Independent approved coastal budget golden project",
+      "status": "BLOCKED",
+      "observedAt": "2026-12-05T17:16:22Z",
+      "sourceRevision": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+      "required": true,
+      "artifacts": [],
+      "reason": "No approved independent complete golden project, fee/rate/rounding rules or release scope. Synthetic output is not an industry gold reference.",
+      "acceptanceRefs": [
+        "AC-14"
+      ],
+      "owner": "业务专家与产品负责人",
+      "next": "核定 OQ-02/03/04/16/17/19 并补真实固定输入和逐项期望"
+    },
+    {
+      "evidenceId": "EV-MVP01-VISUAL",
+      "kind": "visual",
+      "commandOrUrl": "Fixed approved prototype runtime comparison",
+      "status": "NOT_RUN",
+      "observedAt": "2026-12-05T17:16:22Z",
+      "sourceRevision": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+      "required": true,
+      "artifacts": [],
+      "reason": "Runtime screenshot artifacts retained; complete original prototype running comparison, IME and accessibility validation not complete.",
+      "acceptanceRefs": [],
+      "owner": "产品/研发",
+      "next": "完成固定原型状态级视觉和适用交互复核"
+    },
+    {
+      "evidenceId": "EV-MVP01-HARNESS",
+      "kind": "static",
+      "commandOrUrl": "Full pinned Harness validate-evidence.mjs",
+      "status": "NOT_RUN",
+      "observedAt": "2026-12-05T17:16:22Z",
+      "sourceRevision": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+      "required": true,
+      "artifacts": [],
+      "reason": "Pinned native MVP and evidence rejection regression previously executed; full candidate-specific evidence handoff has not been run. Required non-PASS evidence remains.",
+      "acceptanceRefs": [],
+      "owner": "研发",
+      "next": "执行本候选原版 evidence gate，不将阻断回归视为交付通过"
+    },
+    {
+      "evidenceId": "EV-MVP01-POLICY",
+      "kind": "manual",
+      "commandOrUrl": "GitHub branch protection / required checks policy",
+      "status": "BLOCKED",
+      "observedAt": "2026-12-05T17:16:22Z",
+      "sourceRevision": "2ca5a66e7a40dfc3088615826baf35b533fbe843",
+      "required": true,
+      "artifacts": [],
+      "reason": "Workflow-defined jobs observed, branch protection visibility not established. No formal shipping authorization.",
+      "acceptanceRefs": [],
+      "owner": "仓库管理员",
+      "next": "核对真实分支保护及发布门禁"
+    }
+  ]
+}
