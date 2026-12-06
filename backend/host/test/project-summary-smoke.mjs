@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import {closeWorkbench,expireOpenedLease} from './browser-lease-fixture.mjs';
-import { mkdirSync,readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import {captureVisual} from '../tools/visual-evidence.mjs';
 
 // Test-only pinned Playwright installed outside the application lockfile.
 const require = createRequire(import.meta.url);
@@ -65,6 +65,7 @@ try{
   assert.equal(await chosen('A').isChecked(),false);assert.equal(await chosen('B').isChecked(),false);
   assert.equal(await chosen('Pending').isDisabled(),true);assert.equal(await preview.isDisabled(),true);
   assert.equal(await amount.count(),0);pass('SUMMARY_NO_DEFAULT_ADOPTION_OR_AMOUNT');
+  await captureVisual(page,panel,'project-summary-unselected-1440');
   stage='ONE';
   await chosen('A').check();await preview.click();await expectTotal('385.00');
   assert.match(await panel.innerText(),/纳入 1 项，未纳入 2 项/);pass('SUMMARY_BROWSER_EXPLICIT_SINGLE');
@@ -76,7 +77,7 @@ try{
   assert.match(await members.nth(1).innerText(),/[0-9a-f-]{36}/);
   assert.match(await panel.innerText(),/纳入 2 项，未纳入 1 项/);
   assert.equal(await panel.getByRole('button',{name:/导出|出具/}).count(),0);
-  if(process.env.WCP_VISUAL_DIR){mkdirSync(process.env.WCP_VISUAL_DIR,{recursive:true});await panel.screenshot({path:join(process.env.WCP_VISUAL_DIR,'project-summary-1440.png'),animations:'disabled'});}
+  await captureVisual(page,panel,'project-summary-1440');
   pass('SUMMARY_BROWSER_EXPLICIT_MULTI_AND_PREVIEW_ONLY');
   stage='UNIT_ARCHIVE';
   const unitDownload=page.waitForEvent('download');
@@ -149,7 +150,7 @@ try{
     assert.equal(rejectedFrozen,1);
     pass('REPORT_BROWSER_FROZEN_XLSX_DIGEST_REJECTED_AND_RETRY');
   }finally{page.off('download',watchFrozen);}
-  if(process.env.WCP_VISUAL_DIR)await frozen.screenshot({path:join(process.env.WCP_VISUAL_DIR,'project-frozen-1440.png'),animations:'disabled'});
+  await captureVisual(page,frozen,'project-frozen-1440');
   stage='REFRESH';
   await panel.getByRole('button',{name:'重新读取汇总范围',exact:true}).click();
   await chosen('A').waitFor();assert.equal(await chosen('A').isChecked(),false);

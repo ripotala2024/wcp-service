@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import {closeWorkbench,expireOpenedLease} from './browser-lease-fixture.mjs';
-import { mkdirSync,readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import {captureVisual} from '../tools/visual-evidence.mjs';
 
 // Test-only pinned Playwright installed outside the application lockfile.
 const require = createRequire(import.meta.url);
@@ -110,7 +110,7 @@ try{
   assert.equal(await page.getByRole('region',{name:'冻结换算追溯',exact:true}).count(),0);
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),savedJournal[0]),null);
   pass('XS_ADOPTION_BROWSER_CANCEL_AND_RESTORE_BASELINE');
-  if(process.env.WCP_VISUAL_DIR){mkdirSync(process.env.WCP_VISUAL_DIR,{recursive:true});await wb.screenshot({path:join(process.env.WCP_VISUAL_DIR,'xs-adoption-1440.png'),animations:'disabled'});}
+  await captureVisual(page,wb,'xs-adoption-1440');
   await closeWorkbench(page);
   console.log('WCP-XS-ADOPTION-BROWSER TOTAL',count,'assertions');
 }catch(e){

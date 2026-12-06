@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import {closeWorkbench,expireOpenedLease} from './browser-lease-fixture.mjs';
-import { mkdirSync,readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import {captureVisual} from '../tools/visual-evidence.mjs';
 
 // Test-only pinned Playwright installed outside the application lockfile.
 const require = createRequire(import.meta.url);
@@ -109,7 +109,7 @@ try{
   assert.equal(await page.getByTestId('ordinary-fee-result').count(),0);
   await field('专项税费').fill('0');await button('试算普通施工取费').click();await page.getByTestId('ordinary-fee-result').waitFor();
   pass('ORDINARY_REFERENCE_BROWSER_EDIT_INVALIDATES_AND_UNSUPPORTED_BLOCKED');
-  if(process.env.WCP_VISUAL_DIR){mkdirSync(process.env.WCP_VISUAL_DIR,{recursive:true});await panel.screenshot({path:join(process.env.WCP_VISUAL_DIR,'ordinary-reference-1440.png'),animations:'disabled'});}
+  await captureVisual(page,panel,'ordinary-reference-1440');
   stage='RESET';
   await button('清空参考输入').click();
   assert.equal(await button('试算基价与市场价').isDisabled(),true);assert.equal(await button('试算普通施工取费').isDisabled(),true);

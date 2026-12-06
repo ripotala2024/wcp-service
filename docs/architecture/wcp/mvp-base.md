@@ -1165,3 +1165,7 @@ Git compare 4d75bcd0fe44bcad2a8248a35a4f754740713d86 相对前实施 7adc87d33bf
 ### 106. 报表传输完整性纳入实施候选（待组合验证）
 
 Git compare 827c33bab0c219628d958fa4a9b911efdaab1547 相对前实施 c19b20004551daca7660d7d645874a3d0d02bd16 ahead1/behind0；12文件仅候选报表控制器传输绑定、前端有界下载及防旧范围发布、HTTP/浏览器探针、预备CI触发与实施说明。采用已实测原tree，仅补前实施证据索引和原版历史回归及实施说明；组合自身四工作流重新验证，不能继承父或预备PASS。现有正式规则、DB、权限、保存/核价及冻结语义不改；下载摘要非数字签名，研发大小上限不是生产容量批准。真实授权原生四组、独立G05、正式行业计价/报表、完整视觉/OS IME/辅助技术/Office、独立审查/分支保护/生产信任仍阻断。D-041不变、AD-002 PROPOSED、Draft不合并。
+
+### 107. 固定原型候选状态截图、运行身份与机械回读清单（预备，未验证）
+
+承接 §106；原截图只有文件名和ZIP元数据，未逐图绑定实际候选及原型状态。保持原14张合成研发截图，新增项目列表、空造价书、当前结果失效报表、离开工作台确认对话框、未选择汇总、固定来源历史6张。复用原真实浏览器与业务状态，无额外业务写；仅启用 WCP_VISUAL_DIR 的合成测试捕获，禁止登录表单截图，不保存凭据、网络响应或原始DOM，固定锚点可见/禁用/焦点/原值断言前后核对。新增候选截图sidecar，绑定批准静态原型清单 Git blob ff6d2e1cef2f7ee328ce49a1d1521a385f90d329、实际 Chromium 版本/viewport、候选SHA和实际Git checkout SHA；PR默认merge ref独立核对真实commit父节点，不混同分支HEAD与宿主BuildIdentity；另绑定CI run/attempt。既有artifact workbench-visual-1440 保持名称，实际上传20张PNG、20个sidecar和1份汇总清单。收集后按预期文件集合、有界普通文件/规范JSON、PNG块CRC/尺寸、实际字节SHA256、锚点/原型状态与同一运行身份进行独立回读；5个作者机制测试含缺图/额外文件、陈旧候选/checkout、错摘要/PNG损坏、缺锚点/重复JSON。下载解包后可在同工具版本执行 `node backend/host/tools/visual-evidence.mjs verify <目录> <候选40位SHA> <实际checkout40位SHA> <runId> <attempt>` 复核（本地无CI身份可省最后两项）。对全部17个原型状态只报告 CANDIDATE_PARTIAL_CAPTURE_ONLY 或 NOT_CAPTURED；汇总/固定来源参考等补充场景不硬映射未实现原型状态，确认对话框为不同动作的部分证据。此为候选截图与结构断言可追溯/传输机械完整性，不是原型视觉比较、实际图像内容独立审查、读屏/OS输入法/Office或正式行业验收；visualAcceptance始终false，完整视觉门禁仍NOT_RUN。待真实CI，不影响原批准范围、DB/API、计价或出具权限。

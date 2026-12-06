@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
+import {captureVisual} from '../tools/visual-evidence.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.WCP_PLAYWRIGHT_MODULE);
 const browser=await chromium.launch({headless:true});let count=0;
@@ -87,6 +88,7 @@ try{
   assert.equal(await page.getByTestId('ordinary-history-total').innerText(),'32.05');
   assert.match(await page.getByTestId('ordinary-history-source-evidence').innerText(),/ord-Aqwm/);
   mark('SOURCE_HISTORY_REOPEN_AND_EXPLICIT_REPLAY');
+  await captureVisual(page,panel,'ordinary-source-history-1440');
   const reportDownload=page.waitForEvent('download');
   const reportResponse=page.waitForResponse(r=>r.url().includes('/'+savedId+'/reference-report.xlsx')&&r.status()===200);
   await button('下载冻结参考明细（XLSX）').click();

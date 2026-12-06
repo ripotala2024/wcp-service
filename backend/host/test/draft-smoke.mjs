@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import {captureVisual} from '../tools/visual-evidence.mjs';
 import {closeWorkbench,expireOpenedLease} from './browser-lease-fixture.mjs';
 
 // Test-only pinned Playwright installed outside the application lockfile.
@@ -78,6 +79,7 @@ async function cancelDialog(trigger,title){
   await trigger.click();
   const dialog=page.getByRole('dialog',{name:title,exact:true});await dialog.waitFor({state:'visible'});
   assert.equal(await dialog.getByRole('button',{name:'取消',exact:true}).evaluate(el=>el===document.activeElement),true);
+  if(title==='确认离开工作台')await captureVisual(page,dialog,'book-confirm-1440');
   await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
   assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
 }

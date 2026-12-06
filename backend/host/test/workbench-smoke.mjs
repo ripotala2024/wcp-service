@@ -3,8 +3,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import {closeWorkbench,expireOpenedLease} from './browser-lease-fixture.mjs';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import {captureVisual} from '../tools/visual-evidence.mjs';
 
 // Test-only pinned Playwright installed outside the application lockfile.
 const require = createRequire(import.meta.url);
@@ -37,7 +36,7 @@ async function signIn(page, user, tenant) {
 const context=await browser.newContext({viewport:{width:1440,height:960}});
 const page=await context.newPage();page.setDefaultTimeout(20000);
 const pageErrors=[];page.on('pageerror',()=>pageErrors.push('PAGE_ERROR'));
-async function screenshot(name){if(process.env.WCP_VISUAL_DIR){mkdirSync(process.env.WCP_VISUAL_DIR,{recursive:true});await page.getByRole('region',{name:'项目工作台'}).screenshot({path:join(process.env.WCP_VISUAL_DIR,name+'.png'),animations:'disabled'});}}
+async function screenshot(name){await captureVisual(page,page.getByRole('region',{name:'项目工作台',exact:true}),name);}
 const projectName='Synthetic browser project', sectionName='Synthetic browser coastal section';
 async function openProject() {
   await page.getByRole('row').filter({has:page.getByRole('cell',{name:projectName,exact:true})}).getByRole('button',{name:'打开项目'}).click();
@@ -56,10 +55,12 @@ async function openQuantityCell(){
 }
 try {
   await signIn(page,'wcp_mvp_a','91001');
+  await captureVisual(page,page.getByRole('main'),'project-list-1440');
   await openProject();
   await page.getByLabel('单位工程名称').fill(sectionName);
   await page.getByRole('button',{name:'创建单位工程',exact:true}).click();
   await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).waitFor();pass('REAL_SECTION');
+  await screenshot('book-empty-1440');
   await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).click();await status('已套额');
   await page.getByLabel('工程量 1',{exact:true}).fill('249');pass('REAL_ADOPTION');
   await page.getByRole('button',{name:'专业表格',exact:true}).click();
@@ -472,6 +473,7 @@ try {
   await page.getByRole('button',{name:'单位工程报表',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'导出 Excel',exact:true}).isEnabled(),false);
   assert.equal(await page.getByTestId('section-report-preview').count(),0);
+  await screenshot('section-report-invalid-1440');
   await page.getByRole('button',{name:'造价书',exact:true}).click();
   await page.getByLabel('工程量 1',{exact:true}).fill('250');await total('396.00');pass('REPORT_LOCAL_DRAFT_BLOCKS_EXPORT');
   assert.deepEqual(pageErrors,[]);pass('WORKBENCH_NO_UNCAUGHT_PAGE_ERRORS');

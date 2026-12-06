@@ -1,7 +1,7 @@
 name: WCP MVP-01 foundation
 on:
   push:
-    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host, prep/mvp-01-reference-run-ui, prep/mvp-01-ordinary-rate-host, prep/mvp-01-ordinary-rate-ui, prep/mvp-01-source-rate-archive, prep/mvp-01-source-rate-archive-ui, prep/mvp-01-authorized-source-rate-run, prep/mvp-01-source-rate-hardening, prep/mvp-01-reference-evidence-capture, prep/mvp-01-g05-reference-diagnostics, prep/mvp-01-reference-report, prep/mvp-01-reference-report-ui, prep/mvp-01-g05-report-readback, prep/mvp-01-professional-editor-ime, prep/mvp-01-native-decimal-accessibility, prep/mvp-01-report-download-integrity]
+    branches: [impl/mvp-01-foundation, prep/mvp-01-reference-run-host, prep/mvp-01-reference-run-ui, prep/mvp-01-ordinary-rate-host, prep/mvp-01-ordinary-rate-ui, prep/mvp-01-source-rate-archive, prep/mvp-01-source-rate-archive-ui, prep/mvp-01-authorized-source-rate-run, prep/mvp-01-source-rate-hardening, prep/mvp-01-reference-evidence-capture, prep/mvp-01-g05-reference-diagnostics, prep/mvp-01-reference-report, prep/mvp-01-reference-report-ui, prep/mvp-01-g05-report-readback, prep/mvp-01-professional-editor-ime, prep/mvp-01-native-decimal-accessibility, prep/mvp-01-report-download-integrity, prep/mvp-01-visual-evidence-manifest]
     paths: ['backend/**','frontend/**','docs/architecture/wcp/evidence/**','.github/workflows/mvp-01-foundation.yml']
   pull_request:
     branches: [main]
@@ -59,6 +59,7 @@ jobs:
           node --check backend/host/test/authorized-source-rate-run-smoke.mjs
           node --check backend/host/tools/source-reference-evidence.mjs
           node --test backend/host/tools/authorized-source-rate-scenario.test.mjs
+          node --test backend/host/tools/visual-evidence.test.mjs
           node --check backend/host/tools/coastal-rate-reference-store.mjs
           node --check backend/host/test/xs-adoption-smoke.mjs
           node --test backend/host/tools/reference-import.test.mjs
@@ -160,9 +161,15 @@ jobs:
         env:
           WCP_VISUAL_DIR: ${{ runner.temp }}/wcp-visual
         run: bash backend/host/verify-dev-runtime.sh upstream
-      - name: Retain synthetic workbench screenshots
+      - name: Verify synthetic candidate screenshot manifest
+        env:
+          WCP_VISUAL_DIR: ${{ runner.temp }}/wcp-visual
+        run: node backend/host/tools/visual-evidence.mjs collect "$WCP_VISUAL_DIR"
+      - name: Retain synthetic workbench screenshots and state manifest
         uses: actions/upload-artifact@v4
         with:
           name: workbench-visual-1440
-          path: ${{ runner.temp }}/wcp-visual/*.png
+          path: |
+            ${{ runner.temp }}/wcp-visual/*.png
+            ${{ runner.temp }}/wcp-visual/*.json
           if-no-files-found: error
