@@ -11,6 +11,7 @@ import re
 import stat
 import sys
 import zipfile
+from bootstrap_catalog_audit import audit, SPEC
 
 MAX_FILE = 16 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
@@ -112,6 +113,7 @@ def preflight(archive, raw):
                  "INVALID_ARCHIVE_MEMBER")
         supplied = decode(bounded(z, z.getinfo("manifest.json"), MAX_MANIFEST))
         entries = []
+        catalog = {}
         for f in inv["files"]:
             name = "data/" + f["path"]
             info = z.getinfo(name)
@@ -119,6 +121,9 @@ def preflight(archive, raw):
             data = bounded(z, info, f["bytes"])
             need(git_blob(data) == f["gitBlob"], "SOURCE_BLOB_MISMATCH")
             entries.append({**f, "archivePath": name, "sha256": sha(data), **stats(data)})
+            prefix = "发布数据/标准规则-v0/"
+            if f["path"].startswith(prefix) and f["path"][len(prefix):] in SPEC:
+                catalog[f["path"][len(prefix):]] = data
         calculated = {"format": "WCP-BOOTSTRAP-CANDIDATE-1", "status": "CANDIDATE_DISABLED",
                       "sourceRevision": inv["sourceRevision"], "inventorySha256": sha(raw),
                       "adoptionAllowed": False, "calculationAllowed": False, "files": entries}
@@ -127,7 +132,8 @@ def preflight(archive, raw):
             "sourceRevision": inv["sourceRevision"], "archiveSha256": sha(payload),
             "inventorySha256": sha(raw), "files": len(entries),
             "records": sum(x["records"] for x in entries), "bytes": sum(x["bytes"] for x in entries),
-            "adoptionAllowed": False, "calculationAllowed": False, "databaseWritten": False}
+            "adoptionAllowed": False, "calculationAllowed": False, "databaseWritten": False,
+            "catalogAudit": audit(catalog) if set(catalog) == set(SPEC) else {"status": "NOT_RUN"}}
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
