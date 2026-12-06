@@ -119,7 +119,7 @@ if [[ "$runtime_mode" != verify ]]; then
   echo "WCP-TRIAL BUILD_ID $built"
 fi
 # Fixed manifests observed in historical successful PoC CI 47206944146.
-mysql_image='mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5'
+mysql_image=$(<backend/host/mysql-image.txt)
 redis_image='redis:7.4@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738'
 MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
 WCP_APP_PASSWORD=$(openssl rand -hex 24)

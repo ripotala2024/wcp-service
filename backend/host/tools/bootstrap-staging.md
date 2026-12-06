@@ -11,3 +11,33 @@ The staging transaction writes metadata and catalog rows in bounded SQL batches 
 The disposable smoke also creates a full-scale authored catalog with 97,866 records and repeats the complete readback; matching record counts do not prove native source pricing correctness.
 
 Synthetic checks: `python3 backend/host/tools/test-bootstrap-stage.py`; real disposable DB smoke runs inside the existing foundation runtime script.
+
+## 私有环境一键演练
+
+在有本地 Docker 的专用开发机上，从 wcp-service 仓库根目录执行。参数是从 wcp-docs 草稿分支取得的候选 ZIP 本地路径。需要 Python 3.9+、Docker 的本地 Unix socket 和足够内存供 MySQL 临时数据目录使用。首次运行会拉取仓库固定的 MySQL 8.4 镜像。
+
+```sh
+python3 backend/host/tools/bootstrap-rehearse.py --authorized-local-use /private/path/candidate.zip
+```
+
+命令先按服务端固定清单校验 ZIP，再创建无外部网络、无端口映射的 MySQL。它建好专用暂存库，连续两次暂存同一版本，对两次提交各自逐行回读，并通过独立只读事务按源键核对七张表各自的首末记录。数据目录使用 tmpfs；正常结束或收到 SIGTERM 时只清理本次创建的容器。输出为单行 JSON，包含 ZIP 摘要、文件及目录行数、重放结果、抽查数量、启用标志和容器清理结果。演练使用固定的隔离租户 91001，所有连接在容器内部完成。CI 使用不接受文件参数的 `--synthetic-check` 检查相同生命周期。
+
+如果专用 MySQL 容器已由操作者准备好且仍保留暂存数据，可单独按版本及原 CSV 中从 1 起算的数据行号复核。例如在私有终端设置一次性迁移账号的 `MYSQL_PWD` 后执行以下命令，成功时返回候选 ID、清单摘要和行号。
+
+```sh
+python3 backend/host/tools/bootstrap-catalog-lookup.py /private/path/candidate.zip \
+  --authorized-local-use --container "$CONTAINER" --tenant 91001 \
+  --version "$STAGED_VERSION" --catalog '定额目录.csv' --record-no 1
+```
+
+清理回执为 `DISPOSAL_UNCONFIRMED` 时，`containerLabel` 标识本次容器；恢复与本地 Docker 的连接后可按这个标签核实是否有遗留实例。
+
+## 船机台班组成的来源核对
+
+导入顺序第 25 组可先在本地核对船机台班组成与七表内工料机的关联。
+
+```sh
+python3 backend/host/tools/bootstrap-preflight.py --ship-components /private/path/candidate.zip
+```
+
+选项读取同一已验证 ZIP 的来源字段，按工料机库标识和船机编号匹配，另核对库内来源 ID，返回关联问题和两张表的基价字段比较统计。它保留两处来源值各自的含义；台班计算、价差处理以及按规则采用均须单独核定。

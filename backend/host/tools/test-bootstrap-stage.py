@@ -3,11 +3,13 @@
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -19,6 +21,7 @@ def load(name, filename):
     return module
 
 stage = load("stage", "bootstrap-stage.py")
+lookup = load("lookup", "bootstrap-catalog-lookup.py")
 fixture = load("fixture", "test-bootstrap-catalog-audit.py")
 p = stage.pre
 
@@ -80,6 +83,19 @@ def candidate(directory, changed=False, compression=zipfile.ZIP_DEFLATED, large=
     return p.inspect_candidate(path, raw)
 
 class StagingTest(unittest.TestCase):
+    def test_disposable_command_pins_local_endpoint_and_container_id(self):
+        endpoint = "unix:///tmp/fixture/docker.sock"
+        container_id = "a" * 64
+        with patch.dict(os.environ, {"MYSQL_PWD": "fixture"}, clear=True), \
+             patch.object(stage.subprocess, "run", side_effect=[
+                 subprocess.CompletedProcess([], 0, endpoint), subprocess.CompletedProcess([], 0, container_id + " true")
+             ]) as run:
+            command = stage.disposable_mysql_command("fixture-name")
+        self.assertEqual(run.call_args_list[1].args[0][:4], ["docker", "--host", endpoint, "inspect"])
+        self.assertEqual(command[:4], ["docker", "--host", endpoint, "exec"])
+        self.assertIn(container_id, command)
+        self.assertNotIn("fixture-name", command)
+
     def test_full_sql(self):
         with tempfile.TemporaryDirectory() as d:
             inspected = candidate(d)
@@ -116,6 +132,32 @@ class StagingTest(unittest.TestCase):
             for tenant, version in [(0, "fixture-v1"), (1, "a';DROP TABLE x")]:
                 with self.assertRaises(ValueError):
                     stage.generate(io.StringIO(), inspected, tenant, version)
+
+    def test_lookup_exact_source_keys_and_read_only_statements(self):
+        with tempfile.TemporaryDirectory() as d:
+            inspected = candidate(d)
+            for name, keys in [("定额库.csv", [b"Q", b"", b""]),
+                               ("定额目录.csv", [b"Q", b"001", b""]),
+                               ("标准消耗.csv", [b"Q", b"001", b"001"])]:
+                sql = lookup.lookup_query(inspected, 91001, "fixture-v1", name, 1)
+                statements = [stmt.strip().split()[0] for stmt in sql.split(";") if stmt.strip()]
+                self.assertEqual(statements, ["START", "SELECT", "COMMIT"])
+                self.assertIn("START TRANSACTION READ ONLY", sql)
+                for i, key in enumerate(keys, 1):
+                    self.assertIn(f"r.key{i}={stage.literal(key)}", sql)
+                self.assertNotIn("0.0000000000000000001", sql)
+
+    def test_lookup_rejects_unknown_source_location_and_ambiguous_receipt(self):
+        with tempfile.TemporaryDirectory() as d:
+            inspected = candidate(d)
+            for name, number in [("unmapped.csv", 1), ("定额目录.csv", 0), ("定额目录.csv", 2)]:
+                with self.assertRaises(ValueError):
+                    lookup.lookup_query(inspected, 91001, "test", name, number)
+            for output in ["", "1\n2\n", "01", "untrusted row text"]:
+                with patch.object(lookup.stage, "disposable_mysql_command", return_value=["mysql"]), \
+                     patch.object(lookup.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output)), \
+                     self.assertRaisesRegex(ValueError, "^STAGED_RECORD_NOT_CONFIRMED$"):
+                    lookup.verify("test", 91001, "test", inspected, "定额目录.csv", 1)
 
 def mysql_smoke():
     container = "wcp-mvp-mysql"
@@ -155,6 +197,23 @@ def mysql_smoke():
         other = stage.persist(container, 91002, "fixture-zip-v1", inspected)
         if other["candidateId"] == a["candidateId"]:
             raise RuntimeError("TENANT_SCOPE_COLLISION")
+        def verify_row(tenant, version, package):
+            return lookup.verify(container, tenant, version, package, "标准消耗.csv", 1)
+
+        def expect_lookup_rejection(tenant, version, package):
+            try:
+                verify_row(tenant, version, package)
+            except ValueError as e:
+                assert_eq(str(e), "STAGED_RECORD_NOT_CONFIRMED")
+            else:
+                raise RuntimeError("EXPECTED_CATALOG_LOOKUP_REJECTION")
+
+        assert_eq(verify_row(91001, "fixture-zip-v1", inspected)["candidateId"], a["candidateId"])
+        assert_eq(verify_row(91002, "fixture-zip-v1", inspected)["candidateId"], other["candidateId"])
+        expect_lookup_rejection(91003, "fixture-zip-v1", inspected)
+        expect_lookup_rejection(91001, "unknown-version", inspected)
+        expect_lookup_rejection(91001, "FIXTURE-ZIP-V1", inspected)
+        expect_lookup_rejection(91001, "fixture-zip-v1", candidate(d, changed=True))
         # Inject a database-side failure after metadata insertion; verify complete rollback.
         mysql("DELIMITER $$\nCREATE TRIGGER fixture_reject_record BEFORE INSERT ON wcp_bootstrap_catalog_record "
               "FOR EACH ROW BEGIN IF NEW.tenant_id=91003 THEN SIGNAL SQLSTATE '45000' "
@@ -174,10 +233,24 @@ def mysql_smoke():
         assert_eq(mysql(f"SELECT COUNT(*) FROM wcp_bootstrap_candidate_file WHERE tenant_id=91001 AND candidate_id={full_id};"), "38")
         assert_eq(stage.persist(container, 91001, "fixture-full-scale-v1", large), full)
         print("WCP-BOOTSTRAP CATALOG_STAGE_97866_ROWS_FULL_READBACK_AND_REPLAY PASS (synthetic scale, no native data)")
+        sample_count = 0
+        for catalog_name, row_count in large[0]["catalogAudit"]["records"].items():
+            for record_no in sorted({1, row_count}):
+                receipt = lookup.verify(container, 91001, "fixture-full-scale-v1", large, catalog_name, record_no)
+                assert_eq(receipt["candidateId"], full["candidateId"])
+                assert_eq((receipt["catalog"], receipt["recordNo"]), (catalog_name, record_no))
+                sample_count += 1
+        assert_eq(sample_count, 14)
+        print("WCP-BOOTSTRAP FULL_SCALE_14_FIRST_LAST_SOURCE_KEYS_READ_ONLY PASS (seven synthetic catalogs)")
         # Corruption must not be silently repaired by a same-version retry.
         mysql(f"UPDATE wcp_bootstrap_catalog_record SET payload=X'7b7d' WHERE {scope} AND source_path={path};")
         blocked(91001, "fixture-zip-v1", inspected)
+        expect_lookup_rejection(91001, "fixture-zip-v1", inspected)
+        mysql(f"UPDATE wcp_bootstrap_catalog_record SET payload_sha256=SHA2(payload,256) "
+              f"WHERE {scope} AND source_path={path};")
+        expect_lookup_rejection(91001, "fixture-zip-v1", inspected)
         assert_eq(mysql(f"SELECT HEX(payload) FROM wcp_bootstrap_catalog_record WHERE {scope} AND source_path={path};"), "7B7D")
+    print("WCP-BOOTSTRAP READ_ONLY_EXACT_ROW_SCOPE_AND_CORRUPTION_CHECK PASS (synthetic)")
     print("WCP-BOOTSTRAP CATALOG_STAGE_38_FILES_7_ROWS_REPLAY_CONFLICT_ROLLBACK_SCOPE_READBACK PASS (synthetic)")
 
 if __name__ == "__main__":

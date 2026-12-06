@@ -43,10 +43,13 @@ def sql_batches(out, head, values):
     if batch:
         out.write(head + ",".join(batch) + ";\n")
 
-def generate(out, inspected, tenant, version):
-    report, entries, catalog = inspected
+def validate_scope(tenant, version):
     pre.need(type(tenant) is int and 0 < tenant < 2147483648, "INVALID_TENANT")
     pre.need(isinstance(version, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", version), "INVALID_VERSION")
+
+def generate(out, inspected, tenant, version):
+    report, entries, catalog = inspected
+    validate_scope(tenant, version)
     pre.need(report["catalogAudit"]["status"] == "CATALOG_RELATION_PASS" and set(catalog) == set(SPEC), "CATALOG_RELATION_BLOCKED")
     core_count = sum(report["catalogAudit"]["records"].values())
     pre.need(core_count > 0, "EMPTY_CATALOG")
@@ -116,24 +119,29 @@ def generate(out, inspected, tenant, version):
     out.write(f"SELECT CONCAT('CATALOG_STAGED_DISABLED:',@cid,':',{report['files']},':',{core_count});\n")
     return core_count
 
-def persist(container, tenant, version, inspected):
+def disposable_mysql_command(container):
     pre.need(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", container), "INVALID_CONTAINER")
     pre.need(bool(os.getenv("MYSQL_PWD")) and not os.getenv("DOCKER_HOST") and not os.getenv("DOCKER_CONTEXT"), "LOCAL_MIGRATION_CREDENTIAL_REQUIRED")
     context = subprocess.run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
                              capture_output=True, timeout=15, check=True, text=True)
-    pre.need(context.stdout.strip().startswith("unix:///"), "LOCAL_DOCKER_CONTEXT_REQUIRED")
-    check = subprocess.run(["docker", "inspect", "--format", '{{.Id}} {{index .Config.Labels "wcp.disposable"}}', container],
+    endpoint = context.stdout.strip()
+    pre.need(endpoint.startswith("unix:///"), "LOCAL_DOCKER_CONTEXT_REQUIRED")
+    docker = ["docker", "--host", endpoint]
+    check = subprocess.run([*docker, "inspect", "--format", '{{.Id}} {{index .Config.Labels "wcp.disposable"}}', container],
                            capture_output=True, timeout=15, check=True, text=True)
     parts = check.stdout.strip().split()
     pre.need(len(parts) == 2 and re.fullmatch(r"[a-f0-9]{64}", parts[0]) and parts[1] == "true", "NON_DISPOSABLE_CONTAINER")
+    return [*docker, "exec", "-i", "-e", "MYSQL_PWD", parts[0], "mysql", "-uroot",
+            "--batch", "--skip-column-names", "--default-character-set=utf8mb4", DB]
+
+def persist(container, tenant, version, inspected):
+    command = disposable_mysql_command(container)
     # TemporaryFile is unlinked/private. No source payload/SQL or mysql stderr emitted.
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as sql:
         count = generate(sql, inspected, tenant, version)
         sql.flush()
         sql.seek(0)
-        result = subprocess.run(["docker", "exec", "-i", "-e", "MYSQL_PWD", parts[0], "mysql",
-                                 "-uroot", "--batch", "--skip-column-names", "--default-character-set=utf8mb4",
-                                 DB], stdin=sql, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        result = subprocess.run(command, stdin=sql, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 timeout=240, text=True)
     pre.need(result.returncode == 0 and re.fullmatch(r"CATALOG_STAGED_DISABLED:[1-9][0-9]*:" +
              str(inspected[0]["files"]) + ":" + str(count), result.stdout.strip()), "STAGING_NOT_CONFIRMED")
@@ -141,6 +149,14 @@ def persist(container, tenant, version, inspected):
             "fileMetadataCount": inspected[0]["files"], "catalogRecords": count,
             "manifestSha256": inspected[0]["manifestSha256"],
             "adoptionAllowed": False, "calculationAllowed": False}
+
+def inspect_private_candidate(archive):
+    pre.need(not os.getenv("CI") and not os.getenv("GITHUB_ACTIONS"), "PRIVATE_LOCAL_ONLY")
+    with pre.INVENTORY.open("rb") as stream:
+        raw = stream.read(pre.MAX_MANIFEST + 1)
+    pre.need(len(raw) <= pre.MAX_MANIFEST and pre.git_blob(raw) == pre.PIN, "INVENTORY_PIN_MISMATCH")
+    pre.need(pre.trusted_inventory(raw)["sourceRevision"] == pre.REVISION, "INVENTORY_REVISION_MISMATCH")
+    return pre.inspect_candidate(archive, raw)
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -151,12 +167,7 @@ def main():
     p.add_argument("--authorized-local-use", action="store_true", required=True)
     a = p.parse_args()
     try:
-        pre.need(not os.getenv("CI") and not os.getenv("GITHUB_ACTIONS"), "PRIVATE_LOCAL_ONLY")
-        with pre.INVENTORY.open("rb") as stream:
-            raw = stream.read(pre.MAX_MANIFEST + 1)
-        pre.need(len(raw) <= pre.MAX_MANIFEST and pre.git_blob(raw) == pre.PIN, "INVENTORY_PIN_MISMATCH")
-        pre.need(pre.trusted_inventory(raw)["sourceRevision"] == pre.REVISION, "INVENTORY_REVISION_MISMATCH")
-        print(json.dumps(persist(a.container, a.tenant, a.version, pre.inspect_candidate(a.archive, raw))))
+        print(json.dumps(persist(a.container, a.tenant, a.version, inspect_private_candidate(a.archive))))
         return 0
     except (OSError, ValueError, TypeError, KeyError, csv.Error, zipfile.BadZipFile,
             subprocess.SubprocessError, RuntimeError, EOFError, NotImplementedError) as e:

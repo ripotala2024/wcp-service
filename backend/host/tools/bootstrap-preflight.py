@@ -12,6 +12,7 @@ import stat
 import sys
 import zipfile
 from bootstrap_catalog_audit import audit, SPEC
+from bootstrap_ship_components import SHIP_PATH, audit_components
 
 MAX_FILE = 16 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
@@ -94,7 +95,7 @@ def bounded(z, info, limit):
         need(len(data) == info.file_size and len(data) <= limit and not stream.read(1), "MEMBER_SIZE_MISMATCH")
     return data
 
-def inspect_candidate(archive, raw):
+def inspect_candidate(archive, raw, *, ship_components=False):
     # raw is deployment-controlled metadata, never obtained from the uploaded archive.
     inv = trusted_inventory(raw)
     with open(archive, "rb") as stream:
@@ -114,6 +115,7 @@ def inspect_candidate(archive, raw):
         supplied = decode(bounded(z, z.getinfo("manifest.json"), MAX_MANIFEST))
         entries = []
         catalog = {}
+        ship_data = None
         for f in inv["files"]:
             name = "data/" + f["path"]
             info = z.getinfo(name)
@@ -124,6 +126,9 @@ def inspect_candidate(archive, raw):
             prefix = "发布数据/标准规则-v0/"
             if f["path"].startswith(prefix) and f["path"][len(prefix):] in SPEC:
                 catalog[f["path"][len(prefix):]] = data
+            if ship_components and f["path"] == SHIP_PATH:
+                need(f["role"] == "CANDIDATE_DISABLED", "SHIP_COMPONENTS_ROLE_MISMATCH")
+                ship_data = data
         calculated = {"format": "WCP-BOOTSTRAP-CANDIDATE-1", "status": "CANDIDATE_DISABLED",
                       "sourceRevision": inv["sourceRevision"], "inventorySha256": sha(raw),
                       "adoptionAllowed": False, "calculationAllowed": False, "files": entries}
@@ -135,14 +140,21 @@ def inspect_candidate(archive, raw):
             "adoptionAllowed": False, "calculationAllowed": False, "databaseWritten": False,
             "catalogAudit": audit(catalog) if set(catalog) == set(SPEC) else {"status": "NOT_RUN"}}
 
+    if ship_components:
+        need(ship_data is not None, "SHIP_COMPONENTS_MEMBER_MISSING")
+        need(report["catalogAudit"]["status"] == "CATALOG_RELATION_PASS", "CATALOG_RELATION_BLOCKED")
+        report["shipComponentsAudit"] = audit_components(ship_data, catalog["工料机.csv"])
+        if report["shipComponentsAudit"]["issues"]:
+            report["status"] = "PREFLIGHT_BLOCKED"
     return report, entries, catalog
 
-def preflight(archive, raw):
-    return inspect_candidate(archive, raw)[0]
+def preflight(archive, raw, *, ship_components=False):
+    return inspect_candidate(archive, raw, ship_components=ship_components)[0]
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("archive", type=Path)
+    p.add_argument("--ship-components", action="store_true", help="audit ship/machinery composition against the verified resource catalog")
     a = p.parse_args()
     try:
         need(not os.getenv("CI") and not os.getenv("GITHUB_ACTIONS"), "PRIVATE_LOCAL_ONLY")
@@ -150,12 +162,13 @@ def main():
             raw = stream.read(MAX_MANIFEST + 1)
         need(len(raw) <= MAX_MANIFEST and git_blob(raw) == PIN, "INVENTORY_PIN_MISMATCH")
         need(trusted_inventory(raw)["sourceRevision"] == REVISION, "INVENTORY_REVISION_MISMATCH")
-        print(json.dumps(preflight(a.archive, raw), sort_keys=True))
+        report = preflight(a.archive, raw, ship_components=a.ship_components)
+        print(json.dumps(report, sort_keys=True))
+        return 0 if report["status"] == "PREFLIGHT_PASS" else 1
     except (OSError, ValueError, TypeError, KeyError, csv.Error, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError) as e:
         code = str(e) if re.fullmatch(r"[A-Z_]+", str(e)) else "PACKAGE_CHECK_FAILED"
         print(json.dumps({"status": "BLOCKED", "code": code, "databaseWritten": False}), file=sys.stderr)
         return 1
-    return 0
 
 if __name__ == "__main__":
     sys.exit(main())
