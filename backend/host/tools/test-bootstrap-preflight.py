@@ -1,16 +1,27 @@
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import importlib.util
+import io
 import json
+import os
 from pathlib import Path
 import stat
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import warnings
 import zipfile
 
-spec = importlib.util.spec_from_file_location("preflight", Path(__file__).with_name("bootstrap-preflight.py"))
-p = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(p)
+
+def load(name, filename):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(filename))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+p = load("preflight", "bootstrap-preflight.py")
 
 class PreflightTest(unittest.TestCase):
     def setUp(self):
@@ -109,6 +120,85 @@ class PreflightTest(unittest.TestCase):
             out.truncate(p.MAX_ARCHIVE + 1)
         with self.assertRaisesRegex(ValueError, "ARCHIVE_TOO_LARGE"):
             p.preflight(self.path, self.raw)
+
+
+class ConversionPreflightTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.group25 = load("supplement_fixture", "test-bootstrap-group25.py")
+        cls.group30 = load("conversion_fixture", "test-bootstrap-conversion.py")
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "synthetic.zip"
+        self.sources = {**self.group25.sources(), **self.group30.sources()}
+
+    def test_opt_in_and_combined_audit_from_one_verified_archive(self):
+        raw = self.group25.write_archive(self.path, self.sources)
+        self.assertNotIn("group30Audit", p.preflight(self.path, raw))
+        solo = p.preflight(self.path, raw, group30=True)
+        self.assertNotIn("group25Audit", solo)
+        self.assertEqual(solo["status"], "PREFLIGHT_PASS")
+        self.assertEqual(solo["group30Audit"]["status"], "GROUP30_STRUCTURE_AUDITED")
+        self.assertEqual(solo["group30Audit"]["files"], 5)
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["preflight", str(self.path), "--group25", "--group30"]), \
+             patch.object(p, "private_inventory", return_value=raw), redirect_stdout(output):
+            self.assertEqual(p.main(), 0)
+        both = json.loads(output.getvalue())
+        self.assertEqual(both["group30Audit"], solo["group30Audit"])
+        self.assertEqual(both["group25Audit"]["status"], "GROUP25_STRUCTURE_AUDITED")
+        for result in (both, both["group30Audit"], both["group25Audit"]):
+            self.assertIs(result["adoptionAllowed"], False)
+            self.assertIs(result["calculationAllowed"], False)
+            self.assertIs(result["databaseWritten"], False)
+
+    def test_blocked_group_stays_blocked_even_when_peer_passes(self):
+        condition = "发布数据/标准规则-v0/换算条件.csv"
+        bad_condition = self.sources[condition].splitlines(keepends=True)[0]
+        change = self.group25.concrete.CHANGE
+        bad_change = self.sources[change].replace(b"001", b"999")
+        for path, data, failed, passed in (
+                (condition, bad_condition, "group30Audit", "group25Audit"),
+                (change, bad_change, "group25Audit", "group30Audit")):
+            with self.subTest(failed=failed):
+                raw = self.group25.write_archive(self.path, {**self.sources, path: data})
+                report = p.preflight(self.path, raw, group25=True, group30=True)
+                self.assertEqual(report["status"], "PREFLIGHT_BLOCKED")
+                self.assertTrue(report[failed]["status"].endswith("_RELATION_BLOCKED"))
+                self.assertTrue(report[passed]["status"].endswith("_STRUCTURE_AUDITED"))
+
+    def test_group30_member_role_membership_and_bytes(self):
+        member = "发布数据/标准规则-v0/换算条件.csv"
+        raw = self.group25.write_archive(self.path, self.sources, roles={member: "REFERENCE_ONLY"})
+        error = io.StringIO()
+        with patch.object(sys, "argv", ["preflight", str(self.path), "--group30"]), \
+             patch.object(p, "private_inventory", return_value=raw), redirect_stderr(error):
+            self.assertEqual(p.main(), 1)
+        self.assertEqual(json.loads(error.getvalue()),
+                         {"status": "BLOCKED", "code": "GROUP30_MEMBER_ROLE_MISMATCH", "databaseWritten": False})
+        data = self.sources[member]
+        raw = self.group25.write_archive(self.path, self.sources, changed_bytes={member: data[:-1] + b"!"})
+        with self.assertRaisesRegex(ValueError, "SOURCE_BLOB_MISMATCH"):
+            p.preflight(self.path, raw, group30=True)
+        del self.sources[member]
+        raw = self.group25.write_archive(self.path, self.sources)
+        with self.assertRaisesRegex(ValueError, "GROUP30_MEMBER_MISSING"):
+            p.preflight(self.path, raw, group30=True)
+
+    def test_group30_requires_verified_catalog_relations(self):
+        raw = self.group25.write_archive(self.path, self.group30.sources())
+        with self.assertRaisesRegex(ValueError, "CATALOG_RELATION_BLOCKED"):
+            p.preflight(self.path, raw, group30=True)
+
+    def test_group30_cli_enforces_private_inventory_boundary(self):
+        error = io.StringIO()
+        with patch.object(sys, "argv", ["preflight", str(self.path), "--group30"]), \
+             patch.dict(os.environ, {"CI": "true"}), redirect_stderr(error):
+            self.assertEqual(p.main(), 1)
+        self.assertEqual(json.loads(error.getvalue())["code"], "PRIVATE_LOCAL_ONLY")
+
 
 if __name__ == "__main__":
     unittest.main()

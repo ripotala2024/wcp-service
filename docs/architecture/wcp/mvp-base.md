@@ -1433,3 +1433,9 @@ Git compare f0e20d40e6f3ed03cc064513b80ab22eeceb6db4 相对前实施 3f6904a9dc7
 本次在隔离 MySQL 中实际暂存并核对了 19 份 CSV 的 113,611 条记录，另 19 份 CSV 的 39,214 条计入整包总数，仅登记文件元数据。至此 §128–131 的真实包暂存、重放与清理已通过。行业规则采用、G05 真实工程对账及正式发布各有独立验收条件。
 
 同一服务提交还在 Linux 上完成两次 Podman 合成数据演练。[分支作业](https://github.com/ripotala2024/wcp-service/actions/runs/47663176370/job/146125207417)和 [PR 作业](https://github.com/ripotala2024/wcp-service/actions/runs/47663180722/job/146125218359)均回报暂存、重放与清理通过。
+
+### 133. 第 30 组标准换算的只读预检
+
+[数据包导入顺序](https://github.com/ripotala2024/wcp-docs/blob/dda42d6040839970fbf46a1a463bdfd2db36857d/WCP开箱即用数据包/导入顺序与数据映射.md)将标准换算列为第 30 组。[固定来源汇总](https://github.com/ripotala2024/wcp-docs/blob/dda42d6040839970fbf46a1a463bdfd2db36857d/WCP开箱即用数据包/source-additional-audit-1.json)登记 5,821 条条件、14,078 条作用域、11,768 条动作、949 条分段、104 条区间替换，共 32,720 条。它们属于 §132 中仅登记文件元数据的 19 份 CSV。
+
+私有包预检新增 `--group30`。它按库检查作用域的条件和定额，按来源标识核对动作、分段和替换，分别统计未解析条件、挂在已排除条件下的动作和缺失父条件的动作。合成回归覆盖同库关联、错库引用、排除状态与原因、清单成员身份和两组联合预检。真实包第 30 组的关系核对待本机回执。运行方法见[暂存说明](../../../backend/host/tools/bootstrap-staging.md)。

@@ -13,6 +13,7 @@ import sys
 import zipfile
 from bootstrap_catalog_audit import audit, SPEC
 from bootstrap_ship_components import SHIP_PATH, audit_components
+import bootstrap_conversion as conversion
 import bootstrap_group25 as group
 
 MAX_FILE = 16 * 1024 * 1024
@@ -96,7 +97,7 @@ def bounded(z, info, limit):
         need(len(data) == info.file_size and len(data) <= limit and not stream.read(1), "MEMBER_SIZE_MISMATCH")
     return data
 
-def _inspect(archive, raw, *, ship_components, group25):
+def _inspect(archive, raw, *, ship_components, group25, group30=False):
     # raw is deployment-controlled metadata, never obtained from the uploaded archive.
     inv = trusted_inventory(raw)
     with open(archive, "rb") as stream:
@@ -117,6 +118,7 @@ def _inspect(archive, raw, *, ship_components, group25):
         entries = []
         catalog = {}
         supplemental = {}
+        conversion_files = {}
         requested = {SHIP_PATH} if ship_components else set()
         if group25:
             requested = group.PATHS
@@ -134,6 +136,9 @@ def _inspect(archive, raw, *, ship_components, group25):
                 need(f["role"] == "CANDIDATE_DISABLED",
                      "SHIP_COMPONENTS_ROLE_MISMATCH" if f["path"] == SHIP_PATH else "GROUP_MEMBER_ROLE_MISMATCH")
                 supplemental[f["path"]] = data
+            if group30 and f["path"] in conversion.PATHS:
+                need(f["role"] == "CANDIDATE_DISABLED", "GROUP30_MEMBER_ROLE_MISMATCH")
+                conversion_files[f["path"]] = data
         calculated = {"format": "WCP-BOOTSTRAP-CANDIDATE-1", "status": "CANDIDATE_DISABLED",
                       "sourceRevision": inv["sourceRevision"], "inventorySha256": sha(raw),
                       "adoptionAllowed": False, "calculationAllowed": False, "files": entries}
@@ -158,10 +163,16 @@ def _inspect(archive, raw, *, ship_components, group25):
             report["group25Audit"] = result
             if result["status"] == "GROUP25_RELATION_BLOCKED":
                 report["status"] = "PREFLIGHT_BLOCKED"
+    if group30:
+        need(report["catalogAudit"]["status"] == "CATALOG_RELATION_PASS", "CATALOG_RELATION_BLOCKED")
+        result = conversion.audit(conversion_files, catalog, entries)
+        report["group30Audit"] = result
+        if result["status"] != "GROUP30_STRUCTURE_AUDITED":
+            report["status"] = "PREFLIGHT_BLOCKED"
     return (report, entries, catalog), supplemental
 
-def inspect_candidate(archive, raw, *, ship_components=False, group25=False):
-    inspected, _ = _inspect(archive, raw, ship_components=ship_components, group25=group25)
+def inspect_candidate(archive, raw, *, ship_components=False, group25=False, group30=False):
+    inspected, _ = _inspect(archive, raw, ship_components=ship_components, group25=group25, group30=group30)
     return inspected
 
 def inspect_group25_candidate(archive, raw):
@@ -175,21 +186,23 @@ def private_inventory():
     need(trusted_inventory(raw)["sourceRevision"] == REVISION, "INVENTORY_REVISION_MISMATCH")
     return raw
 
-def preflight(archive, raw, *, ship_components=False, group25=False):
-    return inspect_candidate(archive, raw, ship_components=ship_components, group25=group25)[0]
+def preflight(archive, raw, *, ship_components=False, group25=False, group30=False):
+    return inspect_candidate(archive, raw, ship_components=ship_components, group25=group25, group30=group30)[0]
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("archive", type=Path)
     p.add_argument("--ship-components", action="store_true", help="audit ship/machinery composition against the verified resource catalog")
     p.add_argument("--group25", action="store_true", help="audit all calculation-supplement source relationships")
+    p.add_argument("--group30", action="store_true", help="audit standard conversion source relationships")
     a = p.parse_args()
     try:
-        report = preflight(a.archive, private_inventory(), ship_components=a.ship_components, group25=a.group25)
+        report = preflight(a.archive, private_inventory(), ship_components=a.ship_components,
+                           group25=a.group25, group30=a.group30)
         print(json.dumps(report, sort_keys=True))
         return 0 if report["status"] == "PREFLIGHT_PASS" else 1
     except (OSError, ValueError, TypeError, KeyError, csv.Error, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError) as e:
-        code = str(e) if re.fullmatch(r"[A-Z_]+", str(e)) else "PACKAGE_CHECK_FAILED"
+        code = str(e) if re.fullmatch(r"[A-Z][A-Z0-9_]*", str(e)) else "PACKAGE_CHECK_FAILED"
         print(json.dumps({"status": "BLOCKED", "code": code, "databaseWritten": False}), file=sys.stderr)
         return 1
 
