@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Trusted-inventory ZIP preflight. No extraction, DB writes, or adoption."""
+import argparse
+import csv
+import hashlib
+import io
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import sys
+import zipfile
+
+MAX_FILE = 16 * 1024 * 1024
+MAX_TOTAL = 64 * 1024 * 1024
+MAX_ARCHIVE = MAX_TOTAL + 2 * 1024 * 1024
+MAX_MANIFEST = 1024 * 1024
+INVENTORY = Path(__file__).with_name("bootstrap-source-inventory.json")
+PIN = "224a5b24c7dcf19149005175dd3a4a35d3ae8090"
+REVISION = "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc"
+ROLES = {"CANDIDATE_DISABLED", "REFERENCE_ONLY", "DIAGNOSTIC_ONLY"}
+
+def need(ok, code):
+    if not ok:
+        raise ValueError(code)
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def git_blob(data):
+    return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+
+def pairs(items):
+    result = {}
+    for k, v in items:
+        need(k not in result, "DUPLICATE_JSON_KEY")
+        result[k] = v
+    return result
+
+def invalid_constant(_):
+    raise ValueError("INVALID_JSON_CONSTANT")
+
+def decode(data):
+    return json.loads(data.decode("utf-8"), object_pairs_hook=pairs, parse_constant=invalid_constant)
+
+def canonical(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+def trusted_inventory(raw):
+    obj = decode(raw)
+    need(type(obj) is dict and set(obj) == {"format", "sourceRevision", "status", "files"}
+         and obj["format"] == "WCP-SOURCE-INVENTORY-1" and obj["status"] == "METADATA_ONLY"
+         and re.fullmatch(r"[0-9a-f]{40}", obj["sourceRevision"]), "INVALID_INVENTORY")
+    files = obj["files"]
+    need(type(files) is list and 0 < len(files) <= 100, "INVALID_FILE_COUNT")
+    seen = set()
+    total = 0
+    for f in files:
+        need(type(f) is dict and set(f) == {"path", "gitBlob", "bytes", "role"}, "INVALID_FILE_ENTRY")
+        s = f["path"]
+        need(type(s) is str and not any(c in "\\:" or ord(c) < 32 for c in s), "INVALID_PATH")
+        p = PurePosixPath(s)
+        need(not p.is_absolute() and p.as_posix() == s and ".." not in p.parts
+             and len(p.parts) >= 2 and p.suffix == ".csv", "INVALID_PATH")
+        need(s.casefold() not in seen, "DUPLICATE_PATH")
+        seen.add(s.casefold())
+        need(type(f["bytes"]) is int and 0 < f["bytes"] <= MAX_FILE
+             and re.fullmatch(r"[0-9a-f]{40}", f["gitBlob"]) and f["role"] in ROLES, "INVALID_FILE_ENTRY")
+        total += f["bytes"]
+    need(total <= MAX_TOTAL, "PACKAGE_TOO_LARGE")
+    return obj
+
+def stats(data):
+    need(b"\0" not in data, "CSV_NUL")
+    reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
+    header = next(reader, None)
+    need(header and all(v.strip() for v in header) and len(set(header)) == len(header), "INVALID_CSV_HEADER")
+    n = 0
+    states = {}
+    idx = header.index("发布状态") if "发布状态" in header else None
+    for row in reader:
+        need(len(row) == len(header), "INVALID_CSV_ROW_WIDTH")
+        n += 1
+        if idx is not None:
+            states[row[idx]] = states.get(row[idx], 0) + 1
+    return {"records": n, "columns": len(header), "sourceStates": states}
+
+def bounded(z, info, limit):
+    need(info.file_size <= limit, "MEMBER_TOO_LARGE")
+    with z.open(info) as stream:
+        data = stream.read(limit + 1)
+        need(len(data) == info.file_size and len(data) <= limit and not stream.read(1), "MEMBER_SIZE_MISMATCH")
+    return data
+
+def preflight(archive, raw):
+    # raw is deployment-controlled metadata, never obtained from the uploaded archive.
+    inv = trusted_inventory(raw)
+    with open(archive, "rb") as stream:
+        need(stat.S_ISREG(os.fstat(stream.fileno()).st_mode), "INVALID_ARCHIVE")
+        need(os.fstat(stream.fileno()).st_size <= MAX_ARCHIVE, "ARCHIVE_TOO_LARGE")
+        payload = stream.read(MAX_ARCHIVE + 1)
+    need(len(payload) <= MAX_ARCHIVE, "ARCHIVE_TOO_LARGE")
+    with zipfile.ZipFile(io.BytesIO(payload)) as z:
+        infos = z.infolist()
+        expected = {"manifest.json"} | {"data/" + f["path"] for f in inv["files"]}
+        need(len(infos) == len(expected) and {i.filename for i in infos} == expected, "ARCHIVE_MEMBERS_MISMATCH")
+        for i in infos:
+            mode = stat.S_IFMT(i.external_attr >> 16)
+            need(i.orig_filename == i.filename and not i.is_dir() and mode in (0, stat.S_IFREG)
+                 and not (i.flag_bits & 1) and i.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
+                 "INVALID_ARCHIVE_MEMBER")
+        supplied = decode(bounded(z, z.getinfo("manifest.json"), MAX_MANIFEST))
+        entries = []
+        for f in inv["files"]:
+            name = "data/" + f["path"]
+            info = z.getinfo(name)
+            need(info.file_size == f["bytes"], "SOURCE_SIZE_MISMATCH")
+            data = bounded(z, info, f["bytes"])
+            need(git_blob(data) == f["gitBlob"], "SOURCE_BLOB_MISMATCH")
+            entries.append({**f, "archivePath": name, "sha256": sha(data), **stats(data)})
+        calculated = {"format": "WCP-BOOTSTRAP-CANDIDATE-1", "status": "CANDIDATE_DISABLED",
+                      "sourceRevision": inv["sourceRevision"], "inventorySha256": sha(raw),
+                      "adoptionAllowed": False, "calculationAllowed": False, "files": entries}
+        need(canonical(supplied) == canonical(calculated), "MANIFEST_MISMATCH")
+    return {"status": "PREFLIGHT_PASS", "packageStatus": "CANDIDATE_DISABLED",
+            "sourceRevision": inv["sourceRevision"], "archiveSha256": sha(payload),
+            "inventorySha256": sha(raw), "files": len(entries),
+            "records": sum(x["records"] for x in entries), "bytes": sum(x["bytes"] for x in entries),
+            "adoptionAllowed": False, "calculationAllowed": False, "databaseWritten": False}
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("archive", type=Path)
+    a = p.parse_args()
+    try:
+        need(not os.getenv("CI") and not os.getenv("GITHUB_ACTIONS"), "PRIVATE_LOCAL_ONLY")
+        with INVENTORY.open("rb") as stream:
+            raw = stream.read(MAX_MANIFEST + 1)
+        need(len(raw) <= MAX_MANIFEST and git_blob(raw) == PIN, "INVENTORY_PIN_MISMATCH")
+        need(trusted_inventory(raw)["sourceRevision"] == REVISION, "INVENTORY_REVISION_MISMATCH")
+        print(json.dumps(preflight(a.archive, raw), sort_keys=True))
+    except (OSError, ValueError, TypeError, KeyError, csv.Error, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError) as e:
+        code = str(e) if re.fullmatch(r"[A-Z_]+", str(e)) else "PACKAGE_CHECK_FAILED"
+        print(json.dumps({"status": "BLOCKED", "code": code, "databaseWritten": False}), file=sys.stderr)
+        return 1
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
