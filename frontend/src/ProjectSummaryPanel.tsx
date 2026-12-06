@@ -176,13 +176,40 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
     if(running.current)return;
     setFrozen(null);void perform<Frozen>(undefined,value=>acceptFrozen(value,id),batches+'/'+id);
   }
-  async function downloadArchive(kind:'sections'|'frozen'){
+  type ArchiveIntent={kind:'sections'|'frozen';members:FreezeMember[];batchIds:string[];labels:string[]};
+  function archiveIntent(kind:'sections'|'frozen'):ArchiveIntent|null{
+    if(kind==='sections'){
+      if(!preview||preview.members.length<1||preview.members.length>20||
+        preview.members.some(m=>m.availability!=='READY'||!m.runId))return null;
+      return {kind,members:preview.members.map(m=>({sectionId:m.sectionId,runId:m.runId!})),batchIds:[],
+        labels:preview.members.map((m,i)=>(i+1)+'. '+m.sectionName+' · 修订 '+m.inputRevision+' · 运行 '+m.runId)};
+    }
+    if(!history||selectedReports.length<1||selectedReports.length>20||
+      new Set(selectedReports).size!==selectedReports.length||selectedReports.some(id=>!history.batches.some(b=>b.batchId===id)))return null;
+    return {kind,members:[],batchIds:[...selectedReports],labels:selectedReports.map((id,i)=>{
+      const b=history.batches.find(row=>row.batchId===id)!;
+      return (i+1)+'. 批次 '+id+' · '+b.frozenAt+' · '+b.selectedCount+' 个工程';
+    })};
+  }
+  const archiveIntents=useRef<{sections:ArchiveIntent|null;frozen:ArchiveIntent|null}>({sections:null,frozen:null});
+  archiveIntents.current={sections:archiveIntent('sections'),frozen:archiveIntent('frozen')};
+  function reviewArchive(kind:'sections'|'frozen'){
+    if(running.current||confirmation.isOpen)return;
+    const intent=archiveIntents.current[kind];
+    if(!intent)return;
+    confirmation.ask({title:'核对批量报表导出范围',confirmLabel:'确认下载研发报表',
+      message:kind==='sections'?'本次按下列顺序导出 '+intent.members.length+' 份单位工程计算明细。服务端将重新核对全部授权和当前有效运行；任一工程失效则整包拒绝。仅研发验证，不可正式出具。':'本次按下列选择顺序导出 '+intent.batchIds.length+' 份冻结历史报表。各批次独立输出，不重算、不合并、不重复计总。服务端将重新核对权限与批次。仅研发验证，不可正式出具。',
+      items:intent.labels,onConfirm:()=>{
+        if(JSON.stringify(archiveIntents.current[kind])!==JSON.stringify(intent)){
+          setMessage('导出范围已变化，请重新核对。');return;
+        }
+        void downloadArchive(intent);
+      }});
+  }
+  async function downloadArchive(intent:ArchiveIntent){
     if(running.current)return;
-    const members=preview?.members.map(m=>({sectionId:m.sectionId,runId:m.runId}))??[];
-    const body=kind==='sections'?{members}:{batchIds:[...selectedReports]};
-    if(kind==='sections'&&(!preview||members.length===0||members.length>20||members.some(m=>!m.runId)))return;
-    if(kind==='frozen'&&(!history||!selectedReports.length||selectedReports.length>20||
-      selectedReports.some(id=>!history.batches.some(b=>b.batchId===id))))return;
+    const {kind,members,batchIds}=intent;
+    const body=kind==='sections'?{members}:{batchIds};
     const controller=new AbortController();running.current=controller;setBusy(true);setMessage('');
     const path='/api/v1/projects/'+project.id+(kind==='sections'?'/section-reports.zip':'/summary-reports.zip');
     try{
@@ -192,7 +219,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
         throw new Error(error?.error?.code??'HTTP_'+response.status);
       }
       const filename=kind==='sections'?'wcp-section-reports-synthetic.zip':'wcp-frozen-summary-reports-synthetic.zip';
-      const scope=await downloadScope(kind==='sections'?'SECTION_ZIP':'FROZEN_ZIP',[project.id,...(kind==='sections'?members.flatMap(m=>[m.sectionId,m.runId??'']):selectedReports)]);
+      const scope=await downloadScope(kind==='sections'?'SECTION_ZIP':'FROZEN_ZIP',[project.id,...(kind==='sections'?members.flatMap(m=>[m.sectionId,m.runId]):batchIds)]);
       const blob=await verifiedSyntheticDownload(response,filename,ZIP_MIME,scope,controller.signal);
       if(!controller.signal.aborted)saveVerifiedDownload(blob,filename);
     }catch(e){if(!controller.signal.aborted){setMessage('批量下载失败：'+(e instanceof Error?e.message:'UNKNOWN')+'。未返回部分文件。请核对范围及结果版本。');if(kind==='sections'){setPreview(null);completed.current=null;}}}
@@ -234,6 +261,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
         disabled={busy||row.availability!=='READY'||!row.runId} onChange={e=>toggle(row.sectionId,e.target.checked)}/></td>
         <td>{row.sectionName}</td><td>{row.inputRevision}</td><td>{states[row.availability]??'不可纳入'}</td><td className="numeric">{row.total??'—'}</td></tr>)}</tbody>
     </table>{!snapshot.sections.length&&<p className="empty-grid">此项目尚无单位工程。</p>}</div>}
+    {snapshot&&snapshot.sections.some(row=>row.availability!=='READY')&&<p data-testid="summary-ineligible-note" className="warning" role="status">有 {snapshot.sections.filter(row=>row.availability!=='READY').length} 个单位工程尚无可纳入的有效结果，不能纳入本次汇总或当前工程报表。请返回相应工程完成核价；这不影响已授权历史冻结报表。</p>}
     {preview&&<section aria-label="所选工程费预览" className="summary-preview">
       <div className="result-strip"><strong>所选单位工程费合计：</strong><output data-testid="project-summary-total">{preview.selectedSectionTotal}</output>
       <span>纳入 {preview.selectedCount} 项，未纳入 {preview.unselectedCount} 项；仅本次读取快照</span></div>
@@ -242,7 +270,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
       <p className="message">本预览尚未持久化；如需保留历史，须明确冻结。冻结不代表正式报表或项目总额。</p>
       <div className="toolbar">
         <button disabled={busy||!!pending||journalError||(completed.current!==null&&JSON.stringify(completed.current.members)===JSON.stringify(preview.members.map(m=>({sectionId:m.sectionId,runId:m.runId}))))} onClick={freeze}>冻结所选工程费</button>
-        <button disabled={busy||preview.members.length>20} onClick={()=>void downloadArchive('sections')}>下载所选单位工程 Excel 包</button>
+        <button disabled={busy||preview.members.length>20} onClick={()=>reviewArchive('sections')}>下载所选单位工程 Excel 包</button>
       </div>
       <p className="message">单位工程包：仅当前有效运行，每份独立 Excel，最多20份；非正式出具。{preview.members.length>20?'请缩小纳入范围后重新预览。':''}</p>
     </section>}
@@ -254,7 +282,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
         checked={selectedReports.includes(b.batchId)} disabled={busy||(!selectedReports.includes(b.batchId)&&selectedReports.length>=20)}
         onChange={e=>setSelectedReports(old=>e.target.checked?[...old,b.batchId]:old.filter(id=>id!==b.batchId))}/></td><td>{b.batchId}</td><td>{b.frozenAt}</td><td>{b.selectedCount}</td><td>{b.selectedSectionTotal}</td><td><button disabled={busy} onClick={()=>openBatch(b.batchId)}>查看冻结批次 {b.batchId}</button></td></tr>)}</tbody></table></div>
       <div className="toolbar"><span aria-live="polite">已选 {selectedReports.length} / 20 份历史报表</span>
-        <button disabled={busy||selectedReports.length===0} onClick={()=>void downloadArchive('frozen')}>下载所选冻结报表 Excel 包</button>
+        <button disabled={busy||selectedReports.length===0} onClick={()=>reviewArchive('frozen')}>下载所选冻结报表 Excel 包</button>
         <button disabled={busy||selectedReports.length===0} onClick={()=>setSelectedReports([])}>清空报表选择</button></div>
       <p className="message">历史批次分别输出，不合并、不重复计总；读取新历史时清空选择。</p>
     </section>}
