@@ -67,12 +67,40 @@ try{
   assert.equal(await amount.count(),0);pass('SUMMARY_NO_DEFAULT_ADOPTION_OR_AMOUNT');
   await captureVisual(page,panel,'project-summary-unselected-1440');
   assert.match(await panel.getByTestId('summary-ineligible-note').innerText(),/有 1 个单位工程尚无可纳入的有效结果/);
+  stage='CANDIDATE_DUPLICATE_REJECT';
+  const summaryPath='**/api/v1/projects/*/summary-preview';
+  const duplicateCandidate=async route=>{
+    const actual=await route.fetch({maxRetries:0});assert.equal(actual.status(),200);
+    const body=await actual.json();body.data.sections.push(body.data.sections[0]);
+    await route.fulfill({response:actual,json:body});
+  };
+  await page.route(summaryPath,duplicateCandidate);
+  try{
+    await panel.getByRole('button',{name:'重新读取汇总范围',exact:true}).click();
+    await panel.getByRole('alert').filter({hasText:'SUMMARY_READBACK_MISMATCH'}).waitFor();
+    assert.equal(await chosen('A').count(),0);assert.equal(await amount.count(),0);assert.equal(await preview.isDisabled(),true);
+  }finally{await page.unroute(summaryPath,duplicateCandidate);}
+  await panel.getByRole('button',{name:'重新读取汇总范围',exact:true}).click();
+  await chosen('A').waitFor();assert.equal(await chosen('A').isChecked(),false);
+  pass('SUMMARY_CANDIDATE_DUPLICATE_FAIL_CLOSED_AND_RECOVERY');
   stage='ONE';
   await chosen('A').check();await preview.click();await expectTotal('385.00');
   assert.match(await panel.innerText(),/纳入 1 项，未纳入 2 项/);pass('SUMMARY_BROWSER_EXPLICIT_SINGLE');
   stage='TWO';
   await chosen('B').check();assert.equal(await amount.count(),0);
+  stage='PREVIEW_WRONG_TOTAL';
+  const wrongTotal=async route=>{
+    const actual=await route.fetch({maxRetries:0});assert.equal(actual.status(),200);
+    const body=await actual.json();body.data.selectedSectionTotal='1155.01';
+    await route.fulfill({response:actual,json:body});
+  };
+  await page.route(summaryPath,wrongTotal);
+  try{
+    await preview.click();await panel.getByRole('alert').filter({hasText:'SUMMARY_AMOUNT_MISMATCH'}).waitFor();
+    assert.equal(await amount.count(),0);assert.equal(await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).count(),0);
+  }finally{await page.unroute(summaryPath,wrongTotal);}
   await preview.click();await expectTotal('1155.00');
+  pass('SUMMARY_WRONG_EXACT_TOTAL_REJECTED_AND_RECOVERY');
   const members=page.getByRole('region',{name:'所选工程费预览',exact:true}).getByRole('row');
   assert.equal(await members.count(),3);
   assert.match(await members.nth(1).innerText(),/[0-9a-f-]{36}/);
@@ -132,10 +160,31 @@ try{
     await preview.click();await expectTotal('1155.00');
     pass('REPORT_BROWSER_UNIT_ARCHIVE_SCOPE_REJECTED');
   }finally{page.off('download',onRejectedDownload);}
-  stage='FREEZE';
-  await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).click();
+  stage='FREEZE_SCOPE_DIGEST_TAMPER';
+  const freezePath='**/api/v1/projects/*/summary-batches';
+  let submittedIntent,actualBatch;
+  const wrongReceipt=async route=>{
+    assert.equal(route.request().method(),'POST');submittedIntent=route.request().postDataJSON();
+    const actual=await route.fetch({maxRetries:0});assert.equal(actual.status(),200);
+    const body=await actual.json();actualBatch=body.data.header.batchId;
+    body.data.header.scopeHash='0'.repeat(64);await route.fulfill({response:actual,json:body});
+  };
   const frozen=page.getByTestId('project-frozen-preview');
-  await frozen.waitFor();
+  await page.route(freezePath,wrongReceipt);
+  try{
+    await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).click();
+    await panel.getByRole('alert').filter({hasText:'SUMMARY_SCOPE_DIGEST_MISMATCH'}).waitFor();
+    assert.ok(actualBatch&&submittedIntent?.commandId);assert.equal(await frozen.count(),0);
+    const journals=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:summary-freeze:v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
+    assert.deepEqual(journals,[submittedIntent]);
+    assert.equal(await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).isDisabled(),true);
+  }finally{await page.unroute(freezePath,wrongReceipt);}
+  const replay=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/summary-batches'));
+  await panel.getByRole('button',{name:'原样重试待确认冻结',exact:true}).click();
+  assert.deepEqual((await replay).postDataJSON(),submittedIntent);
+  await frozen.waitFor();assert.equal(await page.getByTestId('project-frozen-id').innerText(),actualBatch);
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:summary-freeze:v1:')).length),0);
+  pass('SUMMARY_WRONG_FREEZE_SCOPE_DIGEST_PRESERVES_INTENT_AND_EXACT_REPLAY');
   const batchId=await page.getByTestId('project-frozen-id').innerText();
   assert.match(batchId,/^[0-9a-f-]{36}$/);
   assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');
@@ -183,8 +232,20 @@ try{
   stage='HISTORY';
   await panel.getByRole('button',{name:'读取历史冻结批次',exact:true}).click();
   const history=page.getByRole('region',{name:'历史冻结批次',exact:true});
-  await history.getByRole('button',{name:'查看冻结批次 '+batchId,exact:true}).click();
-  await frozen.waitFor();
+  const openHistory=history.getByRole('button',{name:'查看冻结批次 '+batchId,exact:true});
+  const detailPath='**/api/v1/projects/*/summary-batches/'+batchId;
+  const wrongHeader=async route=>{
+    const actual=await route.fetch({maxRetries:0});assert.equal(actual.status(),200);
+    const body=await actual.json();body.data.header.frozenAt='2000-01-01T00:00:00Z';
+    await route.fulfill({response:actual,json:body});
+  };
+  await page.route(detailPath,wrongHeader);
+  try{
+    await openHistory.click();await panel.getByRole('alert').filter({hasText:'SUMMARY_HISTORY_HEADER_MISMATCH'}).waitFor();
+    assert.equal(await frozen.count(),0);assert.equal(await panel.getByRole('button',{name:'导出冻结 Excel',exact:true}).count(),0);
+  }finally{await page.unroute(detailPath,wrongHeader);}
+  await openHistory.click();await frozen.waitFor();
+  pass('SUMMARY_HISTORY_HEADER_MISMATCH_REJECTED_AND_RECOVERY');
   assert.equal(await page.getByTestId('project-frozen-id').innerText(),batchId);
   assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');
   const archiveButton=history.getByRole('button',{name:'下载所选冻结报表 Excel 包',exact:true});

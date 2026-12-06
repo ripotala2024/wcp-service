@@ -6,18 +6,9 @@ import type {FreezeIntent,FreezeMember} from './summaryFreezeJournal';
 import {useConfirmation} from './ConfirmationDialog';
 import {downloadScope,verifiedSyntheticDownload,saveVerifiedDownload,XLSX_MIME,ZIP_MIME} from './verifiedDownload';
 
-type Candidate={sectionId:string;sectionName:string;inputRevision:string;calculationState:string;availability:string;
-  runId:string|null;configurationId:string;pricePlanVersionId:string|null;ratePlanVersionId:string|null;
-  quotaVersion:string|null;resourceVersion:string|null;ruleVersion:string|null;engineVersion:string|null;buildId:string|null;total:string|null};
-type Candidates={projectId:string;projectName:string;mode:string;issueAllowed:boolean;sections:Candidate[]};
-type Preview={projectId:string;projectName:string;mode:string;issueAllowed:boolean;selectedCount:number;
-  unselectedCount:number;selectedSectionTotal:string;members:Candidate[]};
-type BatchHeader={batchId:string;projectId:string;projectName:string;mode:string;issueAllowed:boolean;
-  selectedCount:number;unselectedCount:number;selectedSectionTotal:string;scopeHash:string;frozenAt:string};
-type FrozenMember={order:number;sectionId:string;sectionName:string;runId:string;inputRevision:string;configurationId:string;
-  pricePlanVersionId:string;ratePlanVersionId:string;quotaVersion:string;resourceVersion:string;ruleVersion:string;engineVersion:string;buildId:string;total:string};
-type Frozen={header:BatchHeader;members:FrozenMember[]};
-type History={projectId:string;hasMore:boolean;batches:BatchHeader[]};
+import {readCandidates,readPreview,readHistory as verifyHistory,readFrozen} from './summaryReadback';
+import type {Candidates,Preview,Frozen,History} from './summaryReadback';
+
 type Envelope<T>={data?:T;error?:{code?:string}};
 const states:Record<string,string>={READY:'可纳入',NOT_CALCULATED:'尚未核价',STALE:'结果已失效',FAILED:'核价失败',UNSUPPORTED:'当前范围未支持',INCONSISTENT:'结果待核对'};
 
@@ -45,13 +36,13 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
     if(!response.ok||!envelope.data)throw new Error(envelope.error?.code??'HTTP_'+response.status);
     return envelope.data;
   }
-  async function perform<T>(body:object|undefined,accept:(value:T)=>void,path=endpoint){
+  async function perform<T>(body:object|undefined,accept:(value:T,signal:AbortSignal)=>void|Promise<void>,path=endpoint){
     if(running.current)return;
     const controller=new AbortController();
     running.current=controller;setBusy(true);setMessage('');
     try{
       const result=await request<T>(controller,body,path);
-      if(!controller.signal.aborted)accept(result);
+      if(!controller.signal.aborted)await accept(result,controller.signal);
     }catch(err){
       if(!controller.signal.aborted)setMessage('操作失败：'+(err instanceof Error?err.message:'UNKNOWN')+'。请核对纳入范围与历史批次；同一冻结操作可重试。');
     }finally{
@@ -62,8 +53,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
     if(running.current)return;
     setSelected([]);setPreview(null);setSnapshot(null);setFrozen(null);setHistory(null);setSelectedReports([]);completed.current=null;
     void perform<Candidates>(undefined,value=>{
-      if(value.projectId!==project.id||value.mode!=='SYNTHETIC_PREVIEW_ONLY'||value.issueAllowed)throw new Error('INVALID_SUMMARY_SCOPE');
-      setSnapshot(value);
+      setSnapshot(readCandidates(value,project.id));
     });
   }
   function refreshJournal(){
@@ -84,24 +74,15 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
   }
   function calculate(){
     if(!snapshot||!selected.length||running.current)return;
-    const members=snapshot.sections.filter(row=>selected.includes(row.sectionId))
-      .map(row=>({sectionId:row.sectionId,runId:row.runId}));
+    const expected=snapshot.sections.filter(row=>selected.includes(row.sectionId));
+    const members=expected.map(row=>({sectionId:row.sectionId,runId:row.runId}));
     if(members.length!==selected.length||members.some(row=>!row.runId))return;
     setPreview(null);setFrozen(null);
     void perform<Preview>({members},value=>{
-      if(value.projectId!==project.id||value.mode!=='SYNTHETIC_PREVIEW_ONLY'||value.issueAllowed||
-        value.members.length!==members.length||value.members.some((row,i)=>row.sectionId!==members[i].sectionId||row.runId!==members[i].runId))
-        throw new Error('INVALID_SUMMARY_SCOPE');
-      setPreview(value);
+      setPreview(readPreview(value,project.id,expected));
     });
   }
-  function acceptFrozen(value:Frozen,expectedId?:string){
-    if(value.header.projectId!==project.id||value.header.mode!=='SYNTHETIC_FROZEN_SCOPE'||value.header.issueAllowed||
-      (expectedId&&value.header.batchId!==expectedId)||value.members.length!==value.header.selectedCount)
-      throw new Error('INVALID_FROZEN_SCOPE');
-    setFrozen(value);
-  }
-  async function submitFreeze(members:FreezeMember[],retry:FreezeIntent|null,expectedTotal?:string){
+  async function submitFreeze(members:FreezeMember[],retry:FreezeIntent|null,expectedPreview?:Preview){
     if(running.current)return;
     const controller=new AbortController();running.current=controller;setBusy(true);setMessage('');setFrozen(null);
     try{
@@ -123,14 +104,13 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
           if(!written||!sameFreeze(written,intent))throw new Error('FREEZE_JOURNAL_CHANGED');
         }
         setPending(intent);setJournalError(false);
-        const value=await request<Frozen>(controller,intent,batches);
+        const response=await request<Frozen>(controller,intent,batches);
         if(controller.signal.aborted)return;
-        if(value.members.length!==intent.members.length||value.members.some((m,i)=>m.sectionId!==intent.members[i].sectionId||m.runId!==intent.members[i].runId||m.order!==i+1)||
-          (expectedTotal!==undefined&&value.header.selectedSectionTotal!==expectedTotal))throw new Error('FROZEN_SCOPE_MISMATCH');
+        const value=await readFrozen(response,project.id,{intent:intent.members,preview:expectedPreview});
+        if(controller.signal.aborted)return;
         const stored=parseFreeze(localStorage.getItem(key));
         if(!stored||!sameFreeze(stored,intent))throw new Error('FREEZE_JOURNAL_CHANGED');
-        acceptFrozen(value);
-        localStorage.removeItem(key);completed.current=intent;setPending(null);setHistory(null);
+        localStorage.removeItem(key);completed.current=intent;setPending(null);setHistory(null);setSelectedReports([]);setFrozen(value);
       });
     }catch(err){
       if(!controller.signal.aborted){
@@ -144,7 +124,7 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
     const members=preview.members.flatMap(row=>row.runId?[{sectionId:row.sectionId,runId:row.runId}]:[]);
     if(members.length!==preview.members.length)return;
     if(completed.current&&JSON.stringify(completed.current.members)===JSON.stringify(members))return;
-    void submitFreeze(members,null,preview.selectedSectionTotal);
+    void submitFreeze(members,null,preview);
   }
   function discardJournal(){
     if(running.current)return;
@@ -167,14 +147,17 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
     if(running.current)return;
     setHistory(null);setSelectedReports([]);
     void perform<History>(undefined,value=>{
-      if(value.projectId!==project.id||value.batches.some(b=>b.projectId!==project.id||b.issueAllowed||b.mode!=='SYNTHETIC_FROZEN_SCOPE'))
-        throw new Error('INVALID_FROZEN_HISTORY');
-      setHistory(value);
+      setHistory(verifyHistory(value,project.id));
     },batches);
   }
   function openBatch(id:string){
     if(running.current)return;
-    setFrozen(null);void perform<Frozen>(undefined,value=>acceptFrozen(value,id),batches+'/'+id);
+    const listed=history?.batches.find(b=>b.batchId===id);
+    if(!listed)return;
+    setFrozen(null);void perform<Frozen>(undefined,async(value,signal)=>{
+      const verified=await readFrozen(value,project.id,{header:listed});
+      if(!signal.aborted)setFrozen(verified);
+    },batches+'/'+id);
   }
   type ArchiveIntent={kind:'sections'|'frozen';members:FreezeMember[];batchIds:string[];labels:string[]};
   function archiveIntent(kind:'sections'|'frozen'):ArchiveIntent|null{
