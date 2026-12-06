@@ -47,6 +47,16 @@ def ids(token,tenant):
 
 
 import io,zipfile,xml.etree.ElementTree as ET
+def verify_download_headers(res,raw,kind,fields,filename,mime):
+    scope=hashlib.sha256(("\n".join(["WCP-SYNTHETIC-DOWNLOAD-1",kind,*fields,""])).encode("utf-8")).hexdigest()
+    return (res.status==200 and res.headers.get_content_type()==mime and res.headers["Cache-Control"]=="no-store"
+        and res.headers["Content-Disposition"]=='attachment; filename="'+filename+'"'
+        and res.headers["X-Content-Type-Options"]=="nosniff"
+        and res.headers["X-WCP-Download-Version"]=="WCP-SYNTHETIC-DOWNLOAD-1"
+        and res.headers["X-WCP-Download-Scope-Sha256"]==scope
+        and res.headers["X-WCP-Download-Sha256"]==hashlib.sha256(raw).hexdigest()
+        and res.headers["Content-Length"]==str(len(raw)) and raw[:4]==b"PK\x03\x04")
+
 a=login("wcp_mvp_a"); b=login("wcp_mvp_b"); other=login("wcp_mvp_other")
 st,body=call(PATH,token=a,tenant=91001);assert st==200
 project=next(p for p in body["data"] if p["name"]=="Synthetic browser project")
@@ -72,8 +82,9 @@ for suffix in [".csv",".xlsx/extra","/extra"]:
     deny("REPORT_EDGE_UNKNOWN_ROUTE_DENIED",call(path+suffix,token=a,tenant=91001),(403,))
 req=urllib.request.Request(BASE+path+".xlsx",headers={"X-Version":"v3","X-Access-Token":a,"X-Tenant-Id":"91001"})
 with urllib.request.urlopen(req,timeout=30) as res:
-    mark("REPORT_XLSX_HEADERS",res.status==200 and res.headers.get_content_type()=="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" and res.headers["Cache-Control"]=="no-store" and cur["runId"] in res.headers["Content-Disposition"])
     raw=res.read()
+    mark("REPORT_XLSX_HEADERS",verify_download_headers(res,raw,"SECTION_XLSX",[cur["sectionId"],cur["runId"],cur["inputRevision"]],
+        "wcp-synthetic-"+cur["runId"]+".xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
 with zipfile.ZipFile(io.BytesIO(raw)) as z:
     assert z.testzip() is None
     mark("REPORT_XLSX_PACKAGE",set(z.namelist())=={"[Content_Types].xml","_rels/.rels","xl/workbook.xml","xl/_rels/workbook.xml.rels","xl/worksheets/sheet1.xml"})

@@ -30,7 +30,10 @@ public class ProjectController {
         @PathVariable("projectId") String project,@RequestBody Map<String,Object> body){
         validateRequest(token,query);
         if(!body.keySet().equals(Set.of("members")))throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
-        return archive("wcp-section-reports-synthetic.zip",batchReports.sections(tenant,project,body.get("members")));
+        var raw=body.get("members");
+        var bytes=batchReports.sections(tenant,project,raw);
+        return SyntheticDownloadResponse.send("wcp-section-reports-synthetic.zip",SyntheticDownloadResponse.ZIP,
+            SyntheticDownloadResponse.archiveScope("SECTION_ZIP",project,raw),bytes);
     }
     @PostMapping("/{projectId}/summary-reports.zip")
     public ResponseEntity<byte[]> summaryReports(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
@@ -38,12 +41,10 @@ public class ProjectController {
         @PathVariable("projectId") String project,@RequestBody Map<String,Object> body){
         validateRequest(token,query);
         if(!body.keySet().equals(Set.of("batchIds")))throw new ProjectFailure(ProjectFailure.Kind.INVALID_INPUT);
-        return archive("wcp-frozen-summary-reports-synthetic.zip",batchReports.frozenProjects(tenant,project,body.get("batchIds")));
-    }
-    private static ResponseEntity<byte[]> archive(String file,byte[] bytes){
-        return ResponseEntity.ok().header("Cache-Control","no-store")
-            .header("Content-Disposition","attachment; filename=\""+file+"\"")
-            .contentType(org.springframework.http.MediaType.parseMediaType("application/zip")).body(bytes);
+        var raw=body.get("batchIds");
+        var bytes=batchReports.frozenProjects(tenant,project,raw);
+        return SyntheticDownloadResponse.send("wcp-frozen-summary-reports-synthetic.zip",SyntheticDownloadResponse.ZIP,
+            SyntheticDownloadResponse.archiveScope("FROZEN_ZIP",project,raw),bytes);
     }
     @GetMapping("/{projectId}/summary-preview")
     public ResponseEntity<Map<String,Object>> summaryCandidates(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,
@@ -96,11 +97,10 @@ public class ProjectController {
         @PathVariable("projectId") String project,@PathVariable("batchId") String batch) {
         validateRequest(token,query);
         var frozen=summaries.frozen(tenant,project,batch);
-        return ResponseEntity.ok()
-            .header("Content-Disposition","attachment; filename=\"wcp-project-synthetic-"+frozen.header().batchId()+".xlsx\"")
-            .header("Cache-Control","no-store")
-            .contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-            .body(org.jeecg.wcp.foundation.calculation.application.SyntheticReportXlsx.writeProjectSummary(frozen));
+        var h=frozen.header();
+        return SyntheticDownloadResponse.send("wcp-project-synthetic-"+h.batchId()+".xlsx",SyntheticDownloadResponse.XLSX,
+            SyntheticDownloadResponse.scope("FROZEN_XLSX",h.projectId(),h.batchId(),h.scopeHash()),
+            org.jeecg.wcp.foundation.calculation.application.SyntheticReportXlsx.writeProjectSummary(frozen));
     }
     @GetMapping
     public Map<String,Object> list(@RequestHeader(name=CommonConstant.TENANT_ID,required=false) String tenant,

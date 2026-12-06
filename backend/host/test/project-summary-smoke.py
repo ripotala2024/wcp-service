@@ -2,6 +2,16 @@ import os,json,hashlib,subprocess,urllib.request,urllib.error,re,uuid,concurrent
 BASE="http://127.0.0.1:18081"
 PATH="/api/v1/projects"
 count=0
+def verify_download_headers(res,raw,kind,fields,filename,mime):
+    scope=hashlib.sha256(("\n".join(["WCP-SYNTHETIC-DOWNLOAD-1",kind,*fields,""])).encode("utf-8")).hexdigest()
+    return (res.status==200 and res.headers.get_content_type()==mime and res.headers["Cache-Control"]=="no-store"
+        and res.headers["Content-Disposition"]=='attachment; filename="'+filename+'"'
+        and res.headers["X-Content-Type-Options"]=="nosniff"
+        and res.headers["X-WCP-Download-Version"]=="WCP-SYNTHETIC-DOWNLOAD-1"
+        and res.headers["X-WCP-Download-Scope-Sha256"]==scope
+        and res.headers["X-WCP-Download-Sha256"]==hashlib.sha256(raw).hexdigest()
+        and res.headers["Content-Length"]==str(len(raw)) and raw[:4]==b"PK\x03\x04")
+
 def call(path, method="GET", body=None, token=None, tenant=None, proof=None):
     h={"Content-Type":"application/json","X-Version":"v3"}
     if token: h["X-Access-Token"]=token
@@ -153,8 +163,14 @@ summary_zip=pp+"/summary-reports.zip"
 def download_archive(path,body,token=a,tenant=91001):
     req=urllib.request.Request(BASE+path,data=json.dumps(body).encode(),method="POST",headers={"Content-Type":"application/json","X-Version":"v3","X-Access-Token":token,"X-Tenant-Id":str(tenant)})
     with urllib.request.urlopen(req,timeout=30) as res:
-        mark("REPORT_ARCHIVE_HEADERS",res.status==200 and res.headers.get_content_type()=="application/zip" and res.headers["Cache-Control"]=="no-store" and ".zip" in res.headers["Content-Disposition"])
         content=res.read()
+        if "members" in body:
+            fields=[pid]+[v for m in body["members"] for v in (m["sectionId"],m["runId"])]
+            kind,filename="SECTION_ZIP","wcp-section-reports-synthetic.zip"
+        else:
+            fields=[pid]+body["batchIds"]
+            kind,filename="FROZEN_ZIP","wcp-frozen-summary-reports-synthetic.zip"
+        mark("REPORT_ARCHIVE_HEADERS",verify_download_headers(res,content,kind,fields,filename,"application/zip"))
     with zipfile.ZipFile(io.BytesIO(content)) as outer:
         assert outer.testzip() is None
         files={n:outer.read(n) for n in outer.namelist()}
@@ -219,8 +235,10 @@ reject("BATCH_DELETE_REJECTED",call(detail,"DELETE",token=a,tenant=91001),403)
 def download_frozen(token=a,tenant=91001):
     req=urllib.request.Request(BASE+detail+"/report.xlsx",headers={"X-Version":"v3","X-Access-Token":token,"X-Tenant-Id":str(tenant)})
     with urllib.request.urlopen(req,timeout=30) as res:
-        mark("BATCH_XLSX_HEADERS",res.status==200 and res.headers.get_content_type()=="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" and res.headers["Cache-Control"]=="no-store" and bid in res.headers["Content-Disposition"])
-        return res.read()
+        raw=res.read()
+        mark("BATCH_XLSX_HEADERS",verify_download_headers(res,raw,"FROZEN_XLSX",[pid,bid,frozen1["header"]["scopeHash"]],
+            "wcp-project-synthetic-"+bid+".xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+        return raw
 raw=download_frozen()
 with zipfile.ZipFile(io.BytesIO(raw)) as z:
     mark("BATCH_XLSX_PACKAGE",z.testzip() is None and set(z.namelist())=={"[Content_Types].xml","_rels/.rels","xl/workbook.xml","xl/_rels/workbook.xml.rels","xl/worksheets/sheet1.xml"})

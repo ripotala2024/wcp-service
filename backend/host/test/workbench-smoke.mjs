@@ -437,7 +437,36 @@ try {
   console.log('WCP-REPORT XLSX_HTTP_STATUS',exported.status());
   assert.equal(exported.status(),200);assert.match(dl.suggestedFilename(),/^wcp-synthetic-[0-9a-f-]+\.xlsx$/);assert.equal(await dl.failure(),null);
   const chunks=[];for await(const chunk of await dl.createReadStream())chunks.push(chunk);
-  assert.equal(Buffer.concat(chunks).subarray(0,4).toString('hex'),'504b0304');pass('REPORT_REAL_XLSX_DOWNLOAD');
+  const exportedBytes=Buffer.concat(chunks);
+  assert.equal(exportedBytes.subarray(0,4).toString('hex'),'504b0304');
+  assert.equal(createHash('sha256').update(exportedBytes).digest('hex'),exported.headers()['x-wcp-download-sha256']);
+  pass('REPORT_REAL_XLSX_DOWNLOAD');
+  const reportPattern='**/api/v1/calculations/*/report.xlsx';
+  let unwantedDownloads=0;
+  const onUnwanted=()=>{unwantedDownloads++;};
+  page.on('download',onUnwanted);
+  try{
+    const corrupt=async route=>{
+      const response=await route.fetch({maxRetries:0});assert.equal(response.status(),200);
+      const raw=Buffer.from(await response.body());raw[raw.length-1]^=1;
+      await route.fulfill({response,body:raw});
+    };
+    await page.route(reportPattern,corrupt);
+    try{
+      await page.getByRole('button',{name:'导出 Excel',exact:true}).click();
+      await page.getByRole('status').filter({hasText:'DOWNLOAD_DIGEST_MISMATCH'}).waitFor();
+      assert.equal(await page.getByTestId('section-report-preview').count(),0);
+      assert.equal(await page.getByRole('button',{name:'导出 Excel',exact:true}).isDisabled(),true);
+      assert.equal(unwantedDownloads,0);
+    }finally{await page.unroute(reportPattern,corrupt);}
+    await page.getByRole('button',{name:'预览计算明细'}).click();
+    await page.getByTestId('report-total').waitFor();
+    const retry=page.waitForEvent('download');
+    await page.getByRole('button',{name:'导出 Excel',exact:true}).click();
+    const verifiedRetry=await retry;assert.equal(await verifiedRetry.failure(),null);
+    assert.equal(unwantedDownloads,1);
+    pass('REPORT_BROWSER_CORRUPT_BYTES_REJECTED_AND_RETRY');
+  }finally{page.off('download',onUnwanted);}
   await page.getByRole('button',{name:'造价书',exact:true}).click();
   await page.getByLabel('工程量 1',{exact:true}).fill('251');
   await page.getByRole('button',{name:'单位工程报表',exact:true}).click();

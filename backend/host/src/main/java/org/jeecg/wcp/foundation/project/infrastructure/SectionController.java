@@ -190,11 +190,10 @@ public class SectionController {
         @RequestHeader(name="X-Access-Token",required=false) String token,@RequestParam Map<String,String> query,@PathVariable("runId") String run) {
         validate(token,query);
         var trace=calculations.report(tenant,run);
-        return ResponseEntity.ok()
-            .header("Content-Disposition","attachment; filename=\"wcp-synthetic-"+trace.run().runId()+".xlsx\"")
-            .header("Cache-Control","no-store")
-            .contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-            .body(org.jeecg.wcp.foundation.calculation.application.SyntheticReportXlsx.write(trace));
+        var r=trace.run();
+        return SyntheticDownloadResponse.send("wcp-synthetic-"+r.runId()+".xlsx",SyntheticDownloadResponse.XLSX,
+            SyntheticDownloadResponse.scope("SECTION_XLSX",r.sectionId(),r.runId(),r.inputRevision()),
+            org.jeecg.wcp.foundation.calculation.application.SyntheticReportXlsx.write(trace));
     }
     private static Map<String,Object> response(Object data) { return Map.of("data",data,"requestId",UUID.randomUUID().toString()); }
     private static void validate(String token,Map<String,String> query) {

@@ -89,6 +89,25 @@ try{
   assert.deepEqual(await archiveNames(unitZip),runIds.map((id,i)=>String(i+1).padStart(2,'0')+'-wcp-synthetic-'+id+'.xlsx'));
   assert.equal(await amount.innerText(),'1155.00');
   pass('REPORT_BROWSER_UNIT_ARCHIVE');
+  stage='UNIT_ARCHIVE_SCOPE_TAMPER';
+  const sectionArchivePattern='**/api/v1/projects/*/section-reports.zip';
+  let rejectedDownloads=0;
+  const onRejectedDownload=()=>{rejectedDownloads++;};
+  page.on('download',onRejectedDownload);
+  const wrongScope=async route=>{
+    const response=await route.fetch({maxRetries:0});assert.equal(response.status(),200);
+    await route.fulfill({response,headers:{...response.headers(),'x-wcp-download-scope-sha256':'0'.repeat(64)}});
+  };
+  try{
+    await page.route(sectionArchivePattern,wrongScope);
+    try{
+      await panel.getByRole('button',{name:'下载所选单位工程 Excel 包',exact:true}).click();
+      await panel.getByText(/批量下载失败：DOWNLOAD_IDENTITY_MISMATCH/).waitFor();
+      assert.equal(await amount.count(),0);assert.equal(rejectedDownloads,0);
+    }finally{await page.unroute(sectionArchivePattern,wrongScope);}
+    await preview.click();await expectTotal('1155.00');
+    pass('REPORT_BROWSER_UNIT_ARCHIVE_SCOPE_REJECTED');
+  }finally{page.off('download',onRejectedDownload);}
   stage='FREEZE';
   await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).click();
   const frozen=page.getByTestId('project-frozen-preview');
@@ -107,6 +126,29 @@ try{
   const bytes=readFileSync(await dl.path());
   assert.ok(bytes.length>500&&bytes.subarray(0,2).toString()==='PK');
   pass('SUMMARY_BROWSER_REAL_XLSX');
+  stage='FROZEN_XLSX_DIGEST_TAMPER';
+  const frozenPattern='**/api/v1/projects/*/summary-batches/*/report.xlsx';
+  let rejectedFrozen=0;
+  const watchFrozen=()=>{rejectedFrozen++;};
+  page.on('download',watchFrozen);
+  const wrongDigest=async route=>{
+    const response=await route.fetch({maxRetries:0});assert.equal(response.status(),200);
+    await route.fulfill({response,headers:{...response.headers(),'x-wcp-download-sha256':'0'.repeat(64)}});
+  };
+  try{
+    await page.route(frozenPattern,wrongDigest);
+    try{
+      await frozen.getByRole('button',{name:'导出冻结 Excel',exact:true}).click();
+      await panel.getByText(/冻结报表导出失败：DOWNLOAD_DIGEST_MISMATCH/).waitFor();
+      assert.equal(rejectedFrozen,0);
+      assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');
+    }finally{await page.unroute(frozenPattern,wrongDigest);}
+    const retry=page.waitForEvent('download');
+    await frozen.getByRole('button',{name:'导出冻结 Excel',exact:true}).click();
+    const recovered=await retry;assert.deepEqual(readFileSync(await recovered.path()),bytes);
+    assert.equal(rejectedFrozen,1);
+    pass('REPORT_BROWSER_FROZEN_XLSX_DIGEST_REJECTED_AND_RETRY');
+  }finally{page.off('download',watchFrozen);}
   if(process.env.WCP_VISUAL_DIR)await frozen.screenshot({path:join(process.env.WCP_VISUAL_DIR,'project-frozen-1440.png'),animations:'disabled'});
   stage='REFRESH';
   await panel.getByRole('button',{name:'重新读取汇总范围',exact:true}).click();

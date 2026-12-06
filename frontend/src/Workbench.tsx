@@ -8,6 +8,7 @@ import {isDecimalDraft,isOptionalDecimalDraft,isFractionDraft,DECIMAL_DRAFT_HINT
 import {draftKey,readJournal,writeJournal,validXs,xsFromChange,xsEqual,xsChange,xsText} from './localDraft';
 import {createJournalLease} from './journalLease';
 import {createServerEditLease} from './serverEditLease';
+import {downloadScope,verifiedSyntheticDownload,saveVerifiedDownload,XLSX_MIME} from './verifiedDownload';
 import type {ServerLeaseState,LeaseProof} from './serverEditLease';
 import type {Change,Journal,Identity,XsFactors} from './localDraft';
 
@@ -453,12 +454,23 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
   const current=runs.find(v=>v.current);
   const validCurrent=current&&!dirty&&!pending&&!conflict&&!needsRefresh?current.run:null;
   const visibleReport=report&&validCurrent?.runId===report.run.runId?report:null;
-  async function downloadReport(runId:string){
-    const response=await fetch('/api/v1/calculations/'+runId+'/report.xlsx',{headers,cache:'no-store'});
-    if(!response.ok)throw new Error('报表不可导出，请重新读取工程');
-    if(!response.headers.get('content-type')?.includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))throw new Error('INVALID_REPORT_FORMAT');
-    const url=URL.createObjectURL(await response.blob());
-    try{const a=document.createElement('a');a.href=url;a.download='wcp-synthetic-'+runId+'.xlsx';a.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  const downloadController=useRef<AbortController|null>(null);
+  const reportPin=useRef<Run|null>(null);
+  reportPin.current=visibleReport?.run??null;
+  useEffect(()=>()=>{downloadController.current?.abort();downloadController.current=null;},[]);
+  async function downloadReport(run:Run){
+    const controller=new AbortController();downloadController.current=controller;
+    const filename='wcp-synthetic-'+run.runId+'.xlsx';
+    try{
+      const scope=await downloadScope('SECTION_XLSX',[run.sectionId,run.runId,run.inputRevision]);
+      const response=await fetch('/api/v1/calculations/'+run.runId+'/report.xlsx',{headers,cache:'no-store',signal:controller.signal});
+      if(!response.ok)throw new Error('报表不可导出，请重新读取工程');
+      const blob=await verifiedSyntheticDownload(response,filename,XLSX_MIME,scope,controller.signal);
+      const current=reportPin.current;
+      if(controller.signal.aborted||!current||current.runId!==run.runId||current.sectionId!==run.sectionId||current.inputRevision!==run.inputRevision)
+        throw new Error('DOWNLOAD_SCOPE_CHANGED');
+      saveVerifiedDownload(blob,filename);
+    }finally{if(downloadController.current===controller)downloadController.current=null;}
   }
   const selectedItem=items.find(i=>i.id===selectedItemId);
   const selectedQuota=quotas.find(q=>q.id===selectedItem?.quotaId);
@@ -548,7 +560,7 @@ export function Workbench({ project, identity, headers, onClose, ref }: { projec
           </>}
           {tab==='report'&&<section aria-label="单位工程报表"><h3>单位工程计算明细</h3><p className="warning">合成研发验证 · 不可正式出具。仅预览或导出当前已保存的有效计算结果，金额与数量以精确十进制文本保存。</p>
             <div className="toolbar"><button disabled={navigationBlocked||!validCurrent||!online} onClick={()=>void guarded(async()=>{setReport(null);setReport(await api<Trace>('/api/v1/calculations/'+validCurrent!.runId+'/report'));})}>预览计算明细</button>
-            <button disabled={navigationBlocked||!visibleReport||!online} onClick={()=>void guarded(async()=>{try{await downloadReport(visibleReport!.run.runId);}catch(e){setReport(null);throw e;}})}>导出 Excel</button></div>
+            <button disabled={navigationBlocked||!visibleReport||!online} onClick={()=>void guarded(async()=>{try{await downloadReport(visibleReport!.run);}catch(e){setReport(null);throw e;}})}>导出 Excel</button></div>
             {!validCurrent&&<p role="status">请先保存并取得当前有效计算结果。</p>}
             {visibleReport&&<div data-testid="section-report-preview"><p>修订 {visibleReport.run.inputRevision} · 运行 {visibleReport.run.runId} · {visibleReport.run.ruleVersion}</p>
             <table className="cost-grid"><thead><tr><th>直接费</th><th>取费</th><th>合计</th></tr></thead><tbody><tr><td>{visibleReport.run.direct}</td><td>{visibleReport.run.fee}</td><td data-testid="report-total">{visibleReport.run.total}</td></tr></tbody></table>

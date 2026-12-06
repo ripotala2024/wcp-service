@@ -4,6 +4,7 @@ import type {Identity} from './localDraft';
 import {freezeKey,parseFreeze,sameFreeze,withFreezeLock} from './summaryFreezeJournal';
 import type {FreezeIntent,FreezeMember} from './summaryFreezeJournal';
 import {useConfirmation} from './ConfirmationDialog';
+import {downloadScope,verifiedSyntheticDownload,saveVerifiedDownload,XLSX_MIME,ZIP_MIME} from './verifiedDownload';
 
 type Candidate={sectionId:string;sectionName:string;inputRevision:string;calculationState:string;availability:string;
   runId:string|null;configurationId:string;pricePlanVersionId:string|null;ratePlanVersionId:string|null;
@@ -190,31 +191,23 @@ export function ProjectSummaryPanel({project,identity,headers,onClose}:{project:
         const error=await response.json().catch(()=>null) as {error?:{code?:string}}|null;
         throw new Error(error?.error?.code??'HTTP_'+response.status);
       }
-      if(response.headers.get('content-type')?.split(';')[0]!=='application/zip')throw new Error('INVALID_ARCHIVE_FORMAT');
-      const blob=await response.blob();
-      if(controller.signal.aborted)return;
-      if(blob.size<22||blob.size>24*1024*1024)throw new Error('INVALID_ARCHIVE_SIZE');
-      const magic=new Uint8Array(await blob.slice(0,4).arrayBuffer());
-      if(controller.signal.aborted)return;
-      if(magic[0]!==80||magic[1]!==75||magic[2]!==3||magic[3]!==4)throw new Error('INVALID_ARCHIVE_SIGNATURE');
-      const url=URL.createObjectURL(blob);
-      try{const a=document.createElement('a');a.href=url;a.download=kind==='sections'?'wcp-section-reports-synthetic.zip':'wcp-frozen-summary-reports-synthetic.zip';a.click();}
-      finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      const filename=kind==='sections'?'wcp-section-reports-synthetic.zip':'wcp-frozen-summary-reports-synthetic.zip';
+      const scope=await downloadScope(kind==='sections'?'SECTION_ZIP':'FROZEN_ZIP',[project.id,...(kind==='sections'?members.flatMap(m=>[m.sectionId,m.runId??'']):selectedReports)]);
+      const blob=await verifiedSyntheticDownload(response,filename,ZIP_MIME,scope,controller.signal);
+      if(!controller.signal.aborted)saveVerifiedDownload(blob,filename);
     }catch(e){if(!controller.signal.aborted){setMessage('批量下载失败：'+(e instanceof Error?e.message:'UNKNOWN')+'。未返回部分文件。请核对范围及结果版本。');if(kind==='sections'){setPreview(null);completed.current=null;}}}
     finally{if(running.current===controller){running.current=null;setBusy(false);}}
   }
   async function download(){
     if(!frozen||running.current)return;
-    const id=frozen.header.batchId,controller=new AbortController();
+    const selected=frozen.header,id=selected.batchId,controller=new AbortController();
     running.current=controller;setBusy(true);setMessage('');
     try{
       const response=await fetch(batches+'/'+id+'/report.xlsx',{headers,cache:'no-store',signal:controller.signal});
-      if(!response.ok||!response.headers.get('content-type')?.includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))
-        throw new Error('REPORT_NOT_AVAILABLE');
-      const blob=await response.blob();if(controller.signal.aborted)return;
-      const url=URL.createObjectURL(blob);
-      try{const a=document.createElement('a');a.href=url;a.download='wcp-project-synthetic-'+id+'.xlsx';a.click();}
-      finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      const filename='wcp-project-synthetic-'+id+'.xlsx';
+      const scope=await downloadScope('FROZEN_XLSX',[project.id,id,selected.scopeHash]);
+      const blob=await verifiedSyntheticDownload(response,filename,XLSX_MIME,scope,controller.signal);
+      if(!controller.signal.aborted)saveVerifiedDownload(blob,filename);
     }catch(err){if(!controller.signal.aborted)setMessage('冻结报表导出失败：'+(err instanceof Error?err.message:'UNKNOWN'));}
     finally{if(running.current===controller){running.current=null;setBusy(false);}}
   }
