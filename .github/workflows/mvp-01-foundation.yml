@@ -122,7 +122,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Rehearse the full synthetic catalog over the local Podman socket
+      - name: Stage and replay all 38 synthetic sources over the local Podman socket
         run: |
           set -euo pipefail
           podman --version
@@ -130,26 +130,32 @@ jobs:
           sudo -n test -S /run/podman/podman.sock
           receipt="$RUNNER_TEMP/wcp-podman-receipt.json"
           sudo -n env CI=true GITHUB_ACTIONS=true python3 backend/host/tools/bootstrap-rehearse.py \
-            --engine podman --synthetic-check --group25 | tee "$receipt"
+            --engine podman --synthetic-check --all-sources | tee "$receipt"
           python3 - "$receipt" <<'PY'
           import json
           import sys
           with open(sys.argv[1], encoding="utf-8") as stream:
               r = json.load(stream)
           g = r["group25"]
+          other = r["remaining"]
           assert (r["engine"], r["source"], r["mysqlVersion"]) == ("podman", "SYNTHETIC", "8.4.13")
-          assert (r["status"], g["status"]) == ("CATALOG_STAGED_DISABLED", "GROUP25_STAGED_DISABLED")
+          assert (r["status"], r["preflightStatus"]) == ("ALL_SOURCES_STAGED_DISABLED", "PREFLIGHT_PASS")
+          assert (g["status"], other["status"]) == ("GROUP25_STAGED_DISABLED", "REMAINING_STAGED_DISABLED")
           assert (r["fileMetadataCount"], r["packageRecords"], r["catalogRecords"]) == (38, 152825, 97866)
           assert (g["fileCount"], g["recordCount"], r["sourceRowsSpotChecked"]) == (12, 15745, 14)
-          assert r["candidateId"] == g["candidateId"] and r["manifestSha256"] == g["manifestSha256"]
-          for batch in (r, g):
+          assert (other["fileCount"], other["recordCount"], r["stagedRecords"]) == (19, 39214, 152825)
+          assert other["roleCounts"] == {"CANDIDATE_DISABLED": 39054, "REFERENCE_ONLY": 118, "DIAGNOSTIC_ONLY": 42}
+          assert (other["quarantinedActions"], other["quarantinedSegments"]) == (0, 0)
+          assert r["candidateId"] == g["candidateId"] == other["candidateId"]
+          assert r["manifestSha256"] == g["manifestSha256"] == other["manifestSha256"]
+          for batch in (r, g, other):
               assert batch["adoptionAllowed"] is False and batch["calculationAllowed"] is False
               assert batch["replayMatched"] is True
           assert r["disposableContainerRemoved"] is True
           PY
           remaining=$(sudo -n podman --remote=false container ls -aq --filter label=wcp.rehearsal)
           test -z "$remaining"
-          echo 'WCP-BOOTSTRAP PODMAN_FULL_SCALE_113611_REPLAY_AND_CLEANUP PASS (synthetic)'
+          echo 'WCP-BOOTSTRAP PODMAN_FULL_SCALE_152825_REPLAY_AND_CLEANUP PASS (synthetic)'
   candidate-host-runtime:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

@@ -28,7 +28,7 @@ QUARANTINE_MANIFEST_SHA256 = "cd085813744755050106162ba7381d59737e0af2d5eff2c8aa
 EXPECTED_CROSS_LIBRARY_ACTIONS = 6
 
 
-def audit(files, catalog, entries, *, manifest_sha256=None):
+def audit(files, catalog, entries, *, manifest_sha256=None, quarantined_rows=None):
     """The preflight caller supplies the digest of the manifest rebuilt from verified CSV bytes."""
     inventory = [entry for entry in entries if entry["path"] in PATHS]
     expected = {e["path"][len(PREFIX):]: e["records"] for e in inventory}
@@ -100,9 +100,9 @@ def audit(files, catalog, entries, *, manifest_sha256=None):
         issues["PUBLISHED_CONDITION_WITHOUT_VALID_SCOPE"] = missing_scopes
 
     actions, action_library = {}, {}
-    missing_condition_keys, valid_actions, quarantine_candidates = set(), set(), set()
+    missing_condition_keys, valid_actions, quarantine_candidates = set(), set(), {}
     cross_library_rows = 0
-    for row in table(ACTIONS):
+    for number, row in enumerate(table(ACTIONS), 1):
         library, condition_id, action_id = row["库标识"], row["条件标识"], row["动作标识"]
         parent = (library, condition_id)
         key = (library, action_id)
@@ -124,7 +124,7 @@ def audit(files, catalog, entries, *, manifest_sha256=None):
             other_parent = (condition_library[condition_id], condition_id)
             if (published_action and library in libraries and other_parent[0] in libraries
                     and other_parent in scoped_conditions):
-                quarantine_candidates.add(key)
+                quarantine_candidates[key] = number
         elif parent_state == PUBLISHED:
             if row["发布状态"] != PUBLISHED:
                 issues["ACTION_STATE_MISMATCH"] += 1
@@ -143,7 +143,7 @@ def audit(files, catalog, entries, *, manifest_sha256=None):
     pinned = manifest_sha256 == QUARANTINE_MANIFEST_SHA256
     if (pinned and cross_library_rows == len(quarantine_candidates) == EXPECTED_CROSS_LIBRARY_ACTIONS
             and not issues[CONDITIONS + ":DUPLICATE_IDENTIFIER"] and not issues[ACTIONS + ":DUPLICATE_IDENTIFIER"]):
-        quarantined_actions = quarantine_candidates
+        quarantined_actions = set(quarantine_candidates)
     elif cross_library_rows:
         issues["ACTION_CONDITION_LIBRARY_MISMATCH"] = cross_library_rows
     elif pinned:
@@ -151,7 +151,8 @@ def audit(files, catalog, entries, *, manifest_sha256=None):
 
     segment_types = Counter()
     dependent_segments = 0
-    for row in table(SEGMENTS):
+    segment_rows = set()
+    for number, row in enumerate(table(SEGMENTS), 1):
         # The CSV names this column 动作ID; its value references 动作标识, not the numeric 来源ID.
         parent = (row["库标识"], row["动作ID"])
         exists = parent in actions
@@ -161,6 +162,7 @@ def audit(files, catalog, entries, *, manifest_sha256=None):
             issues["SEGMENT_REQUIRES_PUBLISHED_ACTION"] += 1
         elif parent in quarantined_actions:
             dependent_segments += 1
+            segment_rows.add(number)
         elif parent not in valid_actions:
             issues["SEGMENT_REQUIRES_VALID_ACTION_CHAIN"] += 1
         elif row["动作存在"] == "1":
@@ -189,6 +191,10 @@ def audit(files, catalog, entries, *, manifest_sha256=None):
         status = "GROUP30_RELATION_BLOCKED"
     elif quarantined_actions:
         status = "GROUP30_AUDITED_WITH_QUARANTINE"
+        if quarantined_rows is not None:
+            # Row positions are internal to staging and never enter the aggregate receipt.
+            quarantined_rows.update((PREFIX + ACTIONS, n) for n in quarantine_candidates.values())
+            quarantined_rows.update((PREFIX + SEGMENTS, n) for n in segment_rows)
     return {"status": status,
             "quarantine": {"actions": len(quarantined_actions), "dependentSegments": dependent_segments},
             "files": len(counts), "records": sum(counts.values()), "recordsByFile": counts,

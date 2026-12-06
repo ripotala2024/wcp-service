@@ -1,5 +1,6 @@
 """Authored full-size ZIP for the disposable rehearsal. No private input is read."""
 import importlib.util
+from itertools import chain
 import json
 from pathlib import Path
 import tempfile
@@ -53,8 +54,14 @@ SYNTHETIC_WORK_DESCRIPTION = (
 )
 
 
-def generated_sources():
+def catalog_and_supplement_sources(catalog_additions=None):
     core = catalog_fixture.scale_fixture()
+    extras = catalog_additions or {}
+    # Some synthetic groups need specifically named catalogs. Keep the original combined
+    # catalog row count by dropping the same number of generated leaf consumption rows.
+    added_count = sum(len(rows) for rows in extras.values())
+    if added_count:
+        del core["标准消耗.csv"][-added_count:]
     ids = [row["工料机库标识"] for row in core["工料机库.csv"]]
     resources = core["工料机.csv"]
     pools = {lib: [] for lib in ids}
@@ -71,7 +78,7 @@ def generated_sources():
     for name, records in core.items():
         columns = fixture.core.SPEC[name] + fixture.core.REQUIRED[name] + ("发布状态",)
         columns += CORE_EXTRA_COLUMNS.get(name, ())
-        source[PREFIX + name] = fixture.csv_bytes(columns, records)
+        source[PREFIX + name] = fixture.csv_bytes(columns, chain(records, extras.get(name, ())))
 
     def rows(path):
         for i in range(COUNTS[path]):
@@ -127,6 +134,11 @@ def generated_sources():
 
     for path, columns in COLUMNS.items():
         source[path] = fixture.csv_bytes(columns, rows(path))
+    return source
+
+
+def generated_sources():
+    source = catalog_and_supplement_sources()
     # These 19 generated files contribute only preflight metadata. They are never business catalog rows.
     quotient, remainder = divmod(39214, 19)
     for i in range(19):

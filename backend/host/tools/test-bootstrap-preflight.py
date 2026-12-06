@@ -243,6 +243,23 @@ class GroupPreflightTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ALL_SOURCES_MEMBERS_MISMATCH"):
             p.preflight(self.path, raw, all_sources=True)
 
+    def test_staging_receives_verified_full_bytes_and_requires_every_audit(self):
+        source = self.all_sources(self.sources)
+        raw = self.group25.write_archive(self.path, source, roles=p.reference.ROLES)
+        (report, entries, catalog), verified = p.inspect_all_candidate(self.path, raw)
+        self.assertEqual(verified, source)
+        self.assertTrue(p.all_sources_passed(report))
+        for key in ("catalogAudit", "group25Audit", "group30Audit", "group35Audit", "group40Audit", "group41Audit",
+                    "group90Audit", "diagnosticAudit", "sourceCoverage"):
+            partial = dict(report)
+            del partial[key]
+            self.assertFalse(p.all_sources_passed(partial), key)
+        (scoped, _, _), supplemental = p.inspect_group25_candidate(self.path, raw)
+        self.assertEqual(set(supplemental), p.group.PATHS)
+        self.assertFalse(p.all_sources_passed(scoped))
+        self.assertFalse(p.all_sources_passed(dict(report, status="PREFLIGHT_PASS_WITH_QUARANTINE")))
+        self.assertFalse(p.all_sources_passed(dict(report, calculationAllowed=True)))
+
     def test_all_sources_reports_diagnostic_failure_alongside_quarantine(self):
         source = self.all_sources(self.cross_library_sources())
         for broken in (False, True):
@@ -257,6 +274,8 @@ class GroupPreflightTest(unittest.TestCase):
                 manifest = p.preflight(self.path, raw)["manifestSha256"]
                 with patch.object(p.conversion, "QUARANTINE_MANIFEST_SHA256", manifest):
                     code, report = self.run_cli(raw, "--all-sources")
+                    self.assertEqual(p.all_sources_passed(report), not broken)
+                self.assertFalse(p.all_sources_passed(report))
                 self.assertEqual(report["group30Audit"]["status"], "GROUP30_AUDITED_WITH_QUARANTINE")
                 self.assertEqual(report["group90Audit"]["status"], "GROUP90_STRUCTURE_AUDITED")
                 if broken:

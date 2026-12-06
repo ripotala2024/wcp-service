@@ -84,6 +84,26 @@ class ConversionAuditTest(unittest.TestCase):
         self.assertEqual(result["references"]["segmentsWithPublishedAction"], 0)
         self.assertEqual(result["quarantine"], {"actions": 6, "dependentSegments": 2})
 
+    def test_only_successfully_quarantined_source_positions_reach_staging(self):
+        tables = with_cross_library_actions()
+        tables[conversion.ACTIONS].reverse()
+        tables[conversion.SEGMENTS].reverse()
+        digest = fixture_digest(tables)
+
+        def inspect(digest):
+            positions = set()
+            report = conversion.audit(sources(tables), catalog(), inventory(tables), manifest_sha256=digest,
+                                      quarantined_rows=positions)
+            return report["status"], positions
+
+        expected = {(conversion.PREFIX + conversion.ACTIONS, n) for n in range(1, 7)}
+        expected.update((conversion.PREFIX + conversion.SEGMENTS, n) for n in (1, 2))
+        with patch.object(conversion, "QUARANTINE_MANIFEST_SHA256", digest):
+            self.assertEqual(inspect(digest), ("GROUP30_AUDITED_WITH_QUARANTINE", expected))
+            self.assertEqual(inspect(None), ("GROUP30_RELATION_BLOCKED", set()))
+            tables[conversion.REPLACEMENTS][0]["条件存在"] = "0"
+            self.assertEqual(inspect(digest), ("GROUP30_RELATION_BLOCKED", set()))
+
     def test_preserves_unresolved_conditions_and_two_distinct_exclusion_reasons(self):
         tables = fixture()
         excluded = {"发布状态": "不参与计算", "未发布原因": "author fixture"}

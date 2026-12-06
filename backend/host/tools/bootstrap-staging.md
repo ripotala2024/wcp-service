@@ -133,3 +133,26 @@ python3 backend/host/tools/bootstrap-preflight.py --all-sources "$ZIP"
 钢筋参考回执按沿海定额库核对加工子目，并将摘要中的消耗行数和关键资源编号与同子目的标准消耗对照。诊断回执按来源、原因以及键和上下文的填写情况汇总。清单记录描述的是排除原因，不要求和各业务表中的排除行逐行对应。
 
 顶层 `sourceCoverage` 按三种来源角色汇总文件数和记录数，各来源只统计一次。固定包应合计 38 个文件、152,825 条。若第 30 组存在已登记隔离且其余组均通过，退出码为 0，顶层为 `PREFLIGHT_PASS_WITH_QUARANTINE`。任一组出现关系错误时退出码为 1，可在相应组回执中定位。文件身份或角色校验失败时，错误码见标准错误。对外回传退出码、状态、角色计数及有问题的组和错误码即可，原始行保留在本机。
+
+## 在本机 Podman 上暂存全部来源
+
+在独立服务工作树中，让 `ZIP` 指向固定数据包的绝对路径。使用已运行的本机 Podman Machine，以下为此次 Mac 使用的名称。
+
+```sh
+python3 backend/host/tools/bootstrap-rehearse.py --engine podman \
+  --podman-machine Sirius-Podman-Machine --authorized-local-use "$ZIP" --all-sources
+```
+
+命令先执行完整只读预检，再新建网络隔离的 MySQL 8.4.13 容器。目录和第 25 组分批写入，随后在同一候选下写入其余 19 个来源，逐行验证并重放。固定真实包成功时顶层为 `ALL_SOURCES_STAGED_DISABLED`，`preflightStatus` 为 `PREFLIGHT_PASS_WITH_QUARANTINE`。核对以下回执，再清理服务工作树。
+
+| 字段 | 固定真实包预期值 |
+| --- | --- |
+| `catalogRecords`、`group25.recordCount`、`remaining.recordCount` | 97,866、15,745、39,214 |
+| `stagedRecords`、`packageRecords` | 均为 152,825 |
+| `remaining.quarantinedActions`、`remaining.quarantinedSegments` | 6、0 |
+| `remaining.roleCounts` | 候选禁用 39,054、仅供参考 118、仅供诊断 42 |
+| 顶层与两个子批的 `candidateId`、`manifestSha256` | 三层一致 |
+| 三层的 `replayMatched`、`adoptionAllowed`、`calculationAllowed` | 分别为 true、false、false |
+| 顶层 `disposableContainerRemoved` | true |
+
+容器只由本次调用创建和清理。清理无法确认时命令返回 `DISPOSAL_UNCONFIRMED` 并给出本次容器标签。演练不会给生产库写入数据，也不执行费用表达式。云端用 `--synthetic-check --all-sources` 运行同一演练入口。

@@ -24,7 +24,8 @@ STATUS = "GROUP25_STAGED_DISABLED"
 def checked_sources(inspected, supplemental):
     report, entries, _ = inspected
     audit = report.get("group25Audit", {})
-    pre.need(report["status"] == "PREFLIGHT_PASS" and report["packageStatus"] == "CANDIDATE_DISABLED"
+    passed = pre.all_sources_passed(report) if "sourceCoverage" in report else report["status"] == "PREFLIGHT_PASS"
+    pre.need(passed and report["packageStatus"] == "CANDIDATE_DISABLED"
              and report["adoptionAllowed"] is False and report["calculationAllowed"] is False
              and audit.get("status") == "GROUP25_STRUCTURE_AUDITED" and audit.get("adoptionAllowed") is False
              and audit.get("calculationAllowed") is False, "GROUP25_AUDIT_REQUIRED")

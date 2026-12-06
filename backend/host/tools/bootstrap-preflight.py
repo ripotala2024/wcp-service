@@ -101,15 +101,49 @@ def bounded(z, info, limit):
         need(len(data) == info.file_size and len(data) <= limit and not stream.read(1), "MEMBER_SIZE_MISMATCH")
     return data
 
+def all_source_roles():
+    candidate_paths = {"发布数据/标准规则-v0/" + name for name in SPEC}.union(
+        group.PATHS, conversion.PATHS, auxiliary.PATHS, fee_basis.PATHS, fee_rates.PATHS)
+    return {**dict.fromkeys(candidate_paths, "CANDIDATE_DISABLED"), **reference.ROLES}
+
+
+def all_sources_passed(report):
+    """Require every full-package audit before allowing the disposable all-source writer."""
+    if (report.get("packageStatus") != "CANDIDATE_DISABLED" or not report.get("sourceCoverage")
+            or any(report.get(flag) is not False for flag in ("databaseWritten", "adoptionAllowed", "calculationAllowed"))):
+        return False
+    expected = {"catalogAudit": "CATALOG_RELATION_PASS", "group25Audit": "GROUP25_STRUCTURE_AUDITED",
+                "group35Audit": "GROUP35_STRUCTURE_AUDITED", "group40Audit": "GROUP40_STRUCTURE_AUDITED",
+                "group41Audit": "GROUP41_STRUCTURE_AUDITED", "group90Audit": "GROUP90_STRUCTURE_AUDITED",
+                "diagnosticAudit": "DIAGNOSTIC_STRUCTURE_AUDITED"}
+    g30 = report.get("group30Audit", {})
+    quarantine = g30.get("quarantine", {})
+    if report.get("status") == "PREFLIGHT_PASS_WITH_QUARANTINE":
+        if (report.get("manifestSha256") != conversion.QUARANTINE_MANIFEST_SHA256
+                or quarantine.get("actions") != conversion.EXPECTED_CROSS_LIBRARY_ACTIONS):
+            return False
+        expected["group30Audit"] = "GROUP30_AUDITED_WITH_QUARANTINE"
+    elif (report.get("status") == "PREFLIGHT_PASS" and report.get("manifestSha256") != conversion.QUARANTINE_MANIFEST_SHA256
+          and quarantine == {"actions": 0, "dependentSegments": 0}):
+        expected["group30Audit"] = "GROUP30_STRUCTURE_AUDITED"
+    else:
+        return False
+    for key, status in expected.items():
+        result = report.get(key, {})
+        if (result.get("status") != status or (key != "group25Audit" and result.get("issues") != {})
+                or (key != "catalogAudit" and result.get("databaseWritten") is not False)
+                or any(result.get(flag) is not False for flag in ("adoptionAllowed", "calculationAllowed"))):
+            return False
+    return True
+
+
 def _inspect(archive, raw, *, ship_components, group25, group30=False, group35=False, all_sources=False):
     # raw is deployment-controlled metadata, never obtained from the uploaded archive.
     inv = trusted_inventory(raw)
     prefix = "发布数据/标准规则-v0/"
     if all_sources:
         group25 = group30 = group35 = True
-        candidate_paths = {prefix + name for name in SPEC}.union(
-            group.PATHS, conversion.PATHS, auxiliary.PATHS, fee_basis.PATHS, fee_rates.PATHS)
-        roles = {**dict.fromkeys(candidate_paths, "CANDIDATE_DISABLED"), **reference.ROLES}
+        roles = all_source_roles()
         inventory_roles = {f["path"]: f["role"] for f in inv["files"]}
         need(roles.keys() == inventory_roles.keys(), "ALL_SOURCES_MEMBERS_MISMATCH")
         need(roles == inventory_roles, "ALL_SOURCES_ROLE_MISMATCH")
@@ -211,7 +245,7 @@ def _inspect(archive, raw, *, ship_components, group25, group30=False, group35=F
             report[key] = result
             if result["issues"] or result["status"] != expected:
                 report["status"] = "PREFLIGHT_BLOCKED"
-    return (report, entries, catalog), supplemental
+    return (report, entries, catalog), (all_files if all_sources else supplemental)
 
 def inspect_candidate(archive, raw, *, ship_components=False, group25=False, group30=False, group35=False,
                       all_sources=False):
@@ -221,6 +255,9 @@ def inspect_candidate(archive, raw, *, ship_components=False, group25=False, gro
 
 def inspect_group25_candidate(archive, raw):
     return _inspect(archive, raw, ship_components=False, group25=True)
+
+def inspect_all_candidate(archive, raw):
+    return _inspect(archive, raw, ship_components=False, group25=True, all_sources=True)
 
 def private_inventory():
     need(not os.getenv("CI") and not os.getenv("GITHUB_ACTIONS"), "PRIVATE_LOCAL_ONLY")

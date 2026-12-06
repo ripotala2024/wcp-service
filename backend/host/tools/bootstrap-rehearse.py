@@ -94,7 +94,10 @@ def remove_owned(engine_prefix, label):
         raise DisposalUnconfirmed(label) from exc
 
 
-def rehearse(inspected, supplemental=None, *, engine="docker", machine=None):
+def rehearse(inspected, supplemental=None, *, engine="docker", machine=None, all_files=None):
+    if all_files is not None:
+        need(stage.pre.all_sources_passed(inspected[0]), "FULL_SOURCE_AUDIT_REQUIRED")
+        supplemental = {path: all_files[path] for path in stage.pre.group.PATHS}
     engine_prefix = local_engine(engine, machine)
     image = pinned_image(engine_prefix)
     label = "wcp.rehearsal=" + secrets.token_hex(16)
@@ -136,6 +139,21 @@ def rehearse(inspected, supplemental=None, *, engine="docker", machine=None):
             need(group == bootstrap_group25_stage.persist(cid, tenant, version, inspected, supplemental, engine_prefix=engine_prefix),
                  "GROUP_REPLAY_MISMATCH")
             result["group25"] = dict(group, replayMatched=True)
+        if all_files is not None:
+            import bootstrap_remaining_stage
+            run(mysql, data=(HERE / "bootstrap-remaining-staging.sql").read_text(), phase="REMAINING_SCHEMA")
+            remaining = bootstrap_remaining_stage.persist(cid, tenant, version, inspected, all_files,
+                                                         engine_prefix=engine_prefix)
+            need(remaining == bootstrap_remaining_stage.persist(cid, tenant, version, inspected, all_files,
+                                                                engine_prefix=engine_prefix), "REMAINING_REPLAY_MISMATCH")
+            need(remaining["candidateId"] == first["candidateId"]
+                 and remaining["manifestSha256"] == first["manifestSha256"], "REMAINING_PARENT_MISMATCH")
+            total = first["catalogRecords"] + group["recordCount"] + remaining["recordCount"]
+            need(total == result["packageRecords"] and len(counts) + group["fileCount"] + remaining["fileCount"]
+                 == first["fileMetadataCount"], "FULL_STAGING_COVERAGE_MISMATCH")
+            result.update(remaining=dict(remaining, replayMatched=True), stagedRecords=total,
+                          sourceCoverage=inspected[0]["sourceCoverage"], preflightStatus=inspected[0]["status"],
+                          status="ALL_SOURCES_STAGED_DISABLED")
     finally:
         # Find only this invocation, including a create interrupted before its ID was returned.
         remove_owned(engine_prefix, label)
@@ -147,17 +165,22 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--authorized-local-use", metavar="ZIP", type=Path)
     mode.add_argument("--synthetic-check", action="store_true", help="use only the generated regression fixture")
-    parser.add_argument("--group25", action="store_true", help="also stage and replay the twelve supplement sources")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--group25", action="store_true", help="also stage and replay the twelve supplement sources")
+    scope.add_argument("--all-sources", action="store_true", help="stage and replay all 38 sources, preserving quarantine and roles")
     parser.add_argument("--engine", choices=("docker", "podman"), default="docker")
     parser.add_argument("--podman-machine", help="local macOS Podman machine name (default: podman-machine-default)")
     opts = parser.parse_args()
     if opts.podman_machine and opts.engine != "podman":
         parser.error("--podman-machine requires --engine podman")
     try:
-        supplemental = None
+        supplemental = all_files = None
         if opts.synthetic_check:
             with tempfile.TemporaryDirectory() as directory:
-                if opts.group25:
+                if opts.all_sources:
+                    from bootstrap_all_sources_fixture import synthetic_candidate
+                    inspected, all_files = synthetic_candidate(directory)
+                elif opts.group25:
                     from bootstrap_group25_scale_fixture import synthetic_candidate
                     inspected, supplemental = synthetic_candidate(directory)
                 else:
@@ -165,15 +188,18 @@ def main():
                     inspected = fixture.candidate(directory)
             source = "SYNTHETIC"
         else:
-            if opts.group25:
+            if opts.all_sources:
+                inspected, all_files = stage.pre.inspect_all_candidate(opts.authorized_local_use, stage.pre.private_inventory())
+            elif opts.group25:
                 inspected, supplemental = stage.pre.inspect_group25_candidate(opts.authorized_local_use,
                                                                               stage.pre.private_inventory())
             else:
                 inspected = stage.inspect_private_candidate(opts.authorized_local_use)
             source = "PINNED_PRIVATE_ZIP"
-        need(inspected[0]["status"] == "PREFLIGHT_PASS" and
-             inspected[0]["catalogAudit"]["status"] == "CATALOG_RELATION_PASS", "SOURCE_RELATION_BLOCKED")
-        result = rehearse(inspected, supplemental, engine=opts.engine, machine=opts.podman_machine)
+        if not opts.all_sources:
+            need(inspected[0]["status"] == "PREFLIGHT_PASS" and
+                 inspected[0]["catalogAudit"]["status"] == "CATALOG_RELATION_PASS", "SOURCE_RELATION_BLOCKED")
+        result = rehearse(inspected, supplemental, engine=opts.engine, machine=opts.podman_machine, all_files=all_files)
         print(json.dumps(dict(result, source=source), sort_keys=True))
     except DisposalUnconfirmed as exc:
         print(json.dumps({"status": "BLOCKED", "code": "DISPOSAL_UNCONFIRMED", "containerLabel": str(exc)}),
