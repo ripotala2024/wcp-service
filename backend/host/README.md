@@ -220,3 +220,14 @@ bash backend/host/verify-dev-runtime.sh /path/to/fresh-jeecg-checkout --trial
 独立试用步骤：建合成项目及单位工程，套用 SYNTH-ARITH-001，工程量250，工料机采用全部标准基价，施工取费明确计取0.1，保存后执行计算；按合成首链契约预期 385.00。预览计算明细，下载并查看研发 Excel；返回项目列表再打开工程核对输入与当前运行。以上不代表 G05 或行业标准结果。
 
 在操作终端按 Enter 正常停止，检查 WCP-TRIAL STOP_CONFIRMED PASS 和 WCP-RUNTIME DISPOSABLE_STORAGE_REMOVED PASS。试用数据随临时库销毁，不提供续用或备份恢复承诺；退出浏览器不等于停止终端进程。SIGINT/SIGTERM 触发本次资源清理，但不伪造正常停止证据。异常时仅核对本次容器 ID/私有目录，不全局 prune、不删除既有资源。删除临时卷不证明物理介质擦除。凭据仅在私人终端显示，禁止上传终端录屏或凭据；CI 的 `--trial-check` 独立模式不打印密码、不进入交互等待、不导入真实源，使用真实 Chromium 完成空库登录、建项目、套额、385.00、报表下载摘要、重开与跨租户拒绝，并确认实际 DB、停止和清理。该模式的真实CI结果仍以具体候选日志为准，人工前台终端交互与远程转发并未因此验收。
+
+## 固定沿海主定额库整库只读预检（不导入）
+
+```sh
+# 仅在明确授权的独立目录执行；原文件必须与固定源 Git blob 完全一致。
+node backend/host/tools/coastal-catalog-source-audit.mjs /authorized/standard-rules-v0
+```
+
+工具固定 wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc 的7个原CSV（含定额章节、工料机库），按原始字节数及 Git blob SHA-1 校验后读取完整 CSV。诊断仅限沿海水工主库 CN-19Water-Coastal-SGJZ-DE 与其引用的工料机库；检查库关联、章节父链、定额/资源/类型/消耗身份与引用、缺失必要原始值及发布状态。仅对 raw 类型0/1/2且仅计量=0的可发布消耗检查普通资源必需量价；类型3基价伪行、仅计量、其他原始类型分别统计，计数可能交叉，不将其自动作为普通资源，也不判定各专业规则。合法零、空值、非法数值文本及负值分开；不推断基数、市场价、地区费率、行业舍入或正式采用。源结构错误或上述普通量价必需值缺失/非法时退出非零；退出0只表示这个窄结构预检通过，仍须人工审查，所有放行标志恒false。不输出原始金额、费率、公式或行正文，不写数据库，不改变标准包管理权限和导入契约。
+
+实际固定源的隔离连接器只读观察见 [coastal-catalog-source-observation.json](../../docs/architecture/wcp/evidence/coastal-catalog-source-observation.json)。本地 Node 文件 CLI 需授权原文件实际执行；普通CI仅作者小型结构夹具，不加载真实文件。原生 V007/V011/V013 真实目录回读、正式导入、行业核价和 G05 仍独立验证。

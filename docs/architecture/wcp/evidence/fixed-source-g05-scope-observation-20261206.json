@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "WCP-FIXED-SOURCE-G05-SCOPE-OBSERVATION-1",
+  "sourceRepository": "ripotala2024/wcp-docs",
+  "sourceRevision": "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc",
+  "execution": "ACTUAL_PINNED_GIT_BLOB_BYTES_READ_ONLY_SECTION_RECORD_INSPECTION",
+  "digestMethod": "Decoded complete connector base64, byte length and Git blob SHA1; SHA1 abc and empty Git blob self-tests",
+  "originalFilesPersisted": false,
+  "sourceRepositoryModified": false,
+  "nativeSqliteInventoryRun": false,
+  "industryGoldenEstablished": false,
+  "approvalEstablished": false,
+  "filter": {
+    "PriceRule": "CN.19Water.Coastal.JJB",
+    "CostTypeText": "1",
+    "ProjectModelText": "2",
+    "IsTwoAndThreeText": "0"
+  },
+  "journalPathsAtPinnedDirectory": 0,
+  "files": [
+    {
+      "file": "南山深水码头.db",
+      "bytes": 5040128,
+      "gitBlob": "5501b6d417652ec2c675ccdad938454c7d824426",
+      "verified": true,
+      "sqlitePageBytes": 1024,
+      "pages": 4922,
+      "declaredSectionColumns": 83,
+      "physicalSectionRecordWidths": {
+        "81": 8,
+        "83": 3
+      },
+      "sectionRows": 11,
+      "scopeFieldsPhysicallyComplete": 11,
+      "coastalRuleRows": 9,
+      "coastalModelUnitRows": 8,
+      "budgetUnitRows": 0,
+      "coastalBudgetSections": 0,
+      "missingRequiredTablesOrColumns": 0,
+      "downstreamInventory": "EMPTY_MATCHED_SCOPE_NOT_NATIVE_QUERY"
+    },
+    {
+      "file": "测试工程999.db",
+      "bytes": 164864,
+      "gitBlob": "2129706da3fcf9c09938fc08e05a816010d1ac7d",
+      "verified": true,
+      "sqlitePageBytes": 1024,
+      "pages": 161,
+      "sectionRows": 2,
+      "scopeFieldsPhysicallyComplete": 2,
+      "coastalRuleRows": 0,
+      "coastalModelUnitRows": 0,
+      "budgetUnitRows": 1,
+      "coastalBudgetSections": 0,
+      "missingRequiredTablesOrColumns": 1,
+      "missingTable": "PJ_CN19WaterCoastalJJBFeeDetail",
+      "downstreamInventory": "NOT_RUN"
+    },
+    {
+      "file": "黄河贵德段航运.db",
+      "bytes": 8357888,
+      "gitBlob": "1e092281f83b52073daee407bc2e523b397bd5a2",
+      "verified": true,
+      "sqlitePageBytes": 1024,
+      "pages": 8162,
+      "declaredSectionColumns": 83,
+      "physicalSectionRecordWidths": {
+        "76": 19,
+        "83": 1
+      },
+      "sectionRows": 20,
+      "scopeFieldsPhysicallyComplete": 20,
+      "coastalRuleRows": 0,
+      "coastalModelUnitRows": 0,
+      "budgetUnitRows": 0,
+      "coastalBudgetSections": 0,
+      "missingRequiredTablesOrColumns": 1,
+      "missingTable": "PJ_CN19WaterCoastalJJBFeeDetail",
+      "downstreamInventory": "NOT_RUN"
+    },
+    {
+      "file": "龙羊峡码头二期.db",
+      "bytes": 373760,
+      "gitBlob": "042a782ccf0b1549a415a83b5d7cca996cdbdd4e",
+      "verified": true,
+      "sqlitePageBytes": 1024,
+      "pages": 365,
+      "sectionRows": 2,
+      "scopeFieldsPhysicallyComplete": 2,
+      "coastalRuleRows": 0,
+      "coastalModelUnitRows": 0,
+      "budgetUnitRows": 0,
+      "coastalBudgetSections": 0,
+      "missingRequiredTablesOrColumns": 1,
+      "missingTable": "PJ_CN19WaterCoastalJJBFeeDetail",
+      "downstreamInventory": "NOT_RUN"
+    }
+  ],
+  "excludedEmptyFile": {
+    "file": "黄河贵德段航运提升改造工程20240626-2.9亿.db",
+    "bytes": 0,
+    "gitBlob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+  },
+  "summary": {
+    "verifiedDistinctNonemptyBlobs": 4,
+    "sectionRows": 35,
+    "scopeFieldsPhysicallyComplete": 35,
+    "coastalBudgetSections": 0,
+    "dbsMissingRequiredFeeDetailTable": 3,
+    "conclusion": "NO_MATCH_IN_FOUR_FIXED_GIT_BLOBS_UNDER_NARROW_SCOPE"
+  },
+  "limitations": [
+    "V8 raw SQLite rowid table page/record inspection, not native sqlite3 SQL, integrity_check or full recovery",
+    "Two larger files first rejected strict full row width; follow-up only reads four physical scope fields, all present; no invented SQLite trailing defaults",
+    "No proof of frozen original/live software state from Git directory absence of journals",
+    "No item, resource, fee, old report or independent amount acceptance inferred",
+    "G05 requires independently saved authorized coastal budget project and actual expected results"
+  ]
+}

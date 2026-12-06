@@ -1,0 +1,145 @@
+{
+  "schemaVersion": "WCP-COASTAL-CATALOG-SOURCE-OBSERVATION-1",
+  "sourceRepository": "ripotala2024/wcp-docs",
+  "sourceRevision": "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc",
+  "sourceBlobs": {
+    "定额库.csv": {
+      "bytes": 1043,
+      "sha": "55d32f0b29eadedeccb6dd8d3ea26025f7706e6f"
+    },
+    "定额章节.csv": {
+      "bytes": 210837,
+      "sha": "e98c6d9bc07a619201791ed4b31e2c1f4f80b6c7"
+    },
+    "定额目录.csv": {
+      "bytes": 2052853,
+      "sha": "01652a0e03d7ed6f37f4b27b7dcc20a7fe8febee"
+    },
+    "工料机库.csv": {
+      "bytes": 327,
+      "sha": "9e947e605e8210b1890bdcb05d46d8b21dd5e5d2"
+    },
+    "工料机.csv": {
+      "bytes": 1425380,
+      "sha": "98733c4ff0feb249d6692dc25a6ab01424275d8e"
+    },
+    "工料机类型.csv": {
+      "bytes": 1636,
+      "sha": "057bfea0859eee4aeb388cd416cc8e6779ea9a46"
+    },
+    "标准消耗.csv": {
+      "bytes": 8294537,
+      "sha": "37ba1796c460115a8cc8b588636381791d1788df"
+    }
+  },
+  "inspectorBlob": "a9db003b6674a39dbbe4ad4be1fee41f13edfc04",
+  "execution": "ACTUAL_SOURCE_BASE64_SHA1_CHECKED_V8_PURE_FUNCTION",
+  "nativeNodeCliRun": false,
+  "authorizationApprovalEstablished": false,
+  "actualDatabaseImport": false,
+  "mode": "COASTAL_CATALOG_STRUCTURE_ONLY",
+  "status": "STRUCTURE_OK",
+  "library": "CN-19Water-Coastal-SGJZ-DE",
+  "resourceLibrary": "CN-19Water-Coastal-GLJK",
+  "counts": {
+    "allFiles": {
+      "定额库.csv": 6,
+      "定额章节.csv": 1085,
+      "定额目录.csv": 8091,
+      "工料机库.csv": 3,
+      "工料机.csv": 9202,
+      "工料机类型.csv": 29,
+      "标准消耗.csv": 79450
+    },
+    "selectedFiles": {
+      "定额库.csv": 1,
+      "定额章节.csv": 382,
+      "定额目录.csv": 2601,
+      "工料机库.csv": 1,
+      "工料机.csv": 3335,
+      "工料机类型.csv": 12,
+      "标准消耗.csv": 33340
+    },
+    "chapterRoots": 9,
+    "ordinaryPriceBearingRows": 17021,
+    "referencedOrdinaryResources": 326
+  },
+  "checks": {
+    "libraryIdentityCount": 1,
+    "resourceLibraryIdentityCount": 1,
+    "libraryResourceLinkMatches": 1,
+    "duplicateChapterKeys": 0,
+    "duplicateQuotaKeys": 0,
+    "duplicateResourceKeys": 0,
+    "duplicateResourceTypeKeys": 0,
+    "duplicateConsumptionSourceIds": 0,
+    "missingChapterKeysOrNames": 0,
+    "missingQuotaIdentity": 0,
+    "missingResourceIdentity": 0,
+    "missingResourceTypeIdentity": 0,
+    "missingConsumptionIdentity": 0,
+    "chapterMissingAncestors": 0,
+    "chapterCycleRows": 0,
+    "orphanQuotaChapters": 0,
+    "orphanResourceTypes": 0,
+    "orphanConsumptionQuotas": 0,
+    "wrongConsumptionResourceLibrary": 0,
+    "orphanConsumptionResources": 0,
+    "publishableQuotaWithUnavailableChapter": 0,
+    "publishableResourceWithUnavailableType": 0,
+    "publishableConsumptionWithUnavailableParent": 0
+  },
+  "diagnostics": {
+    "quotaUnitMissing": 0,
+    "quotaReportedBase": {
+      "missing": 0,
+      "invalid": 0,
+      "zero": 16,
+      "negative": 0,
+      "positive": 2585
+    },
+    "ordinaryConsumption": {
+      "missing": 0,
+      "invalid": 0,
+      "zero": 0,
+      "negative": 0,
+      "positive": 17021
+    },
+    "referencedOrdinaryBasePrice": {
+      "missing": 0,
+      "invalid": 0,
+      "zero": 0,
+      "negative": 0,
+      "positive": 326
+    },
+    "referencedOrdinaryResourceUnitMissing": 0,
+    "publishableQuotaWithoutConsumption": 0,
+    "publishableQuotaWithoutOrdinaryPriceBearingRows": 30,
+    "basePseudoRows": 2601,
+    "measurementOnlyRows": 781,
+    "otherOrUnresolvedResourceTypeRows": 13718,
+    "unknownMeasurementFlagRows": 0,
+    "resourceTypeParentNotInCatalog": 0,
+    "nonPublishableCounts": {
+      "定额库.csv": 0,
+      "定额章节.csv": 0,
+      "定额目录.csv": 0,
+      "工料机库.csv": 0,
+      "工料机.csv": 0,
+      "工料机类型.csv": 0,
+      "标准消耗.csv": 0
+    }
+  },
+  "ordinaryRequiredValueIssues": 0,
+  "adoptionAllowed": false,
+  "calculationAllowed": false,
+  "issueAllowed": false,
+  "reviewRequired": true,
+  "limitations": [
+    "RAW_TYPES_ARE_NOT_APPROVED_PRICING_ROLES",
+    "NO_MARKET_PRICE_OR_FEE_SELECTION",
+    "NO_BASIS_OR_ROUNDING_INFERENCE",
+    "NO_IMPORT_OR_DATABASE_WRITE",
+    "G05_INDEPENDENT_GOLDEN_REQUIRED"
+  ]
+}
