@@ -1,0 +1,73 @@
+import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.WCP_PLAYWRIGHT_MODULE);
+const browser=await chromium.launch({headless:true});
+const context=await browser.newContext({viewport:{width:1440,height:960}});
+const page=await context.newPage();
+page.setDefaultTimeout(20000);
+let count=0;
+const pass=label=>{count++;console.log('WCP-TRIAL-BROWSER',label,'PASS');};
+const errors=[];
+page.on('pageerror',()=>errors.push('PAGE_ERROR'));
+const button=name=>page.getByRole('button',{name,exact:true});
+const projectName='Synthetic isolated trial project',sectionName='Synthetic isolated trial section';
+async function login(user,tenant){
+  const pending=page.waitForResponse(r=>r.url().includes('/jeecg-boot/sys/randomImage/')&&r.status()===200);
+  await page.goto('http://127.0.0.1:4173/');
+  const response=await pending,key=new URL(response.url()).pathname.split('/').at(-1);
+  const prefix=createHash('md5').update(key+process.env.WCP_SIGNATURE_SECRET).digest('hex');
+  const keys=execFileSync('docker',['exec','wcp-mvp-redis','redis-cli','--scan','--pattern',prefix+'*'],{encoding:'utf8'}).trim().split('\n');
+  assert.equal(keys.length,1);const code=keys[0].slice(prefix.length);assert.match(code,/^[a-z0-9]{4}$/);
+  await page.getByRole('img',{name:'登录验证码'}).waitFor();
+  assert.equal(await page.getByRole('img',{name:'登录验证码'}).evaluate(i=>i.complete&&i.naturalWidth>0),true);
+  await page.getByLabel('账号').fill(user);await page.getByLabel('密码').fill(process.env.WCP_PROBE_PASSWORD);
+  await page.getByLabel('企业 ID').fill(tenant);await page.getByLabel('验证码',{exact:true}).fill(code);
+  await button('登录').click();await page.getByRole('heading',{name:'项目列表',exact:true}).waitFor();
+}
+async function total(value){await page.waitForFunction(v=>document.querySelector('[data-testid="current-total"]')?.textContent===v,value);}
+try{
+  await login('wcp_mvp_a','91001');
+  assert.equal(await page.getByRole('table',{name:'已授权项目列表',exact:true}).locator('tbody tr').count(),0);
+  assert.match(await page.getByTestId('project-list-empty').innerText(),/暂无可访问项目/);
+  pass('FRESH_DATABASE_AND_ACTUAL_LOGIN');
+  await page.getByLabel('预算项目名称').fill(projectName);await button('创建项目 / 重试').click();
+  await page.getByRole('cell',{name:projectName,exact:true}).waitFor();
+  await button('查看项目属性 '+projectName).click();await button('计价工作台').click();
+  await page.getByLabel('自动保存',{exact:true}).uncheck();
+  await page.getByLabel('单位工程名称').fill(sectionName);await button('创建单位工程').click();
+  await button('套用定额 SYNTH-ARITH-001').click();
+  await page.getByRole('status').filter({hasText:'已套额'}).waitFor();
+  pass('PROJECT_SECTION_AND_STANDARD_ADOPTION');
+  await page.getByLabel('工程量 1',{exact:true}).fill('250');
+  await button('工料机单价').click();await button('采用全部标准基价').click();
+  await button('施工取费').click();await page.getByLabel('计取状态',{exact:true}).selectOption('ENABLED');
+  await page.getByLabel('费率',{exact:true}).fill('0.1');
+  await button('保存输入').click();await page.getByRole('status').filter({hasText:'已保存'}).waitFor();
+  await button('执行计算').click();await total('385.00');
+  pass('REAL_PERSISTED_SYNTHETIC_CALCULATION');
+  await button('单位工程报表').click();await button('预览计算明细').click();
+  await page.getByTestId('report-total').waitFor();assert.equal(await page.getByTestId('report-total').innerText(),'385.00');
+  const pendingDownload=page.waitForEvent('download');
+  const responsePromise=page.waitForResponse(r=>r.request().method()==='GET'&&r.url().endsWith('/report.xlsx'));
+  await button('导出 Excel').click();
+  const [download,response]=await Promise.all([pendingDownload,responsePromise]);
+  assert.equal(response.status(),200);assert.match(download.suggestedFilename(),/^wcp-synthetic-[0-9a-f-]+\.xlsx$/);
+  const parts=[];for await(const part of await download.createReadStream())parts.push(part);
+  const bytes=Buffer.concat(parts);assert.equal(bytes.subarray(0,4).toString('hex'),'504b0304');
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),response.headers()['x-wcp-download-sha256']);
+  pass('REAL_VERIFIED_REPORT_DOWNLOAD');
+  await button('项目管理').click();await page.getByTestId('project-manager-page').waitFor();
+  await button('展开单位工程 '+projectName).click();await button('进入造价书 '+sectionName).click();await total('385.00');
+  assert.equal(await page.getByLabel('工程量 1',{exact:true}).inputValue(),'250');
+  await button('项目管理').click();await page.getByTestId('project-manager-page').waitFor();
+  await login('wcp_mvp_b','91002');
+  assert.equal(await page.getByRole('table',{name:'已授权项目列表',exact:true}).locator('tbody tr').count(),0);
+  assert.equal(await page.getByRole('cell',{name:projectName,exact:true}).count(),0);
+  assert.deepEqual(errors,[]);
+  pass('REOPEN_AND_CROSS_TENANT_ISOLATION');
+  console.log('WCP-TRIAL-BROWSER TOTAL',count,'assertions');
+}catch(e){console.error('WCP-TRIAL-BROWSER FAIL after',count,'assertions:',e.name);process.exitCode=1;}
+finally{await browser.close();}

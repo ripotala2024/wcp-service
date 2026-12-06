@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# CI-only disposable loopback environment. No business data, no public ingress.
+# Disposable loopback verification, or explicit foreground synthetic trial.
+# No business data, no public ingress or reuse of existing storage.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
@@ -11,6 +12,49 @@ case "${WCP_VERIFY_PINNED_REFERENCE:-0}" in
   *) echo 'WCP-REFERENCE SOURCE_MODE_INVALID' >&2; exit 1 ;;
 esac
 upstream=${1:?fresh built upstream checkout required}
+runtime_mode=${2:-verify}
+[[ $# -le 2 ]] || { echo 'WCP-RUNTIME INVALID_MODE' >&2; exit 2; }
+case "$runtime_mode" in
+  verify) ;;
+  --trial|--trial-check)
+    [[ "${WCP_VERIFY_PINNED_REFERENCE:-0}" = 0 ]] || { echo 'WCP-TRIAL REAL_SOURCE_FORBIDDEN' >&2; exit 2; }
+    [[ -z "${WCP_VISUAL_DIR:-}" ]] || { echo 'WCP-TRIAL VISUAL_CAPTURE_NOT_ENABLED' >&2; exit 2; }
+    if [[ "$runtime_mode" = --trial ]]; then
+      [[ -z "${CI:-}" && -z "${GITHUB_ACTIONS:-}" && -t 0 && -t 1 ]] || { echo 'WCP-TRIAL INTERACTIVE_PRIVATE_TERMINAL_REQUIRED' >&2; exit 2; }
+    else
+      [[ "${GITHUB_ACTIONS:-}" = true ]] || { echo 'WCP-TRIAL CHECK_REQUIRES_DISPOSABLE_CI_RUNNER' >&2; exit 2; }
+      : "${WCP_PLAYWRIGHT_MODULE:?isolated browser test tool required}"
+      test -d "$WCP_PLAYWRIGHT_MODULE"
+    fi
+    [[ "$(uname -s)" = Linux ]] || { echo 'WCP-TRIAL LINUX_DEDICATED_RUNNER_REQUIRED' >&2; exit 2; }
+    for command in git java javac javap jar python3 curl openssl docker nginx node npm; do command -v "$command" >/dev/null || { echo "WCP-TRIAL MISSING_TOOL $command" >&2; exit 2; }; done
+    [[ "$(node -v)" = v22.16.0 && "$(npm -v)" = 10.9.2 && "$(javac -version)" = 'javac 21.'* ]] || { echo 'WCP-TRIAL TOOLCHAIN_MISMATCH' >&2; exit 2; }
+    test -f frontend/node_modules/vite/bin/vite.js
+    test -z "$(git status --porcelain --untracked-files=no)"
+    test "$(git -C "$upstream" rev-parse HEAD)" = 49c29032e18df784f1a75123d90647bc8f74cedb
+    # No remote daemon, existing business containers, or occupied listeners.
+    # These checks do not replace the caller's explicit dedicated-runner requirement.
+    docker_endpoint=$(docker context inspect "$(docker context show)" --format '{{.Endpoints.docker.Host}}')
+    [[ "$docker_endpoint" = unix:///* && ( -z "${DOCKER_HOST:-}" || "$DOCKER_HOST" = unix:///* ) ]] || { echo 'WCP-TRIAL LOCAL_DOCKER_REQUIRED' >&2; exit 2; }
+    docker info >/dev/null
+    for name in wcp-mvp-mysql wcp-mvp-redis; do
+      if docker container inspect "$name" >/dev/null 2>&1; then echo 'WCP-TRIAL EXISTING_CONTAINER_REFUSED' >&2; exit 2; fi
+    done
+    python3 - <<'PY'
+import socket
+from contextlib import ExitStack
+with ExitStack() as stack:
+    for port in (13306,16379,18080,18081,4173):
+        s=stack.enter_context(socket.socket(socket.AF_INET,socket.SOCK_STREAM))
+        s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+        try:
+            s.bind(("127.0.0.1",port)); s.listen(1)
+        except OSError:
+            raise SystemExit("WCP-TRIAL PORT_OCCUPIED "+str(port))
+PY
+    ;;
+  *) echo 'WCP-RUNTIME INVALID_MODE' >&2; exit 2 ;;
+esac
 jar=$(find "$upstream/jeecg-boot/jeecg-module-system/jeecg-system-start/target" -maxdepth 1 -name 'jeecg-system-start-3.9.6.jar' | head -n1)
 test -f "$jar"
 jar=$(realpath "$jar")
@@ -63,6 +107,17 @@ cleanup() {
   exit "$original_status"
 }
 trap cleanup EXIT
+if [[ "$runtime_mode" != verify ]]; then
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  chmod 700 "$work"
+  # Refuse a stale artifact even if its file name and upstream pin are correct.
+  mkdir "$work/build-pin"
+  (cd "$work/build-pin" && jar xf "$jar" BOOT-INF/classes/wcp/calculation/BuildIdentity.class)
+  built=$(javap -constants -classpath "$work/build-pin/BOOT-INF/classes" wcp.calculation.BuildIdentity | sed -n 's/.* ID = "\([0-9a-f]\{40\}\)";/\1/p')
+  test "$built" = "$(git rev-parse HEAD)" || { echo 'WCP-TRIAL BUILD_ID_MISMATCH' >&2; exit 2; }
+  echo "WCP-TRIAL BUILD_ID $built"
+fi
 # Fixed manifests observed in historical successful PoC CI 47206944146.
 mysql_image='mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5'
 redis_image='redis:7.4@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738'
@@ -77,15 +132,19 @@ export MYSQL_ROOT_PASSWORD WCP_APP_PASSWORD WCP_SIGNATURE_SECRET WCP_PROBE_PASSW
 export MYSQL_PASSWORD="$WCP_APP_PASSWORD"
 export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
 export WCP_MYSQL_PORT=13306 WCP_REDIS_PORT=16379 WCP_HTTP_PORT=18080 WCP_UPLOAD_DIR="$work/upload"
-mysql_id=$(docker run -d --name wcp-mvp-mysql --label wcp.disposable=true -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD -e MYSQL_DATABASE=jeecg-boot -e MYSQL_USER=wcp_app -e MYSQL_PASSWORD "$mysql_image")
-redis_id=$(docker run -d --name wcp-mvp-redis --label wcp.disposable=true -p 127.0.0.1:16379:6379 "$redis_image")
+# Record each owned ID before start, so even a failed port publication
+# can remove this invocation's container and anonymous storage.
+mysql_id=$(docker create --name wcp-mvp-mysql --label wcp.disposable=true -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD -e MYSQL_DATABASE=jeecg-boot -e MYSQL_USER=wcp_app -e MYSQL_PASSWORD "$mysql_image")
+docker start "$mysql_id" >/dev/null
+redis_id=$(docker create --name wcp-mvp-redis --label wcp.disposable=true -p 127.0.0.1:16379:6379 "$redis_image")
+docker start "$redis_id" >/dev/null
 mysql() { docker exec -i -e MYSQL_PWD wcp-mvp-mysql mysql -uroot --batch --skip-column-names --default-character-set=utf8mb4 "$@"; }
 wait_mysql() {
   # The official image starts a temporary socket-only server during initialization.
   # Require the final TCP listener and the expected application account/database.
   for i in {1..120}; do
     local ready
-    if ready=$(docker exec -e MYSQL_PWD="$WCP_APP_PASSWORD" "$mysql_id" mysql --protocol=TCP -h127.0.0.1 -uwcp_app --batch --skip-column-names --connect-timeout=2 jeecg-boot -e 'SELECT 1' 2>/dev/null) && [[ "$ready" = 1 ]]; then
+    if ready=$(MYSQL_PWD="$WCP_APP_PASSWORD" docker exec -e MYSQL_PWD "$mysql_id" mysql --protocol=TCP -h127.0.0.1 -uwcp_app --batch --skip-column-names --connect-timeout=2 jeecg-boot -e 'SELECT 1' 2>/dev/null) && [[ "$ready" = 1 ]]; then
       return 0
     fi
     sleep 1
@@ -144,6 +203,58 @@ PY
   fi
   return 1
 }
+start_web() {
+  (cd frontend && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4173 --strictPort) >"$work/web.log" 2>&1 &
+  web_pid=$!
+  for i in {1..30}; do
+    if curl -fsS --max-time 2 http://127.0.0.1:4173/ >/dev/null; then break; fi
+    kill -0 "$web_pid"
+    sleep 1
+  done
+  curl -fsS --max-time 2 http://127.0.0.1:4173/ >/dev/null
+}
+stop_trial() {
+  # The foreground trial owns these process IDs and the edge prefix.
+  kill "$web_pid"; wait "$web_pid" || true; web_pid=
+  nginx -s quit -c "$root/backend/host/test/nginx.conf" -p "$work/" >/dev/null 2>&1
+  for i in {1..30}; do
+    if ! curl -fsS --max-time 1 http://127.0.0.1:18081/health/live >/dev/null 2>&1; then break; fi
+    sleep 1
+  done
+  stop
+  for url in http://127.0.0.1:4173/ http://127.0.0.1:18081/health/live "http://127.0.0.1:$WCP_HTTP_PORT/jeecg-boot/health/live"; do
+    if curl --max-time 2 -sS -o /dev/null "$url" 2>/dev/null; then echo 'WCP-TRIAL LISTENER_STILL_RESPONDING' >&2; return 1; fi
+  done
+  edge_started=
+  echo 'WCP-TRIAL STOP_CONFIRMED PASS'
+}
+run_trial() {
+  test "$(curl -fsS --max-time 10 http://127.0.0.1:18081/health/ready | python3 -c 'import json,sys;print(json.load(sys.stdin)["mode"])')" = SYNTHETIC_DEVELOPMENT
+  test "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/jeecg-boot/sys/user/list)" = 403
+  start_web
+  test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project')" = 0
+  echo 'WCP-TRIAL READY (synthetic only; no existing projects or real source data)'
+  if [[ "$runtime_mode" = --trial-check ]]; then
+    node backend/host/test/trial-browser-smoke.mjs
+    test "$(mysql jeecg-boot -e "SELECT COUNT(*) FROM wcp_section WHERE calculation_state='VALID'")" = 1
+    test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_reference_snapshot')" = 0
+    test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_rate_reference_snapshot')" = 0
+    echo 'WCP-TRIAL DATABASE_AND_SYNTHETIC_SCOPE PASS'
+  else
+    # Only the operator's private terminal receives the one-time password.
+    printf '\nWCP synthetic trial: http://127.0.0.1:4173/\nAccount: wcp_mvp_a\nTenant: 91001\nPassword: %s\nRead the captcha on the login page.\nPress Enter to stop and discard the trial database.\n' "$WCP_PROBE_PASSWORD" >/dev/tty
+    while :; do
+      kill -0 "$pid"; kill -0 "$web_pid"
+      if IFS= read -r -t 2 _ </dev/tty; then break; else
+        read_status=$?
+        if [[ "$read_status" = 1 ]]; then break; fi
+        [[ "$read_status" -gt 128 ]] || return 1
+      fi
+    done
+  fi
+  stop_trial
+  echo 'WCP-TRIAL SYNTHETIC_SESSION_FINISHED (not industry acceptance or production release)'
+}
 # Negative startup without WCP migration, then normal migration-before-start path.
 start
 check live 200 UP 100
@@ -187,6 +298,10 @@ edge_started=yes
 start
 check live 200 UP 100
 check ready 200 UP 15
+if [[ "$runtime_mode" != verify ]]; then
+  run_trial
+  exit 0
+fi
 for missing in V012 V013; do
   mysql jeecg-boot -e "UPDATE wcp_schema_migration SET version='${missing}_FIXTURE_REMOVED' WHERE version='$missing'"
   check live 200 UP 5
@@ -246,14 +361,7 @@ echo 'WCP-CALC PERSISTED_COUNTS_AND_DENIED_NO_SIDE_EFFECT PASS'
 # CI installs pinned test-only Playwright separately; never add it to runtime bundles.
 : "${WCP_PLAYWRIGHT_MODULE:?test-only Playwright module path required}"
 test -d "$WCP_PLAYWRIGHT_MODULE"
-(cd frontend && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4173 --strictPort) >"$work/web.log" 2>&1 &
-web_pid=$!
-for i in {1..30}; do
-  if curl -fsS --max-time 2 http://127.0.0.1:4173/ >/dev/null; then break; fi
-  kill -0 "$web_pid"
-  sleep 1
-done
-curl -fsS --max-time 2 http://127.0.0.1:4173/ >/dev/null
+start_web
 node backend/host/test/browser-smoke.mjs
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project')" = 4
 test "$(mysql jeecg-boot -e 'SELECT COUNT(*) FROM wcp_project_grant')" = 4

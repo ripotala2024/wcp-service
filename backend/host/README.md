@@ -196,3 +196,27 @@ node backend/host/tools/original-prototype-capture.mjs \
 ```
 
 工具本身拒绝CI/GITHUB_ACTIONS环境，核对原件字节长度与固定Git blob，候选目录清单须独立复验并匹配显式SHA、run、attempt。原件只经Chromium内存路由提供，无网络服务，对其他请求拒绝；不写原型源、不调用导出、不确认重置、不注入页面私有状态。每态全新context，固定1440x960视口；实际seed页面交互定位，异常状态若不可达则NOT_CAPTURED，不修改内部业务对象。输出原件图片与prototype-pair-index.json仅本地保管；状态索引明确候选为局部区域截图、原件为全视口，不能直接像素等同。退出0表示17态原件采集成功（不表示通过视觉）；退出2表示部分状态未捕获；退出1表示预检或执行失败。每个PAIR_READY_FOR_HUMAN_REVIEW仍为NOT_REVIEWED，人工需核对导航、作用域、布局、内容、交互及缺失。没有候选对应图片的STATE-project-report-invalid和STATE-basedata-rejected继续NOT_PAIRED；即使原型原件捕获也不代表候选功能完成。原件导入拒绝是原型演示，不是实际标准包导入。当前代码与两组作者机制检查待CI；真实原件运行/逐态对比、辅助技术及Office仍未执行。
+
+## 前台隔离试用模式（候选，非持续部署）
+
+复用上文固定 JEECG 构建、V001–V013 迁移、MySQL/Redis 固定镜像和默认拒绝的 Nginx/Vite 本地代理。普通 `verify-dev-runtime.sh <upstream>` 保持全量验证并自动清理；新增显式 `--trial` 只用于专用 Linux 开发机的前台交互终端。模式拒绝 CI、真实来源模式、截图工件目录、远程 Docker、同名现有容器和占用的固定端口，检查已构建 JAR 内 BuildIdentity 与当前 WCP 检出 SHA 一致。不使用真实工程或真实标准源，不在已有业务宿主运行，不启用公网入口或长期留存。检查不能证明机器本身符合数据安全要求，仍须操作者确认专用环境。
+
+先在新检出的候选仓库根目录按“固定候选复现清单”准备 JDK21、Maven、Node22.16.0/npm10.9.2、Docker、Nginx 等及固定 fresh JEECG 源码。构建一次并安装前端锁定依赖：
+
+```sh
+# 使用专用隔离 Linux 主机上的私人终端，不执行 set -x，不使用 tee 记录凭据。
+umask 077
+test -z "$(git status --porcelain)"
+git rev-parse HEAD
+# 这里的 upstream 是专用工作目录外的新检出，不是既有客户工程。
+bash backend/host/build.sh /path/to/fresh-jeecg-checkout
+npm ci --prefix frontend --no-audit --no-fund
+unset WCP_VERIFY_PINNED_REFERENCE WCP_AUTHORIZED_REFERENCE_DIR WCP_AUTHORIZED_RATE_SCENARIO WCP_AUTHORIZED_RATE_EVIDENCE_DIR WCP_VISUAL_DIR
+bash backend/host/verify-dev-runtime.sh /path/to/fresh-jeecg-checkout --trial
+```
+
+启动先实际完成隔离初始化和迁移检查，然后显示 WCP-TRIAL READY。操作终端会显示本次随机合成账号密码（账号 wcp_mvp_a，企业91001）；浏览器访问 `http://127.0.0.1:4173/`，按页面图片输入验证码。初始无项目，必须在 UI 中显式创建。没有 Playwright 依赖要求；默认合成标准配置可用于套额、输入、保存、核价、查看报表。实际来源参考目录在此模式未导入；不要把该试用称为真实工程试算。若浏览器和专用机器不在一起，可由已授权操作者使用自身已配置的 SSH 本地转发（如 `ssh -N -L 4173:127.0.0.1:4173 <专用主机>`），仍访问本机 loopback，不开放服务端口；不建议暴露 Vite、Nginx、JEECG、MySQL 或 Redis。
+
+独立试用步骤：建合成项目及单位工程，套用 SYNTH-ARITH-001，工程量250，工料机采用全部标准基价，施工取费明确计取0.1，保存后执行计算；按合成首链契约预期 385.00。预览计算明细，下载并查看研发 Excel；返回项目列表再打开工程核对输入与当前运行。以上不代表 G05 或行业标准结果。
+
+在操作终端按 Enter 正常停止，检查 WCP-TRIAL STOP_CONFIRMED PASS 和 WCP-RUNTIME DISPOSABLE_STORAGE_REMOVED PASS。试用数据随临时库销毁，不提供续用或备份恢复承诺；退出浏览器不等于停止终端进程。SIGINT/SIGTERM 触发本次资源清理，但不伪造正常停止证据。异常时仅核对本次容器 ID/私有目录，不全局 prune、不删除既有资源。删除临时卷不证明物理介质擦除。凭据仅在私人终端显示，禁止上传终端录屏或凭据；CI 的 `--trial-check` 独立模式不打印密码、不进入交互等待、不导入真实源，使用真实 Chromium 完成空库登录、建项目、套额、385.00、报表下载摘要、重开与跨租户拒绝，并确认实际 DB、停止和清理。该模式的真实CI结果仍以具体候选日志为准，人工前台终端交互与远程转发并未因此验收。
