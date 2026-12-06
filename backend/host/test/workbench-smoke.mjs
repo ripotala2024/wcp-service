@@ -567,6 +567,48 @@ try {
   await closeWorkbench(page);
   assert.deepEqual(pageErrors,[]);
   pass('PROJECT_SECTION_DIRECT_OPEN_ACTUAL_REOPEN_AND_LEASE');
+  let associationWrites=0;
+  const watchAssociation=req=>{if(new URL(req.url()).pathname.startsWith('/api/v1/')&&req.method()!=='GET')associationWrites++;};
+  page.on('request',watchAssociation);
+  const association=page.getByRole('region',{name:'项目关联文件',exact:true});
+  const associationButton=page.getByRole('button',{name:'关联文件 '+projectName,exact:true});
+  const associationResponse=page.waitForResponse(r=>r.request().method()==='GET'&&/\/api\/v1\/projects\/[^/]+\/sections$/.test(new URL(r.url()).pathname)&&r.status()===200);
+  await associationButton.click();
+  const list=(await (await associationResponse).json()).data;assert.equal(list.length,1);
+  const actual=list[0];assert.equal(actual.name,sectionName);assert.equal(actual.inputRevision,'3');
+  await association.getByTestId('association-count').waitFor();
+  assert.equal(await association.getByTestId('association-count').innerText(),'已读取 1 个单位工程 · 2 条关联版本');
+  const planRows=association.getByTestId('associated-plan-row');
+  assert.equal(await planRows.count(),2);
+  assert.deepEqual(await association.getByTestId('associated-plan-version').allTextContents(),[actual.pricePlanVersionId,actual.ratePlanVersionId]);
+  assert.equal(await planRows.nth(0).getAttribute('data-kind'),'PRICE');
+  assert.equal(await planRows.nth(1).getAttribute('data-kind'),'RATE');
+  assert.match(await planRows.nth(0).innerText(),/单位工程/);
+  assert.equal(await association.getByRole('button',{name:/采用|修改|复制|共享|切换版本|保存/}).count(),0);
+  assert.equal(await expandProject.isDisabled(),true);
+  assert.equal(await page.getByRole('button',{name:'创建项目 / 重试',exact:true}).isDisabled(),true);
+  await captureVisual(page,association,'project-associated-versions-1440');
+  assert.equal(associationWrites,0);
+  pass('PROJECT_ASSOCIATIONS_ACTUAL_INDEPENDENT_PRICE_RATE_REFERENCES');
+  // A failed re-read removes previously displayed rows, rather than showing
+  // an old adopted version as if it were freshly authorized.
+  const deniedAssociation=async route=>{
+    const response=await route.fetch({maxRetries:0});assert.equal(response.status(),200);
+    await route.fulfill({response,status:403,json:{error:{code:'FORBIDDEN'}}});
+  };
+  await page.route(listPath,deniedAssociation);
+  try{
+    await association.getByRole('button',{name:'重新读取关联文件',exact:true}).click();
+    await association.getByRole('alert').filter({hasText:'读取单位工程失败'}).waitFor();
+    assert.equal(await planRows.count(),0);assert.equal(await association.getByTestId('association-count').count(),0);
+  }finally{await page.unroute(listPath,deniedAssociation);}
+  await association.getByRole('button',{name:'重新读取关联文件',exact:true}).click();
+  await association.getByTestId('association-count').waitFor();
+  assert.deepEqual(await association.getByTestId('associated-plan-version').allTextContents(),[actual.pricePlanVersionId,actual.ratePlanVersionId]);
+  await association.getByRole('button',{name:'关闭关联文件',exact:true}).click();await association.waitFor({state:'detached'});
+  assert.equal(await expandProject.isEnabled(),true);assert.equal(associationWrites,0);
+  page.off('request',watchAssociation);
+  pass('PROJECT_ASSOCIATIONS_DENIED_REFRESH_CLEARS_STALE_AND_RECOVERS');
   console.log('WCP-WORKBENCH TOTAL',count,'assertions');
 } catch(e) {
   console.error('WCP-WORKBENCH FAIL after',count,'assertions:',e.name);

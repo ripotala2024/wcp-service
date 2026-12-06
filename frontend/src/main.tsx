@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Workbench } from './Workbench';
 import { ProjectSectionsDisclosure } from './ProjectSectionsDisclosure';
+import { ProjectAssociationPanel } from './ProjectAssociationPanel';
 import { ProjectSummaryPanel } from './ProjectSummaryPanel';
 import { RateReferencePanel } from './RateReferencePanel';
 import { OrdinaryReferencePanel } from './OrdinaryReferencePanel';
@@ -57,6 +58,7 @@ function App() {
     setExpandedProject(null);setInitialSectionId(sectionId);setSelected(p);
   }
   const [summaryProject,setSummaryProject]=useState<Project|null>(null);
+  const [associatedProject,setAssociatedProject]=useState<Project|null>(null);
   const [rateReferenceOpen,setRateReferenceOpen]=useState(false);
   const [ordinaryReferenceOpen,setOrdinaryReferenceOpen]=useState(false);
   const [name, setName] = useState('');
@@ -124,7 +126,7 @@ function App() {
     finally { setBusy(false); }
   }
 
-  const panelOpen=selected!==null||summaryProject!==null||rateReferenceOpen||ordinaryReferenceOpen;
+  const panelOpen=selected!==null||summaryProject!==null||associatedProject!==null||rateReferenceOpen||ordinaryReferenceOpen;
   const filterDisabled=busy||panelOpen;
   return <main className="app-shell">
     <h1>WCP 水运工程造价</h1>
@@ -142,18 +144,18 @@ function App() {
     </form> : <>
       <h2>项目列表</h2>
       <p>当前企业：{session.tenant} <button disabled={busy} onClick={() => {
-        const clear=()=>{setSelected(null); setInitialSectionId(null); setSummaryProject(null); setRateReferenceOpen(false); setOrdinaryReferenceOpen(false); setSession(null); setProjects([]); resetProjectFilters(); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
+        const clear=()=>{setSelected(null); setInitialSectionId(null); setSummaryProject(null); setAssociatedProject(null); setRateReferenceOpen(false); setOrdinaryReferenceOpen(false); setSession(null); setProjects([]); resetProjectFilters(); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
         if(selected){workbench.current?.requestSessionExit(clear);return;}
         clear();
       }}>清除本地会话</button></p>
-      <p><button disabled={busy||selected!==null||summaryProject!==null||rateReferenceOpen||ordinaryReferenceOpen} onClick={()=>{setExpandedProject(null);setRateReferenceOpen(true);}}>费率来源参考查询</button> <button disabled={busy||selected!==null||summaryProject!==null||rateReferenceOpen||ordinaryReferenceOpen} onClick={()=>{setExpandedProject(null);setOrdinaryReferenceOpen(true);}}>普通定额双价格与取费参考</button></p>
+      <p><button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setRateReferenceOpen(true);}}>费率来源参考查询</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setOrdinaryReferenceOpen(true);}}>普通定额双价格与取费参考</button></p>
       <form onSubmit={e => { e.preventDefault(); void create(); }}>
         <label>预算项目名称 <input required maxLength={200} value={name} onChange={e => {
           setName(e.target.value); setCommand(crypto.randomUUID());
-        }} disabled={busy} /></label>
-        <button disabled={busy}>创建项目 / 重试</button>
+        }} disabled={busy||associatedProject!==null} /></label>
+        <button disabled={busy||associatedProject!==null}>创建项目 / 重试</button>
       </form>
-      <p><button disabled={busy} onClick={async () => {
+      <p><button disabled={busy||associatedProject!==null} onClick={async () => {
         setBusy(true); setError(''); try { await read(session); } catch { setError('读取失败'); } finally { setBusy(false); }
       }}>重新读取</button></p>
       <section aria-label="项目列表筛选及结果" className="project-list-panel">
@@ -176,7 +178,7 @@ function App() {
             const expanded=!filterDisabled&&expandedProject===p.id;
             return <Fragment key={p.id}><tr><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td>
               <button type="button" aria-expanded={expanded} aria-controls={expanded?'project-sections-'+p.id:undefined}
-                aria-label={(expanded?'折叠':'展开')+'单位工程 '+p.name} disabled={filterDisabled} onClick={()=>setExpandedProject(expanded?null:p.id)}>{expanded?'折叠单位工程':'展开单位工程'}</button> <button disabled={filterDisabled} onClick={()=>openProject(p)}>打开项目</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setSummaryProject(p);}}>项目工程费汇总</button>
+                aria-label={(expanded?'折叠':'展开')+'单位工程 '+p.name} disabled={filterDisabled} onClick={()=>setExpandedProject(expanded?null:p.id)}>{expanded?'折叠单位工程':'展开单位工程'}</button> <button disabled={filterDisabled} onClick={()=>openProject(p)}>打开项目</button> <button disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setSummaryProject(p);}}>项目工程费汇总</button> <button type="button" aria-label={'关联文件 '+p.name} disabled={filterDisabled} onClick={()=>{setExpandedProject(null);setAssociatedProject(p);}}>关联文件</button>
             </td></tr>{expanded&&<tr className="project-section-expanded"><td colSpan={5}>
               <ProjectSectionsDisclosure key={session.tenant+':'+session.userId+':'+p.id} project={p} tenantId={session.tenant}
                 headers={headers(session)} disabled={filterDisabled} onOpen={id=>openProject(p,id)}/>
@@ -188,6 +190,7 @@ function App() {
       </section>
       {rateReferenceOpen&&<RateReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setRateReferenceOpen(false)}/>}
       {ordinaryReferenceOpen&&<OrdinaryReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setOrdinaryReferenceOpen(false)}/>}
+      {associatedProject&&<ProjectAssociationPanel key={session.tenant+':'+session.userId+':'+associatedProject.id} project={associatedProject} tenantId={session.tenant} headers={headers(session)} onClose={()=>setAssociatedProject(null)}/>}
       {summaryProject&&<ProjectSummaryPanel key={summaryProject.id} project={summaryProject} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={()=>setSummaryProject(null)}/>}
       {selected && <Workbench ref={workbench} key={selected.id} project={selected} initialSectionId={initialSectionId} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={()=>{setSelected(null);setInitialSectionId(null);}} />}
     </>}

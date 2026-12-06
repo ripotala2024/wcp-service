@@ -46,6 +46,7 @@ export const CAPTURES=Object.freeze({
   'book-confirm-1440':spec('STATE-book-confirm',[role('confirm-title','heading','确认离开工作台'),role('cancel-focus','button','取消','focused'),role('confirm-action','button','确认离开')]),
   'xs-adoption-1440':spec('STATE-book-adjust',[id('xs-state','xs-adoption-state'),role('xs-preview','region','合成换算试算'),id('restored-total','current-total','text:539.00')]),
   'project-summary-1440':spec('STATE-project-report-preview',[id('selected-total','project-summary-total','text:1155.00'),role('freeze','button','冻结所选工程费'),role('section-archive','button','下载所选单位工程 Excel 包')]),
+  'project-associated-versions-1440':spec('STATE-files-populated',[role('association-table','table','当前关联版本'),id('two-plan-rows','associated-plan-row',2),id('association-count','association-count','text:已读取 1 个单位工程 · 2 条关联版本'),role('refresh-associations','button','重新读取关联文件')]),
   'project-frozen-1440':spec('STATE-project-report-preview',[id('batch-id','project-frozen-id'),id('frozen-total','project-frozen-total','text:1155.00'),role('export','button','导出冻结 Excel')]),
   // Supplemental states deliberately do not claim a matching approved prototype state.
   'project-summary-unselected-1440':spec(null,[role('preview-disabled','button','预览所选工程费','disabled'),id('no-total','project-summary-total','absent'),role('pending-disabled','checkbox','纳入 Synthetic summary Pending','disabled'),role('a-unchecked','checkbox','纳入 Synthetic summary A','unchecked')]),
