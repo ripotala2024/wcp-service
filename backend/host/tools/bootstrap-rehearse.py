@@ -117,6 +117,9 @@ def rehearse(inspected, supplemental=None):
             group = bootstrap_group25_stage.persist(cid, tenant, version, inspected, supplemental)
             need(group["candidateId"] == first["candidateId"] and
                  group["manifestSha256"] == first["manifestSha256"], "GROUP_PARENT_MISMATCH")
+            expected = inspected[0]["group25Audit"]
+            need(group["fileCount"] == expected["files"] and group["recordCount"] == expected["records"],
+                 "GROUP_COUNT_MISMATCH")
             need(group == bootstrap_group25_stage.persist(cid, tenant, version, inspected, supplemental),
                  "GROUP_REPLAY_MISMATCH")
             result["group25"] = dict(group, replayMatched=True)
@@ -138,8 +141,8 @@ def main():
         if opts.synthetic_check:
             with tempfile.TemporaryDirectory() as directory:
                 if opts.group25:
-                    fixture = load("group_fixture", "test-bootstrap-group25-stage.py")
-                    inspected, supplemental = fixture.synthetic_candidate(directory)
+                    from bootstrap_group25_scale_fixture import synthetic_candidate
+                    inspected, supplemental = synthetic_candidate(directory)
                 else:
                     fixture = load("staging_fixture", "test-bootstrap-stage.py")
                     inspected = fixture.candidate(directory)
