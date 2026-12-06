@@ -11,6 +11,8 @@ import os
 import re
 import sqlite3
 import stat
+import subprocess
+import tempfile
 from decimal import Decimal
 from contextlib import closing, contextmanager
 from datetime import datetime
@@ -19,6 +21,16 @@ from pathlib import Path
 
 RULE = "CN.19Water.Coastal.JJB"
 SOURCE_REV = "d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc"
+PROJECT_REV = "dda42d6040839970fbf46a1a463bdfd2db36857d"
+PROJECT_DIR = "逆向数据/数据解析/projects/db"
+# Nonempty project snapshots in the fixed documents tree. Standard and personal databases
+# live outside this directory. Other copies of these blobs do not add independent samples.
+PROJECT_BLOBS = {
+    "5501b6d417652ec2c675ccdad938454c7d824426": 5040128,
+    "2129706da3fcf9c09938fc08e05a816010d1ac7d": 164864,
+    "1e092281f83b52073daee407bc2e523b397bd5a2": 8357888,
+    "042a782ccf0b1549a415a83b5d7cca996cdbdd4e": 373760,
+}
 SCHEMA = "WCP-G05-INTAKE-1"
 ROLES = {"project_snapshot", "standard_source_manifest", "independent_expectation_evidence",
          "approval_record", "input_snapshot", "expected_metrics", "legacy_report"}
@@ -135,6 +147,78 @@ def version_check(versions):
     require(all(text(v) for v in versions.values()), "VERSION_MISSING")
     require(versions["sourceRevision"] == SOURCE_REV, "SOURCE_REVISION_MISMATCH")
 
+def inventory_repository(repo):
+    """Screen only pinned project blobs, from the local object store, one private copy at a time."""
+    require(not os.getenv("CI") and not os.getenv("GITHUB_ACTIONS"), "PRIVATE_LOCAL_ONLY")
+    env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1",
+               GIT_ALLOW_PROTOCOL="", GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
+
+    def git(args, output, code):
+        try:
+            return subprocess.run(["git", "-C", str(repo), *args], stdout=output, stderr=subprocess.DEVNULL,
+                                  stdin=subprocess.DEVNULL, env=env, check=True, timeout=60).stdout
+        except (OSError, subprocess.SubprocessError):
+            raise Blocked(code) from None
+
+    listing = git(["ls-tree", "-r", "-z", "-l", "--full-tree", PROJECT_REV, "--", PROJECT_DIR],
+                  subprocess.PIPE, "PROJECT_TREE_UNAVAILABLE")
+    blobs = {}
+    empty = 0
+    for entry in listing.split(b"\0"):
+        if not entry:
+            continue
+        metadata, name = entry.split(b"\t", 1)
+        require(not name.lower().endswith((b".db-wal", b".db-shm", b".db-journal")), "DATABASE_NOT_FROZEN")
+        if not name.lower().endswith(b".db"):
+            continue
+        mode, kind, blob, size = metadata.split()
+        require(kind == b"blob" and mode in (b"100644", b"100755"), "INVALID_PROJECT_TREE_ENTRY")
+        size = int(size)
+        if size == 0:
+            empty += 1
+            continue
+        blobs[blob.decode("ascii")] = size
+    require(blobs == PROJECT_BLOBS, "PROJECT_TREE_PIN_MISMATCH")
+
+    snapshots = []
+    with tempfile.TemporaryDirectory(prefix="wcp-g05-") as tmp:
+        db = Path(tmp) / "snapshot.db"
+        for blob, size in sorted(blobs.items()):
+            file_sha = None
+            try:
+                with db.open("xb") as target:
+                    git(["cat-file", "blob", blob], target, "PROJECT_BLOB_UNAVAILABLE")
+                h = hashlib.sha1(f"blob {size}\0".encode("ascii"))
+                content = hashlib.sha256()
+                with verified_reader(db, size) as (fd, length):
+                    require(length == size, "PROJECT_BLOB_MISMATCH")
+                    for chunk in iter(lambda: fd.read(1024 * 1024), b""):
+                        h.update(chunk)
+                        content.update(chunk)
+                require(h.hexdigest() == blob, "PROJECT_BLOB_MISMATCH")
+                file_sha = content.hexdigest()
+                result = inventory(db)
+                require(result["fileSha256"] == file_sha, "DATABASE_CHANGED_DURING_READ")
+                if result["rowsMeetingAllInventoryChecks"] is None:
+                    result.update(status="BLOCKED", code="PROJECT_INVENTORY_SCHEMA_INCOMPLETE")
+            except Blocked as exc:
+                result = {"status": "BLOCKED", "code": str(exc), "fileSha256": file_sha,
+                          "rowsMeetingAllInventoryChecks": None}
+            finally:
+                db.unlink(missing_ok=True)
+            snapshots.append({"gitBlob": blob, **result})
+    counts = [row["rowsMeetingAllInventoryChecks"] for row in snapshots
+              if row.get("rowsMeetingAllInventoryChecks") is not None]
+    unknown = len(blobs) - len(counts)
+    return {"status": "PROJECT_INVENTORY_INCOMPLETE" if unknown else "PROJECT_INVENTORY_COMPLETE",
+            "g05Status": "BLOCKED", "sourceRevision": PROJECT_REV, "emptyDatabaseEntries": empty,
+            "expectedDistinctSnapshots": len(blobs),
+            "inspectedSnapshots": sum(row["status"] == "INVENTORY_ONLY" for row in snapshots),
+            "snapshotsWithMatchingRows": sum(n > 0 for n in counts),
+            "snapshotsWithoutMatchingRows": counts.count(0), "unassessableSnapshots": unknown,
+            "rowsMeetingAllInventoryChecks": sum(counts), "snapshots": snapshots}
+
+
 def inventory(db):
     checked_path(db)
     require(not any(Path(str(db) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")), "DATABASE_NOT_FROZEN")
@@ -179,9 +263,10 @@ def inventory(db):
             """, (RULE,)).fetchone()[0]
             counts = {"coastalBudgetSections": section_count, "missingRequiredTablesOrColumns": missing,
                       "storedItemRows": None, "rowsWithResourceAndUniqueFeeDetail": None,
-                      "rowsWithContextAndRateFile": None}
+                      "rowsWithContextAndRateFile": None, "rowsMeetingAllInventoryChecks": None}
             if not missing:
-                counts["storedItemRows"], counts["rowsWithResourceAndUniqueFeeDetail"], counts["rowsWithContextAndRateFile"] = con.execute("""
+                (counts["storedItemRows"], counts["rowsWithResourceAndUniqueFeeDetail"],
+                 counts["rowsWithContextAndRateFile"], counts["rowsMeetingAllInventoryChecks"]) = con.execute("""
                     WITH sections AS (
                       SELECT Identifier,PriceFileCode,RateFileCode,RegionType,ConstDistance
                       FROM PJ_ProjectSection
@@ -192,16 +277,26 @@ def inventory(db):
                       FROM PJ_TermRationFee i JOIN sections s ON s.Identifier=i.ProjectSection
                       WHERE CAST(i.IsDeleted AS TEXT)='0' AND TRIM(COALESCE(i.ItemCode,''))<>''
                         AND TRIM(COALESCE(i.RationFileCode,''))<>''
+                    ), resource_items AS (
+                      SELECT DISTINCT ProjectSection,ItemID FROM PJ_GLJFee
+                      WHERE ProjectSection IN (SELECT Identifier FROM sections)
+                    ), unique_fee_items AS (
+                      SELECT ProjectSection,ItemID FROM PJ_CN19WaterCoastalJJBFeeDetail
+                      WHERE ProjectSection IN (SELECT Identifier FROM sections)
+                      GROUP BY ProjectSection,ItemID HAVING COUNT(*)=1
+                    ), checks AS (
+                      SELECT i.ItemID, r.ItemID IS NOT NULL AND f.ItemID IS NOT NULL AS has_links,
+                             TRIM(COALESCE(i.PriceFileCode,''))<>'' AND TRIM(COALESCE(i.RateFileCode,''))<>''
+                             AND TRIM(COALESCE(i.RegionType,''))<>'' AND TRIM(COALESCE(i.ConstDistance,''))<>''
+                             AND EXISTS(SELECT 1 FROM PJ_RateFile rate WHERE rate.Identifier=i.RateFileCode) AS has_context
+                      FROM items i
+                      LEFT JOIN resource_items r ON r.ProjectSection=i.ProjectSection AND r.ItemID=i.ItemID
+                      LEFT JOIN unique_fee_items f ON f.ProjectSection=i.ProjectSection AND f.ItemID=i.ItemID
                     )
-                    SELECT COUNT(*),COALESCE(SUM(CASE WHEN EXISTS(
-                      SELECT 1 FROM PJ_GLJFee g WHERE g.ProjectSection=i.ProjectSection AND g.ItemID=i.ItemID
-                    ) AND (SELECT COUNT(*) FROM PJ_CN19WaterCoastalJJBFeeDetail f
-                      WHERE f.ProjectSection=i.ProjectSection AND f.ItemID=i.ItemID)=1 THEN 1 ELSE 0 END),0),
-                    COALESCE(SUM(CASE WHEN TRIM(COALESCE(i.PriceFileCode,''))<>''
-                      AND TRIM(COALESCE(i.RateFileCode,''))<>'' AND TRIM(COALESCE(i.RegionType,''))<>''
-                      AND TRIM(COALESCE(i.ConstDistance,''))<>'' AND EXISTS(
-                        SELECT 1 FROM PJ_RateFile f WHERE f.Identifier=i.RateFileCode
-                      ) THEN 1 ELSE 0 END),0) FROM items i
+                    SELECT COUNT(*),COUNT(CASE WHEN has_links THEN 1 END),COUNT(CASE WHEN has_context THEN 1 END),
+                           COUNT(CASE WHEN has_links AND has_context
+                                      AND TRIM(ItemID,CHAR(9,10,11,12,13,32))<>'' THEN 1 END)
+                    FROM checks
                 """, (RULE,)).fetchone()
     except sqlite3.Error:
         raise Blocked("LEGACY_DATABASE_READ_FAILED")
@@ -396,6 +491,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     scan = commands.add_parser("inventory")
     scan.add_argument("database", type=Path)
+    repository = commands.add_parser("inventory-repository", help="screen the pinned offline legacy project snapshots")
+    repository.add_argument("--authorized-local-use", type=Path, metavar="WCP_DOCS", required=True)
     check = commands.add_parser("check")
     check.add_argument("directory", type=Path)
     cmp = commands.add_parser("compare")
@@ -408,6 +505,8 @@ def main():
     try:
         if args.command == "inventory":
             result = inventory(args.database)
+        elif args.command == "inventory-repository":
+            result = inventory_repository(args.authorized_local_use)
         elif args.command == "check":
             _, metrics, required = intake(args.directory)
             result = {"status": "MECHANICALLY_COMPLETE_ONLY", "metricCount": len(metrics), "requiredMetricCount": len(required)}
@@ -415,7 +514,7 @@ def main():
             result = compare(args.directory, args.observed, args.candidate, args.report, args.reopened)
         result.update({"industryAcceptance": False, "calculationAllowed": False, "issueAllowed": False})
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-        return 1 if result["status"] == "DIFFERENCE" else 0
+        return 1 if result["status"] in ("DIFFERENCE", "PROJECT_INVENTORY_INCOMPLETE") else 0
     except Blocked as e:
         code = str(e)
         print(json.dumps({"status": "BLOCKED", "code": code, "industryAcceptance": False, "calculationAllowed": False, "issueAllowed": False}))

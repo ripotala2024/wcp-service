@@ -181,7 +181,7 @@ class G05Test(unittest.TestCase):
     def test_duplicate_json_rejected(self):
         (self.root / "manifest.json").write_text('{"schemaVersion":"a","schemaVersion":"b"}')
         self.rejects(lambda:g.intake(self.root), "DUPLICATE_JSON_KEY")
-    def test_inventory_frozen_and_not_golden(self):
+    def inventory_fixture(self):
         db = self.root / "test.db"
         with sqlite3.connect(db) as con:
             con.executescript("""
@@ -201,15 +201,65 @@ class G05Test(unittest.TestCase):
               INSERT INTO PJ_CN19WaterCoastalJJBFeeDetail VALUES('s','i');
               INSERT INTO PJ_RateFile VALUES('r','standard');
             """)
+        return db
+
+    def test_inventory_frozen_and_not_golden(self):
+        db = self.inventory_fixture()
         before = g.hash_file(db)
         result = g.inventory(db)
         self.assertEqual(result["status"], "INVENTORY_ONLY")
         self.assertEqual(result["coastalBudgetSections"], 1)
         self.assertEqual(result["storedItemRows"], 1)
         self.assertEqual(result["rowsWithResourceAndUniqueFeeDetail"], 1)
+        self.assertEqual(result["rowsWithContextAndRateFile"], 1)
+        self.assertEqual(result["rowsMeetingAllInventoryChecks"], 1)
         self.assertEqual(g.hash_file(db), before)
         pathlib.Path(str(db)+"-wal").write_text("not frozen")
         self.rejects(lambda:g.inventory(db), "DATABASE_NOT_FROZEN")
+
+    def test_inventory_requires_evidence_and_context_on_same_saved_item(self):
+        db = self.inventory_fixture()
+        with sqlite3.connect(db) as con:
+            con.executescript("""
+                UPDATE PJ_ProjectSection SET ConstDistance='' WHERE Identifier='s';
+                UPDATE PJ_ProjectSection SET PriceRule='CN.19Water.InlandRiver.JJB',CostType='1' WHERE Identifier='other';
+                INSERT INTO PJ_ProjectSection VALUES('s2','CN.19Water.Coastal.JJB','1','2',0,'p','r','north','band');
+                INSERT INTO PJ_TermRationFee VALUES('s2','i','q','lib',0);
+                INSERT INTO PJ_GLJFee VALUES('s2','i');
+                INSERT INTO PJ_CN19WaterCoastalJJBFeeDetail VALUES('other','i');
+            """)
+        result = g.inventory(db)
+        self.assertEqual(result["storedItemRows"], 2)
+        self.assertEqual(result["rowsWithResourceAndUniqueFeeDetail"], 1)
+        self.assertEqual(result["rowsWithContextAndRateFile"], 1)
+        self.assertEqual(result["rowsMeetingAllInventoryChecks"], 0)
+        with sqlite3.connect(db) as con:
+            con.executescript("""
+                INSERT INTO PJ_GLJFee VALUES('s2','i');
+                INSERT INTO PJ_CN19WaterCoastalJJBFeeDetail VALUES('s2','i');
+            """)
+        self.assertEqual(g.inventory(db)["rowsMeetingAllInventoryChecks"], 1)
+        with sqlite3.connect(db) as con:
+            con.execute("INSERT INTO PJ_CN19WaterCoastalJJBFeeDetail VALUES('s2','i')")
+        self.assertEqual(g.inventory(db)["rowsMeetingAllInventoryChecks"], 0)
+
+    def test_inventory_incomplete_item_id_or_schema(self):
+        db = self.inventory_fixture()
+        with sqlite3.connect(db) as con:
+            con.execute("UPDATE PJ_TermRationFee SET IsDeleted=1 WHERE ProjectSection='s'")
+            for item in (None, "", " ", "\t\r"):
+                con.execute("INSERT INTO PJ_TermRationFee VALUES('s',?,'q','lib',0)", (item,))
+                con.execute("INSERT INTO PJ_GLJFee VALUES('s',?)", (item,))
+                con.execute("INSERT INTO PJ_CN19WaterCoastalJJBFeeDetail VALUES('s',?)", (item,))
+        result = g.inventory(db)
+        self.assertEqual(result["storedItemRows"], 4)
+        self.assertEqual(result["rowsWithContextAndRateFile"], 4)
+        self.assertEqual(result["rowsMeetingAllInventoryChecks"], 0)
+        with sqlite3.connect(db) as con:
+            con.execute("DROP TABLE PJ_SetRate")
+        result = g.inventory(db)
+        self.assertEqual(result["missingRequiredTablesOrColumns"], 1)
+        self.assertIsNone(result["rowsMeetingAllInventoryChecks"])
 
 if __name__ == "__main__":
     unittest.main()

@@ -1534,4 +1534,32 @@ Git compare f0e20d40e6f3ed03cc064513b80ab22eeceb6db4 相对前实施 3f6904a9dc7
 
 `bootstrap-rehearse.py --all-sources` 在本机一次性 MySQL 中分三批准备目录 7 表、第 25 组 12 表、其余来源 19 表。每批使用相同租户、候选和清单。最后一批在持有候选行锁的同一事务内复核前两批、写入其余来源并逐行回读比对。重放再次检查行号、完整字段原文、摘要、来源角色和隔离标记。第 30 组按固定清单和已核对的引用关系定位隔离行，参考和诊断角色随行保存。
 
-对 §140 固定包，三批分别应有 97,866、15,745、39,214 条。最后一批预期含 39,054 条候选禁用记录、118 条参考、42 条诊断，6 条隔离动作已包含在候选禁用记录内。真实全量 MySQL 验收待本机返回三批均重放一致和容器已清理的汇总。[操作与验收字段](../../../backend/host/tools/bootstrap-staging.md)
+对 §140 固定包，三批分别应有 97,866、15,745、39,214 条。最后一批预期含 39,054 条候选禁用记录、118 条参考、42 条诊断，6 条隔离动作已包含在候选禁用记录内。三批重放和容器清理的本机实测见[§142](#142-真实包全量-mysql-暂存验收通过)。[操作与验收字段](../../../backend/host/tools/bootstrap-staging.md)
+
+### 142. 真实包全量 MySQL 暂存验收通过
+
+操作者在 Mac 的独立工作树使用服务提交 `5cca34b6e401c172dfbdfda877e3e374448d61af` 和数据包提交 `dda42d6040839970fbf46a1a463bdfd2db36857d`，在本机 `Sirius-Podman-Machine` 运行 `bootstrap-rehearse.py --engine podman --podman-machine Sirius-Podman-Machine --authorized-local-use "$ZIP" --all-sources`。输入为 `PINNED_PRIVATE_ZIP`，ZIP SHA-256 核对为 `9765bdca057a2b681df6045e3aa52c9ee7439891ef1b20df3051e371cfbdac9a`。MySQL 版本为 8.4.13，退出码为 0，标准错误为空。[服务提交](https://github.com/ripotala2024/wcp-service/commit/5cca34b6e401c172dfbdfda877e3e374448d61af) · [数据包提交](https://github.com/ripotala2024/wcp-docs/commit/dda42d6040839970fbf46a1a463bdfd2db36857d)
+
+预检回执为 `PREFLIGHT_PASS_WITH_QUARANTINE`，最终回执为 `ALL_SOURCES_STAGED_DISABLED`。全部 38 个文件的 152,825 条记录均已写入一次性 MySQL，`stagedRecords` 与 `packageRecords` 相等。
+
+| 暂存批次 | 来源文件 | 实际写入 | 本机核对 |
+| --- | ---: | ---: | --- |
+| 基础目录 | 7 | 97,866 | 抽查各表首末共 14 条，顶层重放一致。 |
+| 第 25 组 | 12 | 15,745 | `GROUP25_STAGED_DISABLED`，重放一致。 |
+| 其余来源 | 19 | 39,214 | `REMAINING_STAGED_DISABLED`，重放一致。候选禁用 39,054 条、仅供参考 118 条、仅供诊断 42 条。 |
+
+三层的 `candidateId` 均为 `"1"`，`manifestSha256` 均为 `cd085813744755050106162ba7381d59737e0af2d5eff2c8aa116acd49e65ec5`。第 30 组 6 条跨库动作保留隔离标记，依赖分段为 0。三层的 `adoptionAllowed`、`calculationAllowed` 均为 false。工程采用、行业计价及 AC-14 的 G-05 真实工程独立对账仍依各自条件验收。
+
+回执含 `disposableContainerRemoved=true`。操作者确认本次临时容器和两个临时工作树均已清理，原有 17 个容器及原工作区保留，真实 ZIP 与业务明细仅留在本机。
+
+### 143. 暂存后的沿海参考映射与 G-05 工程筛选
+
+沿海参考入口将定额 10248 的五份来源和取费的十一份来源交给已有的定额映射、取费结构检查及费率映射程序。在包含固定发布目录的 wcp-docs 独立工作树上运行以下命令。`WCP_DOCS_TREE` 指向数据包提交 `dda42d6040839970fbf46a1a463bdfd2db36857d` 的工作树。
+
+```sh
+node backend/host/tools/pinned-reference-summary.mjs --authorized-local-use "$WCP_DOCS_TREE/发布数据/标准规则-v0"
+```
+
+这 16 个文件的 blob 与 §142 固定包中对应成员相同。只读回执汇总目标子目、普通资源、排除的基价伪行，以及沿海费用项、费率项目、条件、类别和费率单元的数量。此步骤验证参考映射。实际宿主参考运行还需要对应的授权场景和数据库，工程金标另需独立期望及正式报表。
+
+G-05 针对固定文档提交中四份不同的非空旧工程快照提供本机只读筛选。它按同一子目统计资源、唯一费用明细、地区距离和费率文件全部命中的数量。无法判定的副本单列，避免把缺列或读取错误计成零。命中仅确定下一步应查看哪份旧工程。§142 演练本身未执行上述两项检查。[旧工程筛选命令与独立验收条件](g05-intake.md)
