@@ -1,8 +1,10 @@
 """Synthetic source relationships for group 30. No private archive is used."""
 import csv
+import hashlib
 import io
 import json
 import unittest
+from unittest.mock import patch
 
 import bootstrap_conversion as conversion
 
@@ -42,8 +44,23 @@ def catalog():
                                                   {"库标识": "Q2", "定额编号": "other-library-only"}])}
 
 
-def check(tables):
-    return conversion.audit(sources(tables), catalog(), inventory(tables))
+def check(tables, manifest_sha256=None):
+    return conversion.audit(sources(tables), catalog(), inventory(tables), manifest_sha256=manifest_sha256)
+
+
+def with_cross_library_actions(count=6):
+    tables = fixture()
+    action = tables[conversion.ACTIONS][0]
+    tables[conversion.ACTIONS].extend(dict(action, 库标识="Q2", 动作标识=f"other-{i}") for i in range(count))
+    segment = tables[conversion.SEGMENTS][0]
+    tables[conversion.SEGMENTS].extend(dict(segment, 库标识="Q2", 动作ID="other-0") for _ in range(2))
+    return tables
+
+
+def fixture_digest(tables):
+    # Synthetic unit-test identity. The preflight integration tests use the actual ZIP manifest.
+    content_hashes = {name: hashlib.sha256(data).hexdigest() for name, data in sources(tables).items()}
+    return hashlib.sha256(json.dumps(content_hashes, sort_keys=True).encode()).hexdigest()
 
 
 class ConversionAuditTest(unittest.TestCase):
@@ -56,6 +73,16 @@ class ConversionAuditTest(unittest.TestCase):
         self.assertEqual(result["segmentTypes"], {"4": 1})
         self.assertFalse(result["databaseWritten"] or result["adoptionAllowed"] or result["calculationAllowed"])
         self.assertNotIn("fixture resource category", json.dumps(result))
+
+    def test_all_segments_quarantined_reports_zero_normal_segments(self):
+        tables = with_cross_library_actions()
+        tables[conversion.SEGMENTS] = tables[conversion.SEGMENTS][1:]
+        digest = fixture_digest(tables)
+        with patch.object(conversion, "QUARANTINE_MANIFEST_SHA256", digest):
+            result = check(tables, digest)
+        self.assertEqual(result["status"], "GROUP30_AUDITED_WITH_QUARANTINE")
+        self.assertEqual(result["references"]["segmentsWithPublishedAction"], 0)
+        self.assertEqual(result["quarantine"], {"actions": 6, "dependentSegments": 2})
 
     def test_preserves_unresolved_conditions_and_two_distinct_exclusion_reasons(self):
         tables = fixture()
@@ -83,7 +110,7 @@ class ConversionAuditTest(unittest.TestCase):
             (conversion.SCOPES, {"库标识": "Q2"}, "SCOPE_REQUIRES_PUBLISHED_CONDITION"),
             (conversion.SCOPES, {"定额编号": "other-library-only"}, "SCOPE_QUOTA_MISSING_IN_LIBRARY"),
             (conversion.SCOPES, {"定额编号": "1"}, "SCOPE_QUOTA_MISSING_IN_LIBRARY"),
-            (conversion.ACTIONS, {"库标识": "Q2"}, "ACTION_REQUIRES_EXCLUSION"),
+            (conversion.ACTIONS, {"库标识": "Q2"}, "ACTION_CONDITION_LIBRARY_MISMATCH"),
             (conversion.SEGMENTS, {"动作ID": "009"}, "SEGMENT_REQUIRES_PUBLISHED_ACTION"),
             (conversion.SEGMENTS, {"库标识": "Q2"}, "SEGMENT_REQUIRES_PUBLISHED_ACTION"),
             (conversion.REPLACEMENTS, {"库标识": "Q2"}, "REPLACEMENT_REQUIRES_PUBLISHED_CONDITION"),
@@ -92,6 +119,71 @@ class ConversionAuditTest(unittest.TestCase):
                 tables = fixture()
                 tables[name][0].update(changes)
                 self.assertIn(code, check(tables)["issues"])
+
+    def test_source_existence_flag_and_local_eligibility_are_independent(self):
+        tables = with_cross_library_actions(1)
+        tables[conversion.SEGMENTS] = tables[conversion.SEGMENTS][:1]
+        result = check(tables)
+        self.assertEqual(result["status"], "GROUP30_RELATION_BLOCKED")
+        self.assertEqual(result["issues"], {"ACTION_CONDITION_LIBRARY_MISMATCH": 1})
+        tables[conversion.ACTIONS][-1]["条件存在"] = "0"
+        self.assertEqual(check(tables)["issues"], {"ACTION_CONDITION_LIBRARY_MISMATCH": 1,
+                         "ACTION_CONDITION_EXISTS_FLAG_MISMATCH": 1})
+
+    def test_fixed_candidate_quarantines_only_six_distinct_actions_and_their_segments(self):
+        tables = with_cross_library_actions()
+        pinned = fixture_digest(tables)
+        with patch.object(conversion, "QUARANTINE_MANIFEST_SHA256", pinned):
+            result = check(tables, pinned)
+            self.assertEqual(result["status"], "GROUP30_AUDITED_WITH_QUARANTINE")
+            self.assertEqual(result["issues"], {})
+            self.assertEqual(result["quarantine"], {"actions": 6, "dependentSegments": 2})
+            self.assertEqual(result["references"]["actionsWithPublishedCondition"], 1)
+            self.assertEqual(result["references"]["segmentsWithPublishedAction"], 1)
+            self.assertEqual(result["records"], 13)
+            for flag in ("databaseWritten", "adoptionAllowed", "calculationAllowed"):
+                self.assertIs(result[flag], False)
+            for digest in (None, "0" * 64):
+                strict = check(tables, digest)
+                self.assertEqual(strict["status"], "GROUP30_RELATION_BLOCKED")
+                self.assertEqual(strict["issues"]["ACTION_CONDITION_LIBRARY_MISMATCH"], 6)
+                self.assertEqual(strict["references"]["segmentsWithPublishedAction"], 1)
+            tables[conversion.ACTIONS][-1]["动作标识"] = "different-sixth-action"
+            changed = fixture_digest(tables)
+            self.assertNotEqual(changed, pinned)
+            self.assertEqual(check(tables, changed)["status"], "GROUP30_RELATION_BLOCKED")
+
+    def test_pinned_identity_alone_cannot_suppress_bad_counts_flags_keys_or_unrelated_issues(self):
+        pinned = "f" * 64
+        with patch.object(conversion, "QUARANTINE_MANIFEST_SHA256", pinned):
+            for n in (0, 5, 7):
+                tables = with_cross_library_actions(n)
+                tables[conversion.SEGMENTS] = tables[conversion.SEGMENTS][:1]
+                result = check(tables, pinned)
+                self.assertEqual(result["status"], "GROUP30_RELATION_BLOCKED")
+                self.assertEqual(result["quarantine"], {"actions": 0, "dependentSegments": 0})
+            for change in ({"条件存在": "0"}, {"库标识": "unknown-library"},
+                           {"发布状态": "不参与计算", "未发布原因": "synthetic reason"},
+                           {"动作标识": "other-0"}, {"工料机编号": ""}):
+                with self.subTest(change=change):
+                    tables = with_cross_library_actions()
+                    tables[conversion.ACTIONS][-1].update(change)
+                    result = check(tables, pinned)
+                    self.assertEqual(result["status"], "GROUP30_RELATION_BLOCKED")
+                    self.assertEqual(result["quarantine"]["actions"], 0)
+            tables = with_cross_library_actions()
+            tables[conversion.REPLACEMENTS][0]["条件存在"] = "0"
+            result = check(tables, pinned)
+            self.assertEqual(result["status"], "GROUP30_RELATION_BLOCKED")
+            self.assertEqual(result["issues"], {"REPLACEMENT_CONDITION_EXISTS_FLAG_MISMATCH": 1})
+            tables = with_cross_library_actions()
+            tables[conversion.SEGMENTS][-1]["动作存在"] = "0"
+            self.assertIn("SEGMENT_ACTION_EXISTS_FLAG_MISMATCH", check(tables, pinned)["issues"])
+            tables = with_cross_library_actions()
+            tables[conversion.CONDITIONS].append(dict(tables[conversion.CONDITIONS][0], 库标识="Q3"))
+            result = check(tables, pinned)
+            self.assertEqual(result["status"], "GROUP30_RELATION_BLOCKED")
+            self.assertEqual(result["quarantine"]["actions"], 0)
 
     def test_checks_published_flags_exclusions_and_live_parents(self):
         for name, changes, code in (

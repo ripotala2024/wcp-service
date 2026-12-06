@@ -23,9 +23,13 @@ HEADERS = {
 PATHS = frozenset(PREFIX + name for name in HEADERS)
 PUBLISHED = "可发布"
 EXCLUDED = "不参与计算"
+# Verified manifest of the private v0 candidate covered by the R-017 receipt.
+QUARANTINE_MANIFEST_SHA256 = "cd085813744755050106162ba7381d59737e0af2d5eff2c8aa116acd49e65ec5"
+EXPECTED_CROSS_LIBRARY_ACTIONS = 6
 
 
-def audit(files, catalog, entries):
+def audit(files, catalog, entries, *, manifest_sha256=None):
+    """The preflight caller supplies the digest of the manifest rebuilt from verified CSV bytes."""
     inventory = [entry for entry in entries if entry["path"] in PATHS]
     expected = {e["path"][len(PREFIX):]: e["records"] for e in inventory}
     if set(files) != PATHS or set(expected) != set(HEADERS) or len(inventory) != len(PATHS):
@@ -33,7 +37,9 @@ def audit(files, catalog, entries):
     libraries = {r["库标识"] for r in checked_rows(catalog["定额库.csv"], ("库标识",), "CONVERSION_CATALOG")}
     quotas = {(r["库标识"], r["定额编号"]) for r in checked_rows(
         catalog["定额目录.csv"], ("库标识", "定额编号"), "CONVERSION_CATALOG")}
-    issues, observations, matched = Counter(), Counter(), Counter()
+    issues, observations = Counter(), Counter()
+    matched = {"scopeQuotaRows": 0, "actionsWithPublishedCondition": 0,
+               "segmentsWithPublishedAction": 0, "replacementsWithPublishedCondition": 0}
     counts = {}
 
     def table(name):
@@ -52,20 +58,20 @@ def audit(files, catalog, entries):
     # Each source table identifies its conditions/actions by Identifier (the documented
     # condition:<Identifier> option key and the action primary key). Foreign references
     # must also share the quota library; numeric source IDs are never substitutes.
-    def index_row(index, seen_ids, row, field, name):
+    def index_row(index, library_by_id, row, field, name):
         identifier = row[field]
         if not identifier.strip():
             issues[name + ":EMPTY_IDENTIFIER"] += 1
-        elif identifier in seen_ids:
+        elif identifier in library_by_id:
             issues[name + ":DUPLICATE_IDENTIFIER"] += 1
-        seen_ids.add(identifier)
+        library_by_id[identifier] = row["库标识"]
         index[(row["库标识"], identifier)] = row["发布状态"]
 
-    conditions, condition_ids = {}, set()
+    conditions, condition_library = {}, {}
     for row in table(CONDITIONS):
         if row["库标识"] not in libraries:
             issues["CONDITION_LIBRARY_MISSING"] += 1
-        index_row(conditions, condition_ids, row, "条件标识", CONDITIONS)
+        index_row(conditions, condition_library, row, "条件标识", CONDITIONS)
         published = row["发布状态"] == PUBLISHED
         if row["已解析"] != ("1" if published else "0"):
             issues["CONDITION_RESOLUTION_FLAG_MISMATCH"] += 1
@@ -93,33 +99,58 @@ def audit(files, catalog, entries):
     if missing_scopes:
         issues["PUBLISHED_CONDITION_WITHOUT_VALID_SCOPE"] = missing_scopes
 
-    actions, action_ids, missing_condition_keys = {}, set(), set()
+    actions, action_library = {}, {}
+    missing_condition_keys, valid_actions, quarantine_candidates = set(), set(), set()
+    cross_library_rows = 0
     for row in table(ACTIONS):
-        parent = (row["库标识"], row["条件标识"])
+        library, condition_id, action_id = row["库标识"], row["条件标识"], row["动作标识"]
+        parent = (library, condition_id)
+        key = (library, action_id)
         parent_state = conditions.get(parent)
-        index_row(actions, action_ids, row, "动作标识", ACTIONS)
+        exists = condition_id in condition_library
+        index_row(actions, action_library, row, "动作标识", ACTIONS)
+        # The source target can denote a resource category. Its exact code is retained.
         if not row["工料机编号"].strip():
             issues["ACTION_TARGET_EMPTY"] += 1
-        # The source target can denote a resource category. No resource-code expansion is inferred here.
-        if not parent[1].strip():
+        if not condition_id.strip():
             issues["ACTION_CONDITION_IDENTIFIER_EMPTY"] += 1
-        if parent_state is None and parent[1] in condition_ids:
-            issues["ACTION_CONDITION_LIBRARY_MISMATCH"] += 1
-        if row["条件存在"] != ("1" if parent_state is not None else "0"):
+        # 条件存在 records global Identifier existence. Use the library separately for eligibility.
+        if row["条件存在"] != ("1" if exists else "0"):
             issues["ACTION_CONDITION_EXISTS_FLAG_MISMATCH"] += 1
-        if parent_state == PUBLISHED:
+        published_action = (row["发布状态"] == PUBLISHED and row["条件存在"] == "1"
+                            and all(v.strip() for v in (action_id, condition_id, row["工料机编号"])))
+        if parent_state is None and exists:
+            cross_library_rows += 1
+            other_parent = (condition_library[condition_id], condition_id)
+            if (published_action and library in libraries and other_parent[0] in libraries
+                    and other_parent in scoped_conditions):
+                quarantine_candidates.add(key)
+        elif parent_state == PUBLISHED:
             if row["发布状态"] != PUBLISHED:
                 issues["ACTION_STATE_MISMATCH"] += 1
-            matched["actionsWithPublishedCondition"] += 1
+            if published_action and parent in scoped_conditions:
+                valid_actions.add(key)
+                matched["actionsWithPublishedCondition"] += 1
         elif row["发布状态"] != EXCLUDED:
             issues["ACTION_REQUIRES_EXCLUSION"] += 1
         elif parent_state == EXCLUDED:
             observations["excludedActionsWithExcludedCondition"] += 1
-        elif parent_state is None and parent[1] not in condition_ids:
-            missing_condition_keys.add(parent[1])
+        else:
+            missing_condition_keys.add(condition_id)
             observations["excludedActionsWithMissingCondition"] += 1
 
+    quarantined_actions = set()
+    pinned = manifest_sha256 == QUARANTINE_MANIFEST_SHA256
+    if (pinned and cross_library_rows == len(quarantine_candidates) == EXPECTED_CROSS_LIBRARY_ACTIONS
+            and not issues[CONDITIONS + ":DUPLICATE_IDENTIFIER"] and not issues[ACTIONS + ":DUPLICATE_IDENTIFIER"]):
+        quarantined_actions = quarantine_candidates
+    elif cross_library_rows:
+        issues["ACTION_CONDITION_LIBRARY_MISMATCH"] = cross_library_rows
+    elif pinned:
+        issues["EXPECTED_CROSS_LIBRARY_ACTIONS_MISSING"] = 1
+
     segment_types = Counter()
+    dependent_segments = 0
     for row in table(SEGMENTS):
         # The CSV names this column 动作ID; its value references 动作标识, not the numeric 来源ID.
         parent = (row["库标识"], row["动作ID"])
@@ -128,7 +159,11 @@ def audit(files, catalog, entries):
             issues["SEGMENT_ACTION_EXISTS_FLAG_MISMATCH"] += 1
         if actions.get(parent) != PUBLISHED or row["发布状态"] != PUBLISHED:
             issues["SEGMENT_REQUIRES_PUBLISHED_ACTION"] += 1
-        else:
+        elif parent in quarantined_actions:
+            dependent_segments += 1
+        elif parent not in valid_actions:
+            issues["SEGMENT_REQUIRES_VALID_ACTION_CHAIN"] += 1
+        elif row["动作存在"] == "1":
             matched["segmentsWithPublishedAction"] += 1
         if row["分段类型"] in ("4", "5"):
             segment_types[row["分段类型"]] += 1
@@ -149,9 +184,15 @@ def audit(files, catalog, entries):
 
     if counts != expected:
         raise ValueError("GROUP30_ROW_COUNT_MISMATCH")
-    return {"status": "GROUP30_RELATION_BLOCKED" if issues else "GROUP30_STRUCTURE_AUDITED",
+    status = "GROUP30_STRUCTURE_AUDITED"
+    if issues:
+        status = "GROUP30_RELATION_BLOCKED"
+    elif quarantined_actions:
+        status = "GROUP30_AUDITED_WITH_QUARANTINE"
+    return {"status": status,
+            "quarantine": {"actions": len(quarantined_actions), "dependentSegments": dependent_segments},
             "files": len(counts), "records": sum(counts.values()), "recordsByFile": counts,
             "conditionsWithValidScope": len(scoped_conditions), "distinctScopeMethods": len(methods),
             "distinctMissingActionConditions": len(missing_condition_keys), "segmentTypes": dict(segment_types),
-            "references": dict(matched), "observations": dict(observations), "issues": dict(issues),
+            "references": matched, "observations": dict(observations), "issues": dict(issues),
             "databaseWritten": False, "adoptionAllowed": False, "calculationAllowed": False}

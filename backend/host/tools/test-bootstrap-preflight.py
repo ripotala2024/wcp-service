@@ -134,6 +134,71 @@ class ConversionPreflightTest(unittest.TestCase):
         self.path = Path(directory.name) / "synthetic.zip"
         self.sources = {**self.group25.sources(), **self.group30.sources()}
 
+    def cross_library_sources(self):
+        catalog = self.group25.core.fixture()
+        libraries = catalog["定额库.csv"]
+        libraries.append(dict(libraries[0], 库标识="Q2"))
+        tables = self.group30.fixture()
+        actions = tables[p.conversion.ACTIONS]
+        for number in range(6):
+            actions.append(dict(actions[0], 库标识="Q2", 动作标识=f"cross-{number}"))
+        segments = tables[p.conversion.SEGMENTS]
+        segments.append(dict(segments[0], 库标识="Q2", 动作ID="cross-0"))
+        return {**self.sources, **self.group30.sources(tables),
+                self.group25.PREFIX + "定额库.csv": self.group25.core.encode(catalog)["定额库.csv"]}
+
+    def run_cli(self, raw, *options):
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["preflight", str(self.path), *options]), \
+             patch.object(p, "private_inventory", return_value=raw), redirect_stdout(output):
+            exit_code = p.main()
+        return exit_code, json.loads(output.getvalue())
+
+    def test_read_only_quarantine_is_bound_to_verified_manifest(self):
+        source = self.cross_library_sources()
+        raw = self.group25.write_archive(self.path, source)
+        manifest = p.preflight(self.path, raw)["manifestSha256"]
+        with patch.object(p.conversion, "QUARANTINE_MANIFEST_SHA256", manifest):
+            code, result = self.run_cli(raw, "--group25", "--group30")
+            self.assertEqual((code, result["status"]), (0, "PREFLIGHT_PASS_WITH_QUARANTINE"))
+            audit = result["group30Audit"]
+            self.assertEqual(audit["status"], "GROUP30_AUDITED_WITH_QUARANTINE")
+            self.assertEqual(audit["issues"], {})
+            self.assertEqual(audit["quarantine"]["actions"], 6)
+            self.assertEqual(audit["quarantine"]["dependentSegments"], 1)
+            for report in (result, audit):
+                for flag in ("adoptionAllowed", "calculationAllowed", "databaseWritten"):
+                    self.assertIs(report[flag], False)
+
+            # Keep six cross-library actions but replace the identity of one action.
+            path = p.conversion.PREFIX + p.conversion.ACTIONS
+            source[path] = source[path].replace(b"cross-5", b"other-5")
+            raw = self.group25.write_archive(self.path, source)
+            code, result = self.run_cli(raw, "--group30")
+            self.assertNotEqual(result["manifestSha256"], manifest)
+            self.assertEqual((code, result["status"]), (1, "PREFLIGHT_BLOCKED"))
+            self.assertEqual(result["group30Audit"]["issues"]["ACTION_CONDITION_LIBRARY_MISMATCH"], 6)
+
+    def test_quarantine_cannot_clear_peer_group_block(self):
+        source = self.cross_library_sources()
+        change = self.group25.concrete.CHANGE
+        source[change] = source[change].replace(b"001", b"999")
+        raw = self.group25.write_archive(self.path, source)
+        manifest = p.preflight(self.path, raw)["manifestSha256"]
+        with patch.object(p.conversion, "QUARANTINE_MANIFEST_SHA256", manifest):
+            code, result = self.run_cli(raw, "--group25", "--group30")
+        self.assertEqual((code, result["status"]), (1, "PREFLIGHT_BLOCKED"))
+        self.assertEqual(result["group25Audit"]["status"], "GROUP25_RELATION_BLOCKED")
+        self.assertEqual(result["group30Audit"]["status"], "GROUP30_AUDITED_WITH_QUARANTINE")
+
+    def test_unrecognized_or_contradictory_audit_cannot_pass_cli(self):
+        raw = self.group25.write_archive(self.path, self.sources)
+        for status, issues in (("UNKNOWN", {}), ("GROUP30_AUDITED_WITH_QUARANTINE", {"OTHER": 1})):
+            audit = {"status": status, "issues": issues}
+            with self.subTest(status=status), patch.object(p.conversion, "audit", return_value=audit):
+                code, result = self.run_cli(raw, "--group30")
+                self.assertEqual((code, result["status"]), (1, "PREFLIGHT_BLOCKED"))
+
     def test_opt_in_and_combined_audit_from_one_verified_archive(self):
         raw = self.group25.write_archive(self.path, self.sources)
         self.assertNotIn("group30Audit", p.preflight(self.path, raw))

@@ -165,10 +165,12 @@ def _inspect(archive, raw, *, ship_components, group25, group30=False):
                 report["status"] = "PREFLIGHT_BLOCKED"
     if group30:
         need(report["catalogAudit"]["status"] == "CATALOG_RELATION_PASS", "CATALOG_RELATION_BLOCKED")
-        result = conversion.audit(conversion_files, catalog, entries)
+        result = conversion.audit(conversion_files, catalog, entries, manifest_sha256=report["manifestSha256"])
         report["group30Audit"] = result
-        if result["status"] != "GROUP30_STRUCTURE_AUDITED":
+        if result["issues"] or result["status"] not in ("GROUP30_STRUCTURE_AUDITED", "GROUP30_AUDITED_WITH_QUARANTINE"):
             report["status"] = "PREFLIGHT_BLOCKED"
+        elif result["status"] == "GROUP30_AUDITED_WITH_QUARANTINE" and report["status"] == "PREFLIGHT_PASS":
+            report["status"] = "PREFLIGHT_PASS_WITH_QUARANTINE"
     return (report, entries, catalog), supplemental
 
 def inspect_candidate(archive, raw, *, ship_components=False, group25=False, group30=False):
@@ -200,7 +202,7 @@ def main():
         report = preflight(a.archive, private_inventory(), ship_components=a.ship_components,
                            group25=a.group25, group30=a.group30)
         print(json.dumps(report, sort_keys=True))
-        return 0 if report["status"] == "PREFLIGHT_PASS" else 1
+        return 0 if report["status"] in ("PREFLIGHT_PASS", "PREFLIGHT_PASS_WITH_QUARANTINE") else 1
     except (OSError, ValueError, TypeError, KeyError, csv.Error, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError) as e:
         code = str(e) if re.fullmatch(r"[A-Z][A-Z0-9_]*", str(e)) else "PACKAGE_CHECK_FAILED"
         print(json.dumps({"status": "BLOCKED", "code": code, "databaseWritten": False}), file=sys.stderr)
