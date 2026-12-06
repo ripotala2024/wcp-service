@@ -60,6 +60,8 @@ jobs:
           node --check backend/host/tools/source-reference-evidence.mjs
           node --test backend/host/tools/authorized-source-rate-scenario.test.mjs
           node --test backend/host/tools/visual-evidence.test.mjs
+          node --check backend/host/tools/original-prototype-capture.mjs
+          node --test backend/host/tools/original-prototype-capture.test.mjs
           node --check backend/host/tools/coastal-rate-reference-store.mjs
           node --check backend/host/test/xs-adoption-smoke.mjs
           node --test backend/host/tools/reference-import.test.mjs

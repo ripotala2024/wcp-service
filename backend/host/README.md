@@ -176,3 +176,23 @@ node backend/host/tools/visual-evidence.mjs verify "$WCP_VISUAL_DIR" "$candidate
 | WCP-ORDINARY-RATE-BOUND REAL_PINNED_SOURCE_ARCHIVE_REPLAY PASS | 实际适用场景来源率留存/重放 |
 
 全部四组、命令退出0、停止及清理均观察到方可写本次真实参考纵切通过；G05正式验收另按 [g05-intake.md](../../docs/architecture/wcp/g05-intake.md) 执行，须有独立期望及实际正式输出。持续多人试用部署另核定账号与租约策略、最小权限、Redis认证、TLS/入口、备份恢复、迁移、数据许可/审计、安全与容量；当前脚本只绑定loopback且销毁卷，无生产部署批准。
+
+## 固定原型本地原件采集与候选逐态配对（仅授权隔离环境）
+
+固定原件来自 wcp-docs@d2907c85d33b3b1f7455d9147fb34bcc1fcce0bc 的 index.html（Git blob 53a8ec81f9bb991b05afc16e5863c369a494d6df，1251160 bytes）。原件含嵌入业务演示与部分历史数据：仅由有授权的操作者在专用离线/受控环境从固定检出提供原始文件，不重新保存、不复制到服务仓或普通CI、不上传截图。候选截图从对应GitHub Actions下载的合成ZIP安全解包至私有目录（拒绝路径穿越、重复文件与链接），核对平台ZIP摘要；工具进一步对27张候选PNG、sidecar及清单做原有完整校验。以下是已验证历史候选5d1a419的实际Push attempt2例子；其他候选必须替换全部身份参数：
+
+```sh
+umask 077
+# 目录均为仓库外实际绝对、规范路径（无符号链接）；review目录本人0700
+# output-5d1a419 必须尚不存在；使用已安装的 Playwright 1.56.1 Chromium
+export WCP_PLAYWRIGHT_MODULE=/private/tools/node_modules/playwright
+node backend/host/tools/original-prototype-capture.mjs \
+  /private/wcp-docs-pinned/index.html \
+  /private/review/output-5d1a419 \
+  /private/review/candidate-15969410583 \
+  5d1a4196e30088197dc87f7852f22fde084ae272 \
+  5d1a4196e30088197dc87f7852f22fde084ae272 \
+  47604565732 2
+```
+
+工具本身拒绝CI/GITHUB_ACTIONS环境，核对原件字节长度与固定Git blob，候选目录清单须独立复验并匹配显式SHA、run、attempt。原件只经Chromium内存路由提供，无网络服务，对其他请求拒绝；不写原型源、不调用导出、不确认重置、不注入页面私有状态。每态全新context，固定1440x960视口；实际seed页面交互定位，异常状态若不可达则NOT_CAPTURED，不修改内部业务对象。输出原件图片与prototype-pair-index.json仅本地保管；状态索引明确候选为局部区域截图、原件为全视口，不能直接像素等同。退出0表示17态原件采集成功（不表示通过视觉）；退出2表示部分状态未捕获；退出1表示预检或执行失败。每个PAIR_READY_FOR_HUMAN_REVIEW仍为NOT_REVIEWED，人工需核对导航、作用域、布局、内容、交互及缺失。没有候选对应图片的STATE-project-report-invalid和STATE-basedata-rejected继续NOT_PAIRED；即使原型原件捕获也不代表候选功能完成。原件导入拒绝是原型演示，不是实际标准包导入。当前代码与两组作者机制检查待CI；真实原件运行/逐态对比、辅助技术及Office仍未执行。
