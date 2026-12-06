@@ -6,6 +6,8 @@ The existing pinned inventory is the independent trust anchor. The ZIP is verifi
 
 The staging transaction writes metadata and catalog rows in bounded SQL batches and reads back every stored row against the expected rows before commit. A same-version replay verifies rather than repairs stored data. The database probe uses synthetic data only; tests cover ZIP reassembly, conflict, cross-tenant separation, database-triggered rollback, and corruption rejection. The storage receipt does not authorize calculation.
 
-`bootstrap-stage.py` currently supports only an explicitly labelled disposable local MySQL container and the isolated `wcp_bootstrap_staging_probe` schema, created by applying `bootstrap-staging-candidate.sql` to an empty database. It is not an instruction to run against a production database. The real-source CLI is disabled in CI; no source rows or SQL are printed. Real data needs authorized local bytes and a private test host. No production access, persistence, activation, fee mapping, search API, or project adoption is claimed. 
+`bootstrap-stage.py` currently supports only an explicitly labelled disposable local MySQL container and the isolated `wcp_bootstrap_staging_probe` schema, created by applying `bootstrap-staging-candidate.sql` to an empty database. It is not an instruction to run against a production database. The real-source CLI is disabled in CI; no source rows or SQL are printed. Real data needs authorized local bytes and a private test host. No production access, persistence, activation, fee mapping, search API, or project adoption is claimed.
+
+The disposable smoke also creates a full-scale authored catalog with 97,866 records and repeats the complete readback; matching record counts do not prove native source pricing correctness.
 
 Synthetic checks: `python3 backend/host/tools/test-bootstrap-stage.py`; real disposable DB smoke runs inside the existing foundation runtime script.

@@ -119,6 +119,9 @@ def generate(out, inspected, tenant, version):
 def persist(container, tenant, version, inspected):
     pre.need(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", container), "INVALID_CONTAINER")
     pre.need(bool(os.getenv("MYSQL_PWD")) and not os.getenv("DOCKER_HOST") and not os.getenv("DOCKER_CONTEXT"), "LOCAL_MIGRATION_CREDENTIAL_REQUIRED")
+    context = subprocess.run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+                             capture_output=True, timeout=15, check=True, text=True)
+    pre.need(context.stdout.strip().startswith("unix:///"), "LOCAL_DOCKER_CONTEXT_REQUIRED")
     check = subprocess.run(["docker", "inspect", "--format", '{{.Id}} {{index .Config.Labels "wcp.disposable"}}', container],
                            capture_output=True, timeout=15, check=True, text=True)
     parts = check.stdout.strip().split()

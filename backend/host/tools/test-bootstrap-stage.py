@@ -22,8 +22,42 @@ stage = load("stage", "bootstrap-stage.py")
 fixture = load("fixture", "test-bootstrap-catalog-audit.py")
 p = stage.pre
 
-def candidate(directory, changed=False, compression=zipfile.ZIP_DEFLATED):
-    data = fixture.fixture()
+
+def scale_fixture():
+    # Purely authored data. Match the audited core file counts, not real source identifiers or values.
+    base = next(iter(fixture.fixture().values()))[0]
+    def row(**kwargs):
+        return dict(base, **kwargs)
+    def qlib(i):
+        return f"Q{i:02d}"
+    def rlib(i):
+        return f"R{i:02d}"
+    def chapter(i):
+        return f"CH{i:05d}"
+    def item(i):
+        return f"ITEM{i:05d}"
+    def resource(i):
+        return f"RES{i:05d}"
+    return {
+        "工料机库.csv": [row(工料机库标识=rlib(i)) for i in range(3)],
+        "定额库.csv": [row(库标识=qlib(i), 工料机库标识=rlib(i % 3)) for i in range(6)],
+        "定额章节.csv": [row(库标识=qlib(i % 6), 章节编号=chapter(i),
+                            上级章节编号=chapter(i - 6) if i >= 6 else "") for i in range(1085)],
+        "定额目录.csv": [row(库标识=qlib((i % 1085) % 6), 定额编号=item(i),
+                            章节编号=chapter(i % 1085), 来源ID=f"Q{i:06d}") for i in range(8091)],
+        "工料机类型.csv": [row(工料机库标识=rlib(i % 3), 类型编号=f"T{i:02d}",
+                              上级类型编号=f"T{i % 3:02d}" if i >= 3 else "") for i in range(29)],
+        "工料机.csv": [row(工料机库标识=rlib((i % 29) % 3), 工料机编号=resource(i),
+                          类型=f"T{i % 29:02d}", 来源ID=f"R{i:06d}") for i in range(9202)],
+        "标准消耗.csv": [row(库标识=qlib(((i % 8091) % 1085) % 6), 定额编号=item(i % 8091),
+                            工料机库标识=rlib(((i % 8091) % 1085) % 3),
+                            工料机编号=resource(((i % 8091) % 1085) % 3),
+                            来源ID=f"C{i:06d}", 消耗量="0.0000000000000000001")
+                         for i in range(79450)],
+    }
+
+def candidate(directory, changed=False, compression=zipfile.ZIP_DEFLATED, large=False):
+    data = scale_fixture() if large else fixture.fixture()
     # Include an exact decimal, explicit empty price and a leading-zero identity.
     data["标准消耗.csv"][0]["消耗量"] = "0.0000000000000000001" if not changed else "0.0000000000000000002"
     core = fixture.encode(data)
@@ -131,6 +165,15 @@ def mysql_smoke():
                 assert_eq(mysql(f"SELECT COUNT(*) FROM {table} WHERE tenant_id=91003;"), "0")
         finally:
             mysql("DROP TRIGGER fixture_reject_record;")
+        # Full-size authored catalog: 38 file metadata rows and exactly 97,866 catalog rows.
+        large = candidate(d, large=True)
+        assert_eq(sum(large[0]["catalogAudit"]["records"].values()), 97866)
+        full = stage.persist(container, 91001, "fixture-full-scale-v1", large)
+        full_id = int(full["candidateId"])
+        assert_eq(mysql(f"SELECT COUNT(*) FROM wcp_bootstrap_catalog_record WHERE tenant_id=91001 AND candidate_id={full_id};"), "97866")
+        assert_eq(mysql(f"SELECT COUNT(*) FROM wcp_bootstrap_candidate_file WHERE tenant_id=91001 AND candidate_id={full_id};"), "38")
+        assert_eq(stage.persist(container, 91001, "fixture-full-scale-v1", large), full)
+        print("WCP-BOOTSTRAP CATALOG_STAGE_97866_ROWS_FULL_READBACK_AND_REPLAY PASS (synthetic scale, no native data)")
         # Corruption must not be silently repaired by a same-version retry.
         mysql(f"UPDATE wcp_bootstrap_catalog_record SET payload=X'7b7d' WHERE {scope} AND source_path={path};")
         blocked(91001, "fixture-zip-v1", inspected)
