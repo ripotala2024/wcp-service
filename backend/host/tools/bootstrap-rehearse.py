@@ -32,9 +32,15 @@ stage = lookup.stage
 need = stage.pre.need
 
 
-def run(args, *, data=None, timeout=30, check=True, env=None):
-    return subprocess.run(args, input=data, text=True, capture_output=True,
-                          timeout=timeout, check=check, env=env)
+def run(args, *, data=None, timeout=30, check=True, env=None, phase=None):
+    try:
+        return subprocess.run(args, input=data, text=True, capture_output=True,
+                              timeout=timeout, check=check, env=env)
+    except (OSError, subprocess.SubprocessError) as exc:
+        if phase is None:
+            raise
+        suffix = "_TIMEOUT" if isinstance(exc, subprocess.TimeoutExpired) else "_FAILED"
+        raise ValueError(phase + suffix) from exc
 
 
 def pinned_image(engine_prefix):
@@ -47,11 +53,11 @@ def pinned_image(engine_prefix):
     if not cached.returncode:
         image_id = cached.stdout.strip()
     elif podman:
-        pulled = run([*engine_prefix, "pull", "--quiet", image], timeout=300, check=False)
+        pulled = run([*engine_prefix, "pull", "--quiet", image], timeout=300, check=False, phase="PODMAN_PINNED_IMAGE_PULL")
         need(pulled.returncode == 0, "PODMAN_PINNED_IMAGE_PULL_FAILED")
         image_id = pulled.stdout.strip()
     else:
-        run([*engine_prefix, "pull", image], timeout=300)
+        run([*engine_prefix, "pull", image], timeout=300, phase="DOCKER_PINNED_IMAGE_PULL")
         return image
     if podman:
         need(re.fullmatch(r"(?:sha256:)?[a-f0-9]{64}", image_id), "PODMAN_PINNED_IMAGE_ID_REQUIRED")
@@ -99,11 +105,11 @@ def rehearse(inspected, supplemental=None, *, engine="docker", machine=None):
         cid = run([*engine_prefix, "create", "--pull=never", "--init=false", "--network=none", "--log-driver=none",
                    "--tmpfs", "/var/lib/mysql:rw,nosuid,nodev,size=1536m", "--label", "wcp.disposable=true",
                    "--label", label, "-e", "MYSQL_ROOT_PASSWORD", "-e", "MYSQL_DATABASE=" + stage.DB,
-                   image, "--skip-networking"], env=create_env).stdout.strip()
+                   image, "--skip-networking"], env=create_env, phase="CONTAINER_CREATE").stdout.strip()
         need(re.fullmatch(r"[a-f0-9]{64}", cid), "INVALID_CONTAINER_ID")
-        run([*engine_prefix, "start", cid])
+        run([*engine_prefix, "start", cid], phase="CONTAINER_START")
         mysql = wait_for_mysql(engine_prefix, cid)
-        run(mysql, data=(HERE / "bootstrap-staging-candidate.sql").read_text())
+        run(mysql, data=(HERE / "bootstrap-staging-candidate.sql").read_text(), phase="CATALOG_SCHEMA")
         tenant, version = 91001, "private-rehearsal-v1"
         first = stage.persist(cid, tenant, version, inspected, engine_prefix=engine_prefix)
         replay = stage.persist(cid, tenant, version, inspected, engine_prefix=engine_prefix)
@@ -120,7 +126,7 @@ def rehearse(inspected, supplemental=None, *, engine="docker", machine=None):
                       mysqlVersion="8.4.13", replayMatched=True, sourceRowsSpotChecked=samples)
         if supplemental is not None:
             import bootstrap_group25_stage
-            run(mysql, data=(HERE / "bootstrap-group25-staging.sql").read_text())
+            run(mysql, data=(HERE / "bootstrap-group25-staging.sql").read_text(), phase="GROUP25_SCHEMA")
             group = bootstrap_group25_stage.persist(cid, tenant, version, inspected, supplemental, engine_prefix=engine_prefix)
             need(group["candidateId"] == first["candidateId"] and
                  group["manifestSha256"] == first["manifestSha256"], "GROUP_PARENT_MISMATCH")

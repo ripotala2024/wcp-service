@@ -41,10 +41,14 @@ def unix_path(uri):
     return path
 
 
-def owned_socket(path, owner):
+def socket_path(path):
     require(isinstance(path, str) and path.startswith("/") and not path.startswith("//")
             and all(ord(c) >= 32 for c in path), "LOCAL_UNIX_SOCKET_REQUIRED")
-    current = Path(path)
+    return Path(path)
+
+
+def owned_socket(path, owner, *, allow_symlinks=True):
+    current = socket_path(path)
     visited = set()
     try:
         # Check any link naming the socket itself. System directory aliases such as
@@ -56,6 +60,7 @@ def owned_socket(path, owner):
             if not stat.S_ISLNK(info.st_mode):
                 require(stat.S_ISSOCK(info.st_mode), "PODMAN_SOCKET_FILE_REQUIRED")
                 return current.resolve(strict=True)
+            require(allow_symlinks, "PODMAN_MACHINE_SOCKET_MISMATCH")
             current = current.parent / os.readlink(current)
     except (OSError, RuntimeError) as exc:
         raise ValueError("PODMAN_SOCKET_UNAVAILABLE") from exc
@@ -84,11 +89,27 @@ def mac_machine_socket(name):
     endpoint = connection.get("PodmanSocket") if isinstance(connection, dict) else None
     require(isinstance(endpoint, dict), "PODMAN_MACHINE_SOCKET_REQUIRED")
     path = endpoint.get("Path")
+    original = socket_path(path)
     owner = os.getuid()
-    target = owned_socket(path, owner)
     alias = endpoint.get("symlink")
-    if alias is not None:
-        require(owned_socket(alias, owner) == target, "PODMAN_MACHINE_SOCKET_MISMATCH")
+    if alias is None:
+        owned_socket(path, owner)
+    else:
+        try:
+            original.lstat()
+        except FileNotFoundError:
+            # Podman 5.8 substitutes ~/.podman/<name>-api.sock above Darwin's
+            # socket length limit. gvproxy unlinks that alias and binds there.
+            short_name = name + "-api.sock"
+            official_alias = Path.home() / ".podman" / short_name
+            require(len(os.fsencode(path)) > 103 and original.name == short_name and original.parent.is_dir()
+                    and alias == str(official_alias),
+                    "PODMAN_MACHINE_SOCKET_MISMATCH")
+            owned_socket(alias, owner, allow_symlinks=False)
+        except OSError as exc:
+            raise ValueError("PODMAN_SOCKET_UNAVAILABLE") from exc
+        else:
+            require(owned_socket(path, owner) == owned_socket(alias, owner), "PODMAN_MACHINE_SOCKET_MISMATCH")
         path = alias
     return path, not machine["Rootful"]
 

@@ -71,6 +71,54 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(run.call_args_list[1].args[0], [*prefix, "info", "--format", "json"])
         self.assertEqual(command[:9], [*prefix, "exec", "-i", "-e", "MYSQL_PWD", self.cid, "mysql"])
 
+    def test_mac_no_alias_uses_socket_at_original_path(self):
+        with patch.object(engine.sys, "platform", "darwin"), patch.object(engine, "output", side_effect=[
+            json.dumps([self.machine()]), host_info(True, remote=True),
+        ]):
+            self.assertEqual(engine.local_engine("podman", machine="fixture"),
+                             ["podman", "--url", "unix://" + quote(str(self.path))])
+
+    def test_mac_gvproxy_binds_official_short_socket_when_long_original_is_absent(self):
+        runtime = self.directory / ("机" * 32)
+        runtime.mkdir()
+        long_path = runtime / "fixture-api.sock"
+        alias = self.directory / ".podman" / "fixture-api.sock"
+        alias.parent.mkdir()
+        self.socket_file(alias)
+        self.assertGreater(len(os.fsencode(long_path)), 103)
+        for rootful in (False, True):
+            machine = self.machine(rootful=rootful, alias=alias)
+            machine["ConnectionInfo"]["PodmanSocket"]["Path"] = str(long_path)
+            with self.subTest(rootful=rootful), patch.object(engine.sys, "platform", "darwin"), \
+                 patch.object(Path, "home", return_value=self.directory), patch.object(engine, "output", side_effect=[
+                     json.dumps([machine]), host_info(not rootful, remote=True)]):
+                self.assertEqual(engine.local_engine("podman", machine="fixture"),
+                                 ["podman", "--url", "unix://" + quote(str(alias))])
+
+    def test_mac_missing_original_cannot_be_replaced_by_arbitrary_socket(self):
+        runtime = self.directory / ("x" * 105)
+        runtime.mkdir()
+        original = runtime / "fixture-api.sock"
+        official = self.directory / ".podman" / "fixture-api.sock"
+        official.parent.mkdir()
+        official.symlink_to(self.path)
+        with patch.object(Path, "home", return_value=self.directory):
+            for path, alias in ((original, self.path), (original, official), (self.directory / "fixture-api.sock", official),
+                                (runtime / "other-api.sock", official), (original, None)):
+                machine = self.machine(alias=alias)
+                machine["ConnectionInfo"]["PodmanSocket"]["Path"] = str(path)
+                with self.subTest(path=path, alias=alias), patch.object(engine, "output", return_value=json.dumps([machine])), \
+                     self.assertRaises(ValueError):
+                    engine.mac_machine_socket("fixture")
+            # Even the correct official short name cannot hide a dangling original symlink.
+            official.unlink()
+            self.socket_file(official)
+            original.symlink_to(runtime / "missing")
+            machine = self.machine(alias=official)
+            machine["ConnectionInfo"]["PodmanSocket"]["Path"] = str(original)
+            with patch.object(engine, "output", return_value=json.dumps([machine])), self.assertRaises(ValueError):
+                engine.mac_machine_socket("fixture")
+
     def test_mac_rejects_wrong_machine_state_conflicting_root_mode_and_different_socket(self):
         with patch.object(engine.sys, "platform", "darwin"):
             for update in ({"Name": "other"}, {"State": "stopped"}):
