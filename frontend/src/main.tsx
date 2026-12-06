@@ -153,10 +153,10 @@ function App() {
         <div className="project-list-filters">
           <label>搜索项目名称 <input ref={searchInput} type="search" maxLength={200} value={projectQuery}
             disabled={filterDisabled} onChange={e=>setProjectQuery(e.target.value)} /></label>
-          <label>项目阶段 <select value={stageFilter} disabled={filterDisabled} onChange={e=>setStageFilter(e.target.value)}>
+          <label>项目阶段 <select aria-label="项目阶段" value={stageFilter} disabled={filterDisabled} onChange={e=>setStageFilter(e.target.value)}>
             <option value="">全部已读取阶段</option>{stageOptions.map(stage=><option key={stage} value={stage}>{stageName(stage)}</option>)}
           </select></label>
-          <label>项目排序 <select value={projectSort} disabled={filterDisabled} onChange={e=>setProjectSort(e.target.value as ProjectSort)}>
+          <label>项目排序 <select aria-label="项目排序" value={projectSort} disabled={filterDisabled} onChange={e=>setProjectSort(e.target.value as ProjectSort)}>
             <option value="server">原列表顺序</option><option value="name-asc">名称升序</option><option value="name-desc">名称降序</option>
           </select></label>
           <button type="button" disabled={filterDisabled||!projectFiltersActive} onClick={()=>resetProjectFilters(true)}>清除筛选</button>

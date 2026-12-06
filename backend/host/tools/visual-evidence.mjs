@@ -136,8 +136,9 @@ export function pngFacts(bytes){
   assert.ok(header&&idat&&end,'PNG_INCOMPLETE');
   return {width,height,bytes:bytes.length,sha256:hash('sha256',bytes)};
 }
-async function checkAnchors(root,s){
+async function checkAnchors(root,s,name,phase){
   for(const check of s.checks){
+    try{
     const x=check.role?root.getByRole(check.role,{name:check.name,exact:true}):check.testId?root.getByTestId(check.testId):check.label?root.getByLabel(check.label,{exact:true}):check.text?root.getByText(check.text,{exact:true}):root.locator(check.selector);
     if(check.expect==='absent'){assert.equal(await x.count(),0,check.key);continue;}
     if(typeof check.expect==='number'){
@@ -149,6 +150,10 @@ async function checkAnchors(root,s){
     if(check.expect==='focused')assert.equal(await x.evaluate(el=>document.activeElement===el),true,check.key);
     if(check.expect==='unchecked')assert.equal(await x.isChecked(),false,check.key);
     if(check.expect.startsWith('text:'))assert.equal(await x.innerText(),check.expect.slice(5),check.key);
+    }catch(err){
+      console.error('WCP-VISUAL ANCHOR_FAILED',name,phase,check.key,err.name);
+      throw err;
+    }
   }
 }
 function directory(path){const st=lstatSync(path);assert.ok(st.isDirectory()&&!st.isSymbolicLink(),'INVALID_VISUAL_DIRECTORY');}
@@ -159,9 +164,9 @@ export async function captureVisual(page,root,name){
   assert.deepEqual(viewport,s.viewport,'VISUAL_VIEWPORT');
   await root.waitFor({state:'visible'});
   assert.equal(await page.locator('input[type=password]').count(),0,'NO_LOGIN_CAPTURE');
-  await checkAnchors(root,s);
+  await checkAnchors(root,s,name,'before');
   const bytes=await root.screenshot({animations:'disabled',scale:'css',type:'png'});
-  await checkAnchors(root,s);
+  await checkAnchors(root,s,name,'after');
   const image=pngFacts(bytes);assert.ok(image.width<=viewport.width+2,'VISUAL_HORIZONTAL_OVERFLOW');
   const browserVersion=page.context().browser()?.version();
   assert.ok(typeof browserVersion==='string'&&browserVersion.length>0&&browserVersion.length<=100);
