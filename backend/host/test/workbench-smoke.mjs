@@ -56,7 +56,12 @@ async function openQuantityCell(){
 try {
   await signIn(page,'wcp_mvp_a','91001');
   await captureVisual(page,page.getByRole('main'),'project-list-1440');
+  await page.getByLabel('搜索项目名称',{exact:true}).fill('missing-visual-project-fixture');
+  assert.equal(await page.getByRole('table',{name:'已授权项目列表',exact:true}).locator('tbody tr').count(),0);
+  await captureVisual(page,page.getByRole('main'),'project-empty-1440');
+  await page.getByRole('button',{name:'清除筛选',exact:true}).click();
   await openProject();
+  assert.equal(await page.getByLabel('搜索项目名称',{exact:true}).isDisabled(),true);
   await page.getByLabel('单位工程名称').fill(sectionName);
   await page.getByRole('button',{name:'创建单位工程',exact:true}).click();
   await page.getByRole('button',{name:'套用定额 SYNTH-ARITH-001'}).waitFor();pass('REAL_SECTION');

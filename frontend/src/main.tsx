@@ -10,6 +10,10 @@ import './style.css';
 type Project = { id: string; tenantId: string; name: string; stage: string; revision: string; status: string };
 type Login = { token: string };
 type Session = { token: string; tenant: string; userId: string };
+type ProjectSort = 'server'|'name-asc'|'name-desc';
+const projectNameCollator=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'});
+const searchable=(value:string)=>value.normalize('NFKC').trim().toLocaleLowerCase('zh-CN');
+const stageName=(stage:string)=>stage==='BUDGET'?'预算 (BUDGET)':stage;
 type Envelope<T> = { data?: T; result?: T; success?: boolean; error?: { code?: string }; code?: number };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -32,6 +36,19 @@ function App() {
   const [image, setImage] = useState('');
   const [session, setSession] = useState<Session | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [projectQuery,setProjectQuery]=useState('');
+  const [stageFilter,setStageFilter]=useState('');
+  const [projectSort,setProjectSort]=useState<ProjectSort>('server');
+  const searchInput=useRef<HTMLInputElement>(null);
+  const stageOptions=[...new Set(projects.map(p=>p.stage))].sort();
+  const term=searchable(projectQuery);
+  const visibleProjects=projects.filter(p=>(!term||searchable(p.name).includes(term))&&(!stageFilter||p.stage===stageFilter));
+  if(projectSort!=='server')visibleProjects.sort((a,b)=>(projectSort==='name-asc'?1:-1)*projectNameCollator.compare(a.name,b.name));
+  const projectFiltersActive=projectQuery!==''||stageFilter!==''||projectSort!=='server';
+  function resetProjectFilters(focus=false){
+    setProjectQuery('');setStageFilter('');setProjectSort('server');
+    if(focus)searchInput.current?.focus();
+  }
   const [selected, setSelected] = useState<Project | null>(null);
   const [summaryProject,setSummaryProject]=useState<Project|null>(null);
   const [rateReferenceOpen,setRateReferenceOpen]=useState(false);
@@ -61,6 +78,8 @@ function App() {
   async function read(s: { token: string; tenant: string }) {
     const rows = await request<Project[]>('/api/v1/projects', { headers: headers(s) });
     setProjects(rows);
+    // Available stages come only from the authorized returned list.
+    setStageFilter(old=>old&&rows.some(p=>p.stage===old)?old:'');
   }
   async function login() {
     setBusy(true); setError('');
@@ -76,6 +95,7 @@ function App() {
       const s:Session = {...provisional,userId:identity.userId};
       // Do not persist credentials or tokens in browser storage.
       await read(s);
+      resetProjectFilters();
       setSession(s); setPassword(''); setCaptcha(''); setCommand(crypto.randomUUID());
     } catch (e) {
       setError('登录或项目授权失败：' + (e instanceof Error ? e.message : 'UNKNOWN'));
@@ -91,10 +111,14 @@ function App() {
       });
       setName(''); setCommand(crypto.randomUUID());
       await read(session);
+      // Reveal the newly read project rather than silently leaving it filtered out.
+      resetProjectFilters();
     } catch (e) { setError('操作未确认：' + (e instanceof Error ? e.message : 'UNKNOWN')); }
     finally { setBusy(false); }
   }
 
+  const panelOpen=selected!==null||summaryProject!==null||rateReferenceOpen||ordinaryReferenceOpen;
+  const filterDisabled=busy||panelOpen;
   return <main className="app-shell">
     <h1>WCP 水运工程造价</h1>
     <p>开发验证 · 合成计价规则，不可作为实际行业造价出具</p>
@@ -111,7 +135,7 @@ function App() {
     </form> : <>
       <h2>项目列表</h2>
       <p>当前企业：{session.tenant} <button disabled={busy} onClick={() => {
-        const clear=()=>{setSelected(null); setSummaryProject(null); setRateReferenceOpen(false); setOrdinaryReferenceOpen(false); setSession(null); setProjects([]); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
+        const clear=()=>{setSelected(null); setSummaryProject(null); setRateReferenceOpen(false); setOrdinaryReferenceOpen(false); setSession(null); setProjects([]); resetProjectFilters(); setName(''); setError(''); setCommand(crypto.randomUUID()); void refreshCaptcha();};
         if(selected){workbench.current?.requestSessionExit(clear);return;}
         clear();
       }}>清除本地会话</button></p>
@@ -125,9 +149,27 @@ function App() {
       <p><button disabled={busy} onClick={async () => {
         setBusy(true); setError(''); try { await read(session); } catch { setError('读取失败'); } finally { setBusy(false); }
       }}>重新读取</button></p>
-      <table><thead><tr><th>项目名称</th><th>阶段</th><th>修订</th><th>状态</th><th>操作</th></tr></thead>
-        <tbody>{projects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td><button disabled={busy || selected !== null || summaryProject!==null||rateReferenceOpen||ordinaryReferenceOpen} onClick={() => setSelected(p)}>打开项目</button> <button disabled={busy || selected!==null || summaryProject!==null||rateReferenceOpen||ordinaryReferenceOpen} onClick={()=>setSummaryProject(p)}>项目工程费汇总</button></td></tr>)}</tbody>
-      </table>
+      <section aria-label="项目列表筛选及结果" className="project-list-panel">
+        <div className="project-list-filters">
+          <label>搜索项目名称 <input ref={searchInput} type="search" maxLength={200} value={projectQuery}
+            disabled={filterDisabled} onChange={e=>setProjectQuery(e.target.value)} /></label>
+          <label>项目阶段 <select value={stageFilter} disabled={filterDisabled} onChange={e=>setStageFilter(e.target.value)}>
+            <option value="">全部已读取阶段</option>{stageOptions.map(stage=><option key={stage} value={stage}>{stageName(stage)}</option>)}
+          </select></label>
+          <label>项目排序 <select value={projectSort} disabled={filterDisabled} onChange={e=>setProjectSort(e.target.value as ProjectSort)}>
+            <option value="server">原列表顺序</option><option value="name-asc">名称升序</option><option value="name-desc">名称降序</option>
+          </select></label>
+          <button type="button" disabled={filterDisabled||!projectFiltersActive} onClick={()=>resetProjectFilters(true)}>清除筛选</button>
+          <span data-testid="project-list-count" aria-live="polite">显示 {visibleProjects.length} / {projects.length} 个项目</span>
+        </div>
+        <div className="project-list-table"><table aria-label="已授权项目列表"><thead><tr>
+          <th scope="col">项目名称</th><th scope="col">阶段</th><th scope="col">修订</th><th scope="col">状态</th><th scope="col">操作</th>
+        </tr></thead>
+          <tbody>{visibleProjects.map(p => <tr key={p.id}><td>{p.name}</td><td>{p.stage}</td><td>{p.revision}</td><td>{p.status}</td><td><button disabled={filterDisabled} onClick={() => setSelected(p)}>打开项目</button> <button disabled={filterDisabled} onClick={()=>setSummaryProject(p)}>项目工程费汇总</button></td></tr>)}</tbody>
+        </table></div>
+        {visibleProjects.length===0&&<p className="empty-grid" data-testid="project-list-empty" role="status">{projects.length===0?'暂无可访问项目。可按权限创建预算项目或重新读取。':'没有找到项目，请清除筛选或新建项目。'}</p>}
+        <small>仅筛选本次已授权并读取的项目；不查询其他企业或扩大访问范围。</small>
+      </section>
       {rateReferenceOpen&&<RateReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setRateReferenceOpen(false)}/>}
       {ordinaryReferenceOpen&&<OrdinaryReferencePanel key={session.tenant+':'+session.userId} headers={headers(session)} onClose={()=>setOrdinaryReferenceOpen(false)}/>}
       {summaryProject&&<ProjectSummaryPanel key={summaryProject.id} project={summaryProject} identity={{userId:session.userId,tenantId:session.tenant}} headers={headers(session)} onClose={()=>setSummaryProject(null)}/>}

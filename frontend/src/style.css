@@ -28,3 +28,8 @@ body{background:#f5f7fb}.workbench{border-color:#d7e0ec}.wb-header,.result-strip
 .fee-reference-form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.fee-reference-form fieldset{min-width:0;border:1px solid var(--wcp-line);padding:10px}.fee-reference-form fieldset>label{margin:5px 12px 5px 0}.fee-reference-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.fee-reference-row input,.fee-reference-form fieldset>label input{max-width:130px}.fee-reference-form small{display:block;color:var(--wcp-muted);margin:6px 0}
 /* Lexically invalid draft fields remain editable; server validation is unchanged. */
 input[data-draft-decimal][aria-invalid=true]{border-color:#b83232;background:#fff4f4}
+/* Authorized project list: local, bounded-to-loaded-snapshot controls. */
+.project-list-panel{background:white;border:1px solid #dce4ea;border-radius:6px;overflow:hidden}
+.project-list-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px;background:#f7f9fc;border-bottom:1px solid #dce4ea}
+.project-list-filters label{flex-wrap:wrap}.project-list-filters input{width:min(220px,100%)}.project-list-filters select{max-width:100%}.project-list-filters [data-testid="project-list-count"]{color:var(--wcp-muted);margin-left:auto}
+.project-list-table{overflow:auto;max-width:100%}.project-list-table td:last-child{min-width:185px}.project-list-panel>small{display:block;padding:8px 14px;color:var(--wcp-muted)}.project-list-panel .empty-grid{margin:0;padding:24px 14px;text-align:center}
