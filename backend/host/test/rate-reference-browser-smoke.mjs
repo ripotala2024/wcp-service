@@ -47,6 +47,51 @@ async function selection(category,name,distance,region,other=''){
 }
 try{
   await signIn(page,'wcp_mvp_a','91001');
+  stage='CONFIGURATION_CATALOG';
+  const basePanel=page.getByRole('region',{name:'基础数据中心',exact:true});
+  const configPath='**/api/v1/standards/configurations';
+  let writes=0;
+  const watchWrites=req=>{if(new URL(req.url()).pathname.startsWith('/api/v1/')&&req.method()!=='GET')writes++;};
+  page.on('request',watchWrites);
+  const read=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/api/v1/standards/configurations'&&r.status()===200);
+  await page.getByRole('button',{name:'基础数据中心',exact:true}).click();
+  const configs=(await (await read).json()).data;
+  assert.deepEqual(configs.map(x=>x.id).sort(),['REF-COASTAL-BUDGET-01','SYNTH-COASTAL-BUDGET-01']);
+  await basePanel.getByTestId('configuration-count').waitFor();
+  const configRows=basePanel.getByTestId('configuration-row');
+  assert.equal(await configRows.count(),configs.length);
+  for(const c of configs){
+    const row=basePanel.locator('[data-config-id='+JSON.stringify(c.id)+']');
+    const content=await row.innerText();
+    assert.ok(content.includes(c.profileCode)&&content.includes(c.revisionCode)&&content.includes(c.sourceRef));
+    for(const field of ['quotaVersion','resourceVersion','ruleVersion'])assert.ok(content.includes(c[field]??'未绑定'));
+    assert.equal(await row.getByTestId('configuration-adoption').innerText(),c.adoptionAllowed?'仅合成工程可采用':'不可采用');
+    assert.equal(c.calculationAllowed,false);
+    assert.equal(await row.getByTestId('configuration-calculation').innerText(),'行业计算未放行');
+  }
+  assert.equal(await basePanel.getByRole('button',{name:/导入|启用|采用|计算|修改|删除/}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'费率来源参考查询',exact:true}).isDisabled(),true);
+  assert.equal(writes,0);
+  await captureVisual(page,basePanel,'base-data-configurations-1440');
+  pass('BASE_DATA_ACTUAL_CONFIGURATIONS_NO_ADOPTION_OR_INDUSTRY_APPROVAL');
+  stage='CONFIGURATION_FLAG_TAMPER';
+  const wrongFlag=async route=>{
+    const response=await route.fetch({maxRetries:0});assert.equal(response.status(),200);
+    const body=await response.json();body.data=body.data.map(row=>row.evidenceKind==='REFERENCE_ONLY'?{...row,adoptionAllowed:true,calculationAllowed:true}:row);
+    await route.fulfill({response,json:body});
+  };
+  await page.route(configPath,wrongFlag);
+  try{
+    await basePanel.getByRole('button',{name:'重新读取计价配置',exact:true}).click();
+    await basePanel.getByRole('alert').filter({hasText:'目录版本或放行标记不一致'}).waitFor();
+    assert.equal(await configRows.count(),0);assert.equal(await basePanel.getByTestId('configuration-count').count(),0);
+  }finally{await page.unroute(configPath,wrongFlag);}
+  await basePanel.getByRole('button',{name:'重新读取计价配置',exact:true}).click();
+  await basePanel.getByTestId('configuration-count').waitFor();
+  assert.equal(await configRows.count(),2);
+  await basePanel.getByRole('button',{name:'关闭基础数据中心',exact:true}).click();await basePanel.waitFor({state:'detached'});
+  assert.equal(writes,0);page.off('request',watchWrites);
+  pass('BASE_DATA_TAMPERED_APPROVAL_FLAGS_REJECTED_AND_RECOVERY');
   await page.getByRole('button',{name:'费率来源参考查询',exact:true}).click();
   await panel.waitFor();
   stage='NO_REAL_FALLBACK';
