@@ -103,3 +103,13 @@ python3 backend/host/tools/bootstrap-preflight.py --group30 "$ZIP"
 | `PREFLIGHT_BLOCKED` | 参见所选组的报告 | 1，存在待处理问题，即使另一组已完成核对仍会阻断 |
 
 清单、ZIP 或文件身份校验失败时，命令返回退出码 1 并在标准错误输出 `BLOCKED` 回执。
+
+## 第 35 组辅助定额来源核对
+
+```sh
+python3 backend/host/tools/bootstrap-preflight.py --group35 "$ZIP"
+```
+
+`group35Audit` 核对辅助定额、辅助定额分段规则和疏浚特殊辅助三张 CSV。定义表的主子目与辅助子目都按库标识和定额编号查目录。分段按库标识、主定额编号和辅助定额编号查定义表，其中来源标记为“不参与计算”的未匹配记录单列计数。疏浚选项直接查定额目录。“待拆行”选项保留原始主定额字段，核对时逐一检查逗号分隔的编号。
+
+该命令只读，无需启动 Podman。单独执行时读取顶层状态和 `group35Audit` 即可。也可以与 `--group25`、`--group30` 组合使用。若第 30 组存在已登记隔离而其余检查通过，顶层返回 `PREFLIGHT_PASS_WITH_QUARANTINE`。任何组出现待处理的关系错误时，顶层返回 `PREFLIGHT_BLOCKED`。

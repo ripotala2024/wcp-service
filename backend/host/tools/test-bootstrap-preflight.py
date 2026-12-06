@@ -1,4 +1,5 @@
 from contextlib import redirect_stderr, redirect_stdout
+import csv
 import hashlib
 import importlib.util
 import io
@@ -122,11 +123,12 @@ class PreflightTest(unittest.TestCase):
             p.preflight(self.path, self.raw)
 
 
-class ConversionPreflightTest(unittest.TestCase):
+class GroupPreflightTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.group25 = load("supplement_fixture", "test-bootstrap-group25.py")
         cls.group30 = load("conversion_fixture", "test-bootstrap-conversion.py")
+        cls.group35 = load("auxiliary_fixture", "test-bootstrap-auxiliary.py")
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -153,6 +155,77 @@ class ConversionPreflightTest(unittest.TestCase):
              patch.object(p, "private_inventory", return_value=raw), redirect_stdout(output):
             exit_code = p.main()
         return exit_code, json.loads(output.getvalue())
+
+    def with_auxiliary_sources(self, source):
+        combined = {**source, **self.group35.sources()}
+        for name in ("定额库.csv", "定额章节.csv", "定额目录.csv"):
+            path = self.group25.PREFIX + name
+            reader = csv.DictReader(io.StringIO(combined[path].decode("utf-8-sig"), newline=""))
+            rows = list(reader)
+            rows.append(dict(rows[0], 库标识=p.auxiliary.DREDGING_LIBRARY))
+            combined[path] = self.group25.csv_bytes(reader.fieldnames, rows)
+        return combined
+
+    def test_group35_opt_in_and_combined_audits_read_each_member_once(self):
+        source = self.with_auxiliary_sources(self.sources)
+        raw = self.group25.write_archive(self.path, source)
+        self.assertNotIn("group35Audit", p.preflight(self.path, raw))
+        code, solo = self.run_cli(raw, "--group35")
+        self.assertEqual((code, solo["status"]), (0, "PREFLIGHT_PASS"))
+        self.assertNotIn("group25Audit", solo)
+        self.assertNotIn("group30Audit", solo)
+        audit = solo["group35Audit"]
+        self.assertEqual((audit["status"], audit["files"], audit["issues"]), ("GROUP35_STRUCTURE_AUDITED", 3, {}))
+        with patch.object(p, "bounded", wraps=p.bounded) as read_member:
+            code, combined = self.run_cli(raw, "--group25", "--group30", "--group35")
+        names = [call.args[1].filename for call in read_member.call_args_list]
+        self.assertCountEqual(names, ["manifest.json", *("data/" + path for path in source)])
+        self.assertEqual((code, combined["status"]), (0, "PREFLIGHT_PASS"))
+        self.assertEqual(combined["group25Audit"]["status"], "GROUP25_STRUCTURE_AUDITED")
+        self.assertEqual(combined["group30Audit"]["status"], "GROUP30_STRUCTURE_AUDITED")
+        self.assertEqual(combined["group35Audit"], audit)
+        for result in (combined, audit):
+            for flag in ("databaseWritten", "adoptionAllowed", "calculationAllowed"):
+                self.assertIs(result[flag], False)
+
+    def test_group35_failure_takes_precedence_over_group30_quarantine(self):
+        source = self.with_auxiliary_sources(self.cross_library_sources())
+        path = self.group25.PREFIX + "辅助定额.csv"
+        for broken in (False, True):
+            with self.subTest(broken=broken):
+                if broken:
+                    changed = source[path].replace(b"001", b"099")
+                    self.assertNotEqual(changed, source[path])
+                    source[path] = changed
+                raw = self.group25.write_archive(self.path, source)
+                manifest = p.preflight(self.path, raw)["manifestSha256"]
+                with patch.object(p.conversion, "QUARANTINE_MANIFEST_SHA256", manifest):
+                    code, result = self.run_cli(raw, "--group25", "--group30", "--group35")
+                self.assertEqual(result["group30Audit"]["status"], "GROUP30_AUDITED_WITH_QUARANTINE")
+                if broken:
+                    self.assertEqual((code, result["status"]), (1, "PREFLIGHT_BLOCKED"))
+                    self.assertEqual(result["group35Audit"]["status"], "GROUP35_RELATION_BLOCKED")
+                else:
+                    self.assertEqual((code, result["status"]), (0, "PREFLIGHT_PASS_WITH_QUARANTINE"))
+                    self.assertEqual(result["group35Audit"]["status"], "GROUP35_STRUCTURE_AUDITED")
+
+    def test_group35_requires_trusted_members_and_verified_catalog(self):
+        auxiliary = self.group35.sources()
+        source = self.with_auxiliary_sources(self.sources)
+        member = self.group25.PREFIX + "辅助定额.csv"
+        raw = self.group25.write_archive(self.path, source, roles={member: "DIAGNOSTIC_ONLY"})
+        with self.assertRaisesRegex(ValueError, "GROUP35_MEMBER_ROLE_MISMATCH"):
+            p.preflight(self.path, raw, group35=True)
+        raw = self.group25.write_archive(self.path, source, changed_bytes={member: source[member][:-1] + b"!"})
+        with self.assertRaisesRegex(ValueError, "SOURCE_BLOB_MISMATCH"):
+            p.preflight(self.path, raw, group35=True)
+        del source[member]
+        raw = self.group25.write_archive(self.path, source)
+        with self.assertRaisesRegex(ValueError, "GROUP35_MEMBER_MISSING"):
+            p.preflight(self.path, raw, group35=True)
+        raw = self.group25.write_archive(self.path, auxiliary)
+        with self.assertRaisesRegex(ValueError, "CATALOG_RELATION_BLOCKED"):
+            p.preflight(self.path, raw, group35=True)
 
     def test_read_only_quarantine_is_bound_to_verified_manifest(self):
         source = self.cross_library_sources()

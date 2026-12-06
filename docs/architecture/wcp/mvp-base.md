@@ -1454,4 +1454,28 @@ Git compare f0e20d40e6f3ed03cc064513b80ab22eeceb6db4 相对前实施 3f6904a9dc7
 
 [固定来源关系 R-017](https://github.com/ripotala2024/wcp-docs/blob/dda42d6040839970fbf46a1a463bdfd2db36857d/业务与表关系梳理/00-全量关系索引.md#L484)分别登记了缺失条件和跨库引用。旧预检以同库查找结果解释来源列“条件存在”，导致六条跨库动作同时触发 `ACTION_CONDITION_EXISTS_FLAG_MISMATCH`、`ACTION_CONDITION_LIBRARY_MISMATCH` 和 `ACTION_REQUIRES_EXCLUSION`。旧回执中的 949 条分段均关联到源标为可发布的动作，其中依赖这六条动作的数量需按动作键复核。
 
-修订后的预检分别核对全包条件标识及同库引用。对于 §132 固定清单中的已知六条跨库动作，保留其来源字段，并将其及直接依赖的分段从同库匹配计数中隔离。其他候选中出现跨库动作，或任一组存在其他关系错误时，预检继续阻断。实际隔离的动作和分段数由新版本本机回执给出。该项只读验证保持采用和计算禁用。
+修订后的预检分别核对全包条件标识及同库引用。对于 §132 固定清单中的已知六条跨库动作，保留其来源字段，并将其及直接依赖的分段从同库匹配计数中隔离。其他候选中出现跨库动作，或任一组存在其他关系错误时，预检继续阻断。§135 记录了修订后真实包的隔离动作和分段数。该项只读验证保持采用和计算禁用。
+
+### 135. 真实候选 ZIP 的第 30 组只读预检通过，六条动作隔离
+
+操作者在 Mac 的独立工作树运行 `bootstrap-preflight.py --group30`，使用[服务提交](https://github.com/ripotala2024/wcp-service/commit/f4de7499dc8ba99de3080c55fef5670e087b5578) `f4de7499dc8ba99de3080c55fef5670e087b5578` 和[数据包提交](https://github.com/ripotala2024/wcp-docs/commit/dda42d6040839970fbf46a1a463bdfd2db36857d) `dda42d6040839970fbf46a1a463bdfd2db36857d`。已复核 ZIP SHA-256 为 `9765bdca057a2b681df6045e3aa52c9ee7439891ef1b20df3051e371cfbdac9a`。
+
+退出码为 0，顶层回执为 `PREFLIGHT_PASS_WITH_QUARANTINE`，组回执为 `GROUP30_AUDITED_WITH_QUARANTINE`，`issues={}`。以下为本机回传的五表汇总。
+
+| 来源 | 记录数 | 实测核对结果 |
+| --- | ---: | --- |
+| 换算条件 | 5,821 | 5,802 个条件有有效作用域，另 19 个按来源排除 |
+| 换算作用域 | 14,078 | 4 种展开方式，14,078 条均匹配同库定额 |
+| 换算动作 | 11,768 | 11,710 条匹配同库可发布条件，49 条挂在已排除条件下，3 条引用同一个缺失条件，6 条跨库动作隔离 |
+| 换算分段 | 949 | 类型 4 共 802 条，类型 5 共 147 条。949 条关联到有效动作，依赖隔离动作的分段为 0 条 |
+| 换算区间替换 | 104 | 104 条均关联到可发布条件 |
+
+本次只读预检核对 32,720 条来源记录。`databaseWritten`、`adoptionAllowed`、`calculationAllowed` 均为 false。六条跨库引用继续隔离，§132 的真实 MySQL 暂存数仍为 113,611 条。
+
+### 136. 第 35 组辅助定额的只读预检
+
+[固定数据包来源汇总](https://github.com/ripotala2024/wcp-docs/blob/dda42d6040839970fbf46a1a463bdfd2db36857d/WCP开箱即用数据包/source-additional-audit-2.json)登记了 2,573 条辅助定额定义、412 条分段规则和 131 条疏浚特殊辅助，共 3,116 条。按[辅助定额关系](https://github.com/ripotala2024/wcp-docs/blob/dda42d6040839970fbf46a1a463bdfd2db36857d/业务与表关系梳理/22-辅助定额表关系.md)，定义的主子目与辅助子目均须在同库目录中定位。分段按同库的主、辅子目组合关联定义。来源登记其中 410 条命中，另 2 条明确标记为“不参与计算”。
+
+疏浚特殊辅助单独关联目录。来源登记 91 条单值和 40 条“待拆行”选项，后者展开应有 955 次引用、191 个不同的同库编号。整格存在标志与拆开后的逐项引用分开核对。[来源差异说明 §2.2](https://github.com/ripotala2024/wcp-docs/blob/dda42d6040839970fbf46a1a463bdfd2db36857d/业务与表关系梳理/26-数据差异与待核项.md)
+
+服务入口为 `bootstrap-preflight.py --group35 <zip>`，输出三表来源核对汇总。辅助定额次数、分段系数和特殊选项的业务计算均保持禁用。上述数值来自固定来源文档，真实 ZIP 的本机预检回执待补。[命令说明](../../../backend/host/tools/bootstrap-staging.md)
