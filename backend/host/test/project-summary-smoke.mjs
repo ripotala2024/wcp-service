@@ -66,12 +66,41 @@ try{
   assert.equal(await chosen('Pending').isDisabled(),true);assert.equal(await preview.isDisabled(),true);
   assert.equal(await amount.count(),0);pass('SUMMARY_NO_DEFAULT_ADOPTION_OR_AMOUNT');
   await captureVisual(page,panel,'project-summary-unselected-1440');
+  assert.match(await panel.getByTestId('summary-ineligible-note').innerText(),/有 1 个单位工程尚无可纳入的有效结果/);
+  stage='CANDIDATE_DUPLICATE_REJECT';
+  const summaryPath='**/api/v1/projects/*/summary-preview';
+  const duplicateCandidate=async route=>{
+    const actual=await route.fetch({maxRetries:0});assert.equal(actual.status(),200);
+    const body=await actual.json();body.data.sections.push(body.data.sections[0]);
+    await route.fulfill({response:actual,json:body});
+  };
+  await page.route(summaryPath,duplicateCandidate);
+  try{
+    await panel.getByRole('button',{name:'重新读取汇总范围',exact:true}).click();
+    await panel.getByRole('alert').filter({hasText:'SUMMARY_READBACK_MISMATCH'}).waitFor();
+    assert.equal(await chosen('A').count(),0);assert.equal(await amount.count(),0);assert.equal(await preview.isDisabled(),true);
+  }finally{await page.unroute(summaryPath,duplicateCandidate);}
+  await panel.getByRole('button',{name:'重新读取汇总范围',exact:true}).click();
+  await chosen('A').waitFor();assert.equal(await chosen('A').isChecked(),false);
+  pass('SUMMARY_CANDIDATE_DUPLICATE_FAIL_CLOSED_AND_RECOVERY');
   stage='ONE';
   await chosen('A').check();await preview.click();await expectTotal('385.00');
   assert.match(await panel.innerText(),/纳入 1 项，未纳入 2 项/);pass('SUMMARY_BROWSER_EXPLICIT_SINGLE');
   stage='TWO';
   await chosen('B').check();assert.equal(await amount.count(),0);
+  stage='PREVIEW_WRONG_TOTAL';
+  const wrongTotal=async route=>{
+    const actual=await route.fetch({maxRetries:0});assert.equal(actual.status(),200);
+    const body=await actual.json();body.data.selectedSectionTotal='1155.01';
+    await route.fulfill({response:actual,json:body});
+  };
+  await page.route(summaryPath,wrongTotal);
+  try{
+    await preview.click();await panel.getByRole('alert').filter({hasText:'SUMMARY_AMOUNT_MISMATCH'}).waitFor();
+    assert.equal(await amount.count(),0);assert.equal(await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).count(),0);
+  }finally{await page.unroute(summaryPath,wrongTotal);}
   await preview.click();await expectTotal('1155.00');
+  pass('SUMMARY_WRONG_EXACT_TOTAL_REJECTED_AND_RECOVERY');
   const members=page.getByRole('region',{name:'所选工程费预览',exact:true}).getByRole('row');
   assert.equal(await members.count(),3);
   assert.match(await members.nth(1).innerText(),/[0-9a-f-]{36}/);
@@ -79,9 +108,31 @@ try{
   assert.equal(await panel.getByRole('button',{name:/导出|出具/}).count(),0);
   await captureVisual(page,panel,'project-summary-1440');
   pass('SUMMARY_BROWSER_EXPLICIT_MULTI_AND_PREVIEW_ONLY');
+  stage='UNIT_ARCHIVE_REVIEW';
+  const sectionArchive=panel.getByRole('button',{name:'下载所选单位工程 Excel 包',exact:true});
+  const archiveReview=page.getByRole('dialog',{name:'核对批量报表导出范围',exact:true});
+  const approve=archiveReview.getByRole('button',{name:'确认下载研发报表',exact:true});
+  let preflightRequests=0,preflightDownloads=0;
+  const preflightRequest=req=>{if(req.method()==='POST'&&/\/(section|summary)-reports\.zip$/.test(new URL(req.url()).pathname))preflightRequests++;};
+  const preflightDownload=()=>{preflightDownloads++;};
+  page.on('request',preflightRequest);page.on('download',preflightDownload);
+  await sectionArchive.click();await archiveReview.waitFor();
+  assert.equal(await archiveReview.getByRole('button',{name:'取消',exact:true}).evaluate(el=>el===document.activeElement),true);
+  const reviewItems=archiveReview.getByRole('list',{name:'待核对导出范围',exact:true}).getByRole('listitem');
+  assert.equal(await reviewItems.count(),2);
+  const expectedRuns=await members.evaluateAll(rows=>rows.slice(1).map(row=>row.cells[2].textContent));
+  for(let i=0;i<expectedRuns.length;i++)assert.match(await reviewItems.nth(i).innerText(),new RegExp(expectedRuns[i]));
+  assert.match(await archiveReview.innerText(),/任一工程失效则整包拒绝/);
+  await captureVisual(page,archiveReview,'project-report-review-1440');
+  await page.keyboard.press('Escape');await archiveReview.waitFor({state:'detached'});
+  assert.equal(await sectionArchive.evaluate(el=>el===document.activeElement),true);
+  assert.equal(preflightRequests,0);assert.equal(preflightDownloads,0);
+  assert.equal(await amount.innerText(),'1155.00');
+  page.off('request',preflightRequest);page.off('download',preflightDownload);
+  pass('REPORT_BROWSER_BATCH_REVIEW_CANCEL_NO_REQUEST_AND_FOCUS');
   stage='UNIT_ARCHIVE';
   const unitDownload=page.waitForEvent('download');
-  await panel.getByRole('button',{name:'下载所选单位工程 Excel 包',exact:true}).click();
+  await sectionArchive.click();await approve.click();
   const unitZip=await unitDownload;
   assert.equal(unitZip.suggestedFilename(),'wcp-section-reports-synthetic.zip');
   const unitBytes=readFileSync(await unitZip.path());
@@ -102,17 +153,38 @@ try{
   try{
     await page.route(sectionArchivePattern,wrongScope);
     try{
-      await panel.getByRole('button',{name:'下载所选单位工程 Excel 包',exact:true}).click();
+      await sectionArchive.click();await approve.click();
       await panel.getByText(/批量下载失败：DOWNLOAD_IDENTITY_MISMATCH/).waitFor();
       assert.equal(await amount.count(),0);assert.equal(rejectedDownloads,0);
     }finally{await page.unroute(sectionArchivePattern,wrongScope);}
     await preview.click();await expectTotal('1155.00');
     pass('REPORT_BROWSER_UNIT_ARCHIVE_SCOPE_REJECTED');
   }finally{page.off('download',onRejectedDownload);}
-  stage='FREEZE';
-  await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).click();
+  stage='FREEZE_SCOPE_DIGEST_TAMPER';
+  const freezePath='**/api/v1/projects/*/summary-batches';
+  let submittedIntent,actualBatch;
+  const wrongReceipt=async route=>{
+    assert.equal(route.request().method(),'POST');submittedIntent=route.request().postDataJSON();
+    const actual=await route.fetch({maxRetries:0});assert.equal(actual.status(),200);
+    const body=await actual.json();actualBatch=body.data.header.batchId;
+    body.data.header.scopeHash='0'.repeat(64);await route.fulfill({response:actual,json:body});
+  };
   const frozen=page.getByTestId('project-frozen-preview');
-  await frozen.waitFor();
+  await page.route(freezePath,wrongReceipt);
+  try{
+    await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).click();
+    await panel.getByRole('alert').filter({hasText:'SUMMARY_SCOPE_DIGEST_MISMATCH'}).waitFor();
+    assert.ok(actualBatch&&submittedIntent?.commandId);assert.equal(await frozen.count(),0);
+    const journals=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:summary-freeze:v1:')).map(k=>JSON.parse(localStorage.getItem(k))));
+    assert.deepEqual(journals,[submittedIntent]);
+    assert.equal(await panel.getByRole('button',{name:'冻结所选工程费',exact:true}).isDisabled(),true);
+  }finally{await page.unroute(freezePath,wrongReceipt);}
+  const replay=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/summary-batches'));
+  await panel.getByRole('button',{name:'原样重试待确认冻结',exact:true}).click();
+  assert.deepEqual((await replay).postDataJSON(),submittedIntent);
+  await frozen.waitFor();assert.equal(await page.getByTestId('project-frozen-id').innerText(),actualBatch);
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('wcp:summary-freeze:v1:')).length),0);
+  pass('SUMMARY_WRONG_FREEZE_SCOPE_DIGEST_PRESERVES_INTENT_AND_EXACT_REPLAY');
   const batchId=await page.getByTestId('project-frozen-id').innerText();
   assert.match(batchId,/^[0-9a-f-]{36}$/);
   assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');
@@ -160,8 +232,20 @@ try{
   stage='HISTORY';
   await panel.getByRole('button',{name:'读取历史冻结批次',exact:true}).click();
   const history=page.getByRole('region',{name:'历史冻结批次',exact:true});
-  await history.getByRole('button',{name:'查看冻结批次 '+batchId,exact:true}).click();
-  await frozen.waitFor();
+  const openHistory=history.getByRole('button',{name:'查看冻结批次 '+batchId,exact:true});
+  const detailPath='**/api/v1/projects/*/summary-batches/'+batchId;
+  const wrongHeader=async route=>{
+    const actual=await route.fetch({maxRetries:0});assert.equal(actual.status(),200);
+    const body=await actual.json();body.data.header.frozenAt='2000-01-01T00:00:00Z';
+    await route.fulfill({response:actual,json:body});
+  };
+  await page.route(detailPath,wrongHeader);
+  try{
+    await openHistory.click();await panel.getByRole('alert').filter({hasText:'SUMMARY_HISTORY_HEADER_MISMATCH'}).waitFor();
+    assert.equal(await frozen.count(),0);assert.equal(await panel.getByRole('button',{name:'导出冻结 Excel',exact:true}).count(),0);
+  }finally{await page.unroute(detailPath,wrongHeader);}
+  await openHistory.click();await frozen.waitFor();
+  pass('SUMMARY_HISTORY_HEADER_MISMATCH_REJECTED_AND_RECOVERY');
   assert.equal(await page.getByTestId('project-frozen-id').innerText(),batchId);
   assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');
   const archiveButton=history.getByRole('button',{name:'下载所选冻结报表 Excel 包',exact:true});
@@ -170,7 +254,10 @@ try{
   assert.equal(await archiveChoice.isChecked(),false);
   await archiveChoice.check();
   const archiveDownload=page.waitForEvent('download');
-  await archiveButton.click();
+  await archiveButton.click();await archiveReview.waitFor();
+  assert.match(await archiveReview.innerText(),/各批次独立输出，不重算、不合并、不重复计总/);
+  assert.equal(await reviewItems.count(),1);assert.ok((await reviewItems.first().innerText()).includes(batchId));
+  await approve.click();
   const archive=await archiveDownload;
   assert.equal(archive.suggestedFilename(),'wcp-frozen-summary-reports-synthetic.zip');
   const archiveBytes=readFileSync(await archive.path());
@@ -211,6 +298,7 @@ try{
   assert.equal(await fee.getByTestId('fee-reference-total').innerText(),'1313.55');
   assert.equal(await page.getByTestId('project-frozen-total').innerText(),'1155.00');
   assert.equal(await fee.getByRole('button',{name:/保存|导出|出具/}).count(),0);
+  await captureVisual(page,fee,'project-fee-reference-1440');
   pass('FEE_REFERENCE_BROWSER_EXPLICIT_FROZEN_SCOPE');
   await fee.getByLabel('基本预备费参考值',{exact:true}).fill('0');
   assert.equal(await fee.getByTestId('fee-reference-total').count(),0);
@@ -296,7 +384,8 @@ try{
   const selectedBatchIds=[await multiple.nth(1).getAttribute('aria-label'),await multiple.nth(0).getAttribute('aria-label')].map(label=>label.slice('选择报表批次 '.length));
   await multiple.nth(1).check();await multiple.nth(0).check();
   const manyDownload=page.waitForEvent('download');
-  await history.getByRole('button',{name:'下载所选冻结报表 Excel 包',exact:true}).click();
+  await history.getByRole('button',{name:'下载所选冻结报表 Excel 包',exact:true}).click();await archiveReview.waitFor();
+  assert.equal(await reviewItems.count(),2);await approve.click();
   const manyZip=await manyDownload;
   assert.equal(manyZip.suggestedFilename(),'wcp-frozen-summary-reports-synthetic.zip');
   assert.ok(readFileSync(await manyZip.path()).length>1000);

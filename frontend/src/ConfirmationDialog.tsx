@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 
-type Request = {title:string;message:string;confirmLabel:string;onConfirm:()=>void;danger?:boolean};
+type Request = {title:string;message:string;confirmLabel:string;onConfirm:()=>void;danger?:boolean;items?:readonly string[]};
 
 function ConfirmationDialog({request,resolve}:{request:Request;resolve:(confirmed:boolean)=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);
@@ -21,6 +21,7 @@ function ConfirmationDialog({request,resolve}:{request:Request;resolve:(confirme
     onCancel={event=>{event.preventDefault();resolve(false);}}>
     <h2 id={titleId}>{request.title}</h2>
     <p id={messageId}>{request.message}</p>
+    {request.items&&<ul className="confirmation-scope" aria-label="待核对导出范围">{request.items.map((item,i)=><li key={i}>{item}</li>)}</ul>}
     <div className="confirmation-actions">
       <button type="button" ref={cancel} onClick={()=>resolve(false)}>取消</button>
       <button type="button" className={request.danger?'confirmation-danger':'confirmation-primary'} onClick={()=>resolve(true)}>{request.confirmLabel}</button>
