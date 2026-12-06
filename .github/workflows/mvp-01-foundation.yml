@@ -127,7 +127,7 @@ jobs:
           set -euo pipefail
           podman --version
           sudo -n systemctl start podman.socket
-          test -S /run/podman/podman.sock
+          sudo -n test -S /run/podman/podman.sock
           receipt="$RUNNER_TEMP/wcp-podman-receipt.json"
           sudo -n env CI=true GITHUB_ACTIONS=true python3 backend/host/tools/bootstrap-rehearse.py \
             --engine podman --synthetic-check --group25 | tee "$receipt"
