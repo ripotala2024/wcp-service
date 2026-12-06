@@ -1153,3 +1153,15 @@ Git compare 4d75bcd0fe44bcad2a8248a35a4f754740713d86 相对前实施 7adc87d33bf
 ### 105. 合成单位工程、冻结项目及批量报表传输完整性（预备，未验证）
 
 承接 §104，补齐旧三类合成导出（单位工程 XLSX、冻结项目 XLSX、两类有序批量 ZIP）与既有参考报表的传输完整性差距：候选响应固定版本 WCP-SYNTHETIC-DOWNLOAD-1、精确Content-Length、实际字节SHA256、nosniff/no-store及固定附件名；独立 scope SHA256 按换行规范文本绑定导出kind和实际section/run/revision、project/batch/原scopeHash或明确有序成员。批量仅在原服务完成全量授权、校验及生成后返回，未变更事务/规则/写入/授权或现行/历史语义。前端在有界分配前验证长度/类型/版本/附件名/预期scope，按流逐字节校验、拒绝截断/超长/错SHA/非ZIP起始，验证完成才创建下载；单位工程旧选择失效或卸载不发布，项目保留原取消及重试。单文件8MiB与包24MiB研发上限沿用原批量每成员/总包边界，超限显式拒绝（非生产容量批准）。既有普通参考XLSX已有独立协议，本次不改。HTTP原生测试加强实际响应摘要/独立scope核对，Chromium新增三组真实响应变异反例（报表字节损坏、ZIP错scope、冻结XLSX错摘要）及恢复，不允许失败下载；待固定预备CI。SHA为机械传输/身份一致性，不是签名、不验证所有ZIP语义、行业正式报表或来源真实性。实际行业样本与正式出具仍BLOCKED。
+
+### 104.1. 专业格及可访问原生表格实施组合双轮实测（2026-12-06）
+
+固定 c19b20004551daca7660d7d645874a3d0d02bd16 [Foundation Push 47589306897](https://github.com/ripotala2024/wcp-service/actions/runs/47589306897) / [PR 47589310084](https://github.com/ripotala2024/wcp-service/actions/runs/47589310084) attempt1均三job成功，core各253 JDK-only/16 Node/33 Python与历史原版证据校验；原始宿主145891664040/145891674335各739 HTTP/集成、156 Chromium（工作台47），新增六组专业格IME/原生量价率可访问性回归、V001–V013、实际冻结参考报表与证据V2、STOP_CONFIRMED、SYNTHETIC_FIRST_LOOP_PASS、DISPOSABLE_STORAGE_REMOVED通过。[Expression Push 47589306859](https://github.com/ripotala2024/wcp-service/actions/runs/47589306859) / [PR 47589310067](https://github.com/ripotala2024/wcp-service/actions/runs/47589310067) 各5017 Java/15 Node成功。归档 [verification-c19b200.json](evidence/verification-c19b200.json) 并加入原版历史证据验证。截图artifact元数据15962237026/ 15961368841，不称已逐图独立审查。真实授权源四组NOT_RUN。
+
+### 105.1. 报表传输完整性预备实际验证（2026-12-06）
+
+固定 827c33bab0c219628d958fa4a9b911efdaab1547 [Foundation 47592680180](https://github.com/ripotala2024/wcp-service/actions/runs/47592680180) attempt1三job均success，core145902433849 253 Java/16 Node/33 Python，frontend145902433853严格应用/固定152 vendor例外及锁文件，宿主145902433641原始739 HTTP/集成、159 Chromium（工作台48、项目汇总21）。REPORT_BROWSER_CORRUPT_BYTES_REJECTED_AND_RETRY、REPORT_BROWSER_UNIT_ARCHIVE_SCOPE_REJECTED、REPORT_BROWSER_FROZEN_XLSX_DIGEST_REJECTED_AND_RETRY实际PASS；HTTP核对实际字节SHA/长度/有序scope，原授权/历史/导出逐项等回归、迁移和停止清理通过。未执行实际行业源/正式报表。
+
+### 106. 报表传输完整性纳入实施候选（待组合验证）
+
+Git compare 827c33bab0c219628d958fa4a9b911efdaab1547 相对前实施 c19b20004551daca7660d7d645874a3d0d02bd16 ahead1/behind0；12文件仅候选报表控制器传输绑定、前端有界下载及防旧范围发布、HTTP/浏览器探针、预备CI触发与实施说明。采用已实测原tree，仅补前实施证据索引和原版历史回归及实施说明；组合自身四工作流重新验证，不能继承父或预备PASS。现有正式规则、DB、权限、保存/核价及冻结语义不改；下载摘要非数字签名，研发大小上限不是生产容量批准。真实授权原生四组、独立G05、正式行业计价/报表、完整视觉/OS IME/辅助技术/Office、独立审查/分支保护/生产信任仍阻断。D-041不变、AD-002 PROPOSED、Draft不合并。
