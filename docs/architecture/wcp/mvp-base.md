@@ -1413,4 +1413,23 @@ Git compare f0e20d40e6f3ed03cc064513b80ab22eeceb6db4 相对前实施 3f6904a9dc7
 
 专用合成夹具按逐表数量生成 38 份 CSV，与真实包一样包含 152,825 条记录；七张基础目录 97,866 条、十二张补充表 15,745 条、十九份仅登记元数据的文件 39,214 条。所有字段值从本地作者夹具生成，未读取业务库或私有 ZIP。小型夹具继续用于数据库并发、回滚和逐字段的定向用例。完整规模夹具用于同一 MySQL 中的七表和补充暂存、全量回读、两次重放及容器回收。
 
-在租户 91001 和版本 `private-rehearsal-v1` 下，独立本地测量合成七表 SQL 为 103,885,598 字节，真实包为 102,540,698；补充事务含父数据复核的合成 SQL 为 117,781,278 字节，真实包为 117,220,346。条数与生成语句体量均可用于本次容量演练。两者的字段分布和压缩率不同；真实数据的 MySQL 验收仍需单独回执。
+在租户 91001 和版本 `private-rehearsal-v1` 下，独立本地测量合成七表 SQL 为 103,885,598 字节，真实包为 102,540,698；补充事务含父数据复核的合成 SQL 为 117,781,278 字节，真实包为 117,220,346。条数与生成语句体量均可用于本次容量演练。两者的字段分布和压缩率不同。真实 ZIP 的独立 MySQL 回执见 §132。
+
+### 132. 真实候选 ZIP 在 Mac Podman 上的禁用暂存验收（2026-12-06）
+
+操作者在本机 Mac 使用 Podman 5.8.5 和 MySQL 8.4.13，执行 `bootstrap-rehearse.py --engine podman --authorized-local-use <zip> --group25`，回传了脚本汇总 JSON 和退出码 0。[服务提交](https://github.com/ripotala2024/wcp-service/commit/97d52bc5e9703767f740c49d7930ac7a7c471f4b)为 `97d52bc5e9703767f740c49d7930ac7a7c471f4b`，[数据包提交](https://github.com/ripotala2024/wcp-docs/commit/dda42d6040839970fbf46a1a463bdfd2db36857d)为 `dda42d6040839970fbf46a1a463bdfd2db36857d`。
+
+| 回执项目 | 本机实测值 |
+| --- | --- |
+| 引擎与输入 | `podman`，`PINNED_PRIVATE_ZIP` |
+| ZIP SHA-256 | `9765bdca057a2b681df6045e3aa52c9ee7439891ef1b20df3051e371cfbdac9a` |
+| 两层候选 ID 与清单 SHA-256 | `"1"`，`cd085813744755050106162ba7381d59737e0af2d5eff2c8aa116acd49e65ec5` |
+| 整包 | 38 份文件元数据，152,825 条来源记录 |
+| 七表目录 | `CATALOG_STAGED_DISABLED`，97,866 条，独立抽查各表首末共 14 条 |
+| 第 25 组 | `GROUP25_STAGED_DISABLED`，12 份文件，15,745 条 |
+| 同版重放、采用及计算 | 两层均为 `replayMatched=true`、`adoptionAllowed=false`、`calculationAllowed=false` |
+| 临时容器 | `disposableContainerRemoved=true` |
+
+本次在隔离 MySQL 中实际暂存并核对了 19 份 CSV 的 113,611 条记录，另 19 份 CSV 的 39,214 条计入整包总数，仅登记文件元数据。至此 §128–131 的真实包暂存、重放与清理已通过。行业规则采用、G05 真实工程对账及正式发布各有独立验收条件。
+
+同一服务提交还在 Linux 上完成两次 Podman 合成数据演练。[分支作业](https://github.com/ripotala2024/wcp-service/actions/runs/47663176370/job/146125207417)和 [PR 作业](https://github.com/ripotala2024/wcp-service/actions/runs/47663180722/job/146125218359)均回报暂存、重放与清理通过。
