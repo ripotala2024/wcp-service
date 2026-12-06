@@ -51,8 +51,8 @@ def sources():
         precision.PROFILE: {"方案编号": "profile"},
         precision.DEFAULTS: {"精度项编号": "item", "精度方案": "profile"},
         precision.RESOURCE: {"专业": "fixture", "工料机类型": "0"},
-        concrete.MIX: {"混凝土编号": "001", "组成编号": "001"},
-        concrete.DISTANCE: {"工料机编号": "001"},
+        concrete.MIX: {"混凝土编号": "001", "组成编号": "001", "用量": "0.0000000000000000001"},
+        concrete.DISTANCE: {"工料机编号": "001", "备注": '合成"备注", 换行\n下一行'},
         concrete.CHANGE: {"工料机编号": "001"},
         PREFIX + dredging.LEVEL: {"适用章节": "01", "客观影响时间率": "fixture 5%"},
         PREFIX + dredging.SHORE: {"定额编号": "001", "工料机编号": "001"},
@@ -73,6 +73,26 @@ def sources():
     return result
 
 
+def write_archive(archive, source, roles=None, changed_bytes=None):
+    roles = roles or {}
+    changed_bytes = changed_bytes or {}
+    entries = [{"path": name, "bytes": len(data), "gitBlob": pre.git_blob(data),
+                "role": roles.get(name, "CANDIDATE_DISABLED")} for name, data in source.items()]
+    revision = "b" * 40
+    raw = json.dumps({"format": "WCP-SOURCE-INVENTORY-1", "status": "METADATA_ONLY",
+                      "sourceRevision": revision, "files": entries}).encode()
+    files = [{**e, "archivePath": "data/" + e["path"], "sha256": pre.sha(source[e["path"]]),
+              **pre.stats(source[e["path"]])} for e in entries]
+    manifest = {"format": "WCP-BOOTSTRAP-CANDIDATE-1", "status": "CANDIDATE_DISABLED",
+                "inventorySha256": pre.sha(raw), "sourceRevision": revision, "files": files,
+                "adoptionAllowed": False, "calculationAllowed": False}
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        for name, data in source.items():
+            z.writestr("data/" + name, changed_bytes.get(name, data))
+        z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
+    return raw
+
+
 class Group25IntegrationTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -81,23 +101,7 @@ class Group25IntegrationTest(unittest.TestCase):
         self.source = sources()
 
     def write(self, roles=None, changed_bytes=None):
-        roles = roles or {}
-        changed_bytes = changed_bytes or {}
-        entries = [{"path": name, "bytes": len(data), "gitBlob": pre.git_blob(data),
-                    "role": roles.get(name, "CANDIDATE_DISABLED")} for name, data in self.source.items()]
-        revision = "b" * 40
-        raw = json.dumps({"format": "WCP-SOURCE-INVENTORY-1", "status": "METADATA_ONLY",
-                          "sourceRevision": revision, "files": entries}).encode()
-        files = [{**e, "archivePath": "data/" + e["path"], "sha256": pre.sha(self.source[e["path"]]),
-                  **pre.stats(self.source[e["path"]])} for e in entries]
-        manifest = {"format": "WCP-BOOTSTRAP-CANDIDATE-1", "status": "CANDIDATE_DISABLED",
-                    "inventorySha256": pre.sha(raw), "sourceRevision": revision, "files": files,
-                    "adoptionAllowed": False, "calculationAllowed": False}
-        with zipfile.ZipFile(self.archive, "w", compression=zipfile.ZIP_DEFLATED) as z:
-            for name, data in self.source.items():
-                z.writestr("data/" + name, changed_bytes.get(name, data))
-            z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
-        return raw
+        return write_archive(self.archive, self.source, roles, changed_bytes)
 
     def test_all_five_sections_from_one_verified_archive(self):
         report = pre.preflight(self.archive, self.write(), group25=True)

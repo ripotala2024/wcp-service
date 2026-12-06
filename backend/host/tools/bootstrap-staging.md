@@ -1,6 +1,6 @@
 # Bootstrap ZIP candidate staging (development only)
 
-This slice is **not a production migration or import API**. It stages the seven audited quota/resource catalog CSVs and records metadata for every file in the verified ZIP, without changing the active pricing catalog. The remaining rule CSVs are not mapped or activated.
+This slice is **not a production migration or import API**. It stages the seven audited quota/resource catalog CSVs and records metadata for every file in the verified ZIP, without changing the active pricing catalog. An optional second transaction stages the twelve group 25 sources as disabled supplements. Other sources remain file metadata.
 
 The existing pinned inventory is the independent trust anchor. The ZIP is verified and parsed once; the staging writer consumes that same checked content. Candidate identity is tenant + package format + explicit version, with exact source revision, inventory SHA-256, canonical manifest SHA-256 and counts. Different ZIP compression can be retried if the manifest is unchanged. Same-version different content is rejected. Exact raw text, source path, record ordinal, composite source keys and SHA-256 are retained; no decimal coercion or silent deduplication.
 
@@ -48,4 +48,21 @@ python3 backend/host/tools/bootstrap-preflight.py --ship-components /private/pat
 python3 backend/host/tools/bootstrap-preflight.py --group25 /private/path/candidate.zip
 ```
 
-此命令在通过固定清单和七张基础目录的检查后，逐表核对精度设置、工料机子类、船机台班、混凝土和疏浚来源。十份计算补充表和两份默认精度来源合计十二个 CSV，各组统计与 ZIP 清单的行数逐表对齐。输出中的 `group25Audit.sections` 给出每组的实际匹配数、缺项和来源差异。清单不完整、必需引用缺失或文件统计不符时，命令返回非零。数据中已标为不参与计算且载明原因的排泥管线缺定额、工料机已有的未匹配子类引用，以及两个来源的基价差异分别计数。演练暂存仍限七张基础目录；这十二份来源只做内存中的只读核对。
+此命令在通过固定清单和七张基础目录的检查后，逐表核对精度设置、工料机子类、船机台班、混凝土和疏浚来源。十份计算补充表和两份默认精度来源合计十二个 CSV，各组统计与 ZIP 清单的行数逐表对齐。输出中的 `group25Audit.sections` 给出每组的实际匹配数、缺项和来源差异。清单不完整、必需引用缺失或文件统计不符时，命令返回非零。数据中已标为不参与计算且载明原因的排泥管线缺定额、工料机已有的未匹配子类引用，以及两个来源的基价差异分别计数。单独运行上述预检只在内存中核对来源，不写库。
+
+## 在同一候选下暂存第 25 组
+
+```sh
+python3 backend/host/tools/bootstrap-rehearse.py --authorized-local-use /private/path/candidate.zip --group25
+```
+
+在专用开发机上，此命令先按固定清单读取一次 ZIP，完成七张基础目录的暂存、重放与抽查，再将第 25 组写入独立禁用表并重放。外层回执记录七表结果，`group25` 记录补充组的父候选 ID、清单摘要、文件数、行数和重放结果。临时数据库随此次演练清理。
+
+如果已有保留七表暂存的专用容器，先由操作者对该隔离库应用一次 `bootstrap-group25-staging.sql`，再执行下列命令。必须使用同一租户、同一版本和同一份已核验的清单。命令输出回执，不输出来源字段值。
+
+```sh
+python3 backend/host/tools/bootstrap_group25_stage.py /private/path/candidate.zip \
+  --authorized-local-use --container "$CONTAINER" --tenant 91001 --version "$STAGED_VERSION"
+```
+
+补充事务锁定已存在的禁用父候选，重新核对父候选的文件元数据和七表记录，按来源文件路径和数据序号保存十二表的全部字段及摘要。缺父候选、父数据不符、已存在的补充记录与原文不符时，事务失败；补充组失败后，先前已提交的七表候选仍可单独复核。重放保留文件中原有的“不参与计算”、未发布原因、空值和待拆行，不选择费率或价格。

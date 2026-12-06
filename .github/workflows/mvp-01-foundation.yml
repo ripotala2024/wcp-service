@@ -131,7 +131,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Rehearse disabled catalog in a disposable standalone MySQL
-        run: python3 backend/host/tools/bootstrap-rehearse.py --synthetic-check
+        run: |
+          python3 backend/host/tools/bootstrap-rehearse.py --synthetic-check
+          python3 backend/host/tools/bootstrap-rehearse.py --synthetic-check --group25
       - name: Compile candidate host (upstream unit tests not run)
         run: bash backend/host/build.sh upstream
       - name: Inspect candidate artifact

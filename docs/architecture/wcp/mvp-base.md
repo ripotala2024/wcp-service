@@ -1398,3 +1398,11 @@ Git compare f0e20d40e6f3ed03cc064513b80ab22eeceb6db4 相对前实施 3f6904a9dc7
 此处核定源文件身份、关系和值的忠实呈现。来源缺项保留原状。第 25 组未写入业务库，台班价的用途、距离系数选择、疏浚调整次序、采用和计算权限继续按原验收项办理。
 
 上一批实施候选 `af1ba9e21373d2151bcb591ee1b47455a87b616f` 的[分支宿主](https://github.com/ripotala2024/wcp-service/actions/runs/47657102803/job/146105953290)、[PR 宿主](https://github.com/ripotala2024/wcp-service/actions/runs/47657106456/job/146105963944)以及其余核心、前端和[表达式作业](https://github.com/ripotala2024/wcp-service/actions/runs/47657106477)共七项通过。两轮独立 MySQL 8.4.13 演练均以 38 份合成文件元数据和 7 条目录记录完成同版重放、只读抽查与容器清理。两轮全规模宿主另完成 97,866 条合成目录全量回读和七表首尾 14 条独立索引复核。真实包 MySQL 待在具备本地 Docker 的私有环境实际运行。
+
+### 130. 计算补充的独立禁用暂存和同版重放
+
+在同一服务端清单下，`bootstrap-rehearse.py --authorized-local-use <zip> --group25` 从一次验过的归档中取得七表和第 25 组原字节。补充事务只接受已存在的同租户、同包、同版本、同清单且禁用的父候选。持有父记录锁期间复用原七表的文件元数据、复合键及原文字段回读；随后把十二表按文件身份、记录序号、原文 JSON 和 SHA-256 写入独立的禁用表，同一事务内逐行复核后才给出回执。同一候选的补充重放只校验，资料冲突或篡改触发回滚。保留排除原因、待拆行和未命中引用；七表的独立读取及重放仍按原契约执行。
+
+真实包的候选暂存映射覆盖 19 份 CSV、113,611 条记录（七表 97,866 条、补充十二表 15,745 条）。另外 19 份 CSV 共 39,214 条，仅记录文件元数据。实包已经过私有校验和 SQL 生成；以租户 91001、版本 `v0-candidate-disabled` 生成补充事务（含父候选完整核对）为 117,220,350 字节，SHA-256 `8a117737ee1017775241e4c17db8650ee70cf805e4826adf7cc415cf2028bf2e`。真实包 MySQL 提交及重放仍待专用 Docker 主机，行业计价和 G05 各自独立验收。命令及回执字段见[暂存说明](../../../backend/host/tools/bootstrap-staging.md)。
+
+前一实施候选 `c1d68042a109c6b31da1155d2ebc55d8ab39be24` 完成[分支 Foundation](https://github.com/ripotala2024/wcp-service/actions/runs/47657924318)、[PR Foundation](https://github.com/ripotala2024/wcp-service/actions/runs/47657927904) 及 [PR Expression](https://github.com/ripotala2024/wcp-service/actions/runs/47657927884)，七项作业均成功。该候选验证了完整第 25 组只读审计；本节的补充写入与并发重放由后续候选自己的 MySQL 测试单独验证。

@@ -78,7 +78,7 @@ def remove_owned(docker, label):
         raise DisposalUnconfirmed(label) from exc
 
 
-def rehearse(inspected):
+def rehearse(inspected, supplemental=None):
     docker = local_docker()
     image = (HERE.parent / "mysql-image.txt").read_text().strip()
     need(re.fullmatch(r"mysql:8\.4@sha256:[0-9a-f]{64}", image), "INVALID_MYSQL_PIN")
@@ -111,6 +111,15 @@ def rehearse(inspected):
                     samples += 1
         result = dict(first, archiveSha256=inspected[0]["archiveSha256"], packageRecords=inspected[0]["records"],
                       mysqlVersion="8.4.13", replayMatched=True, sourceRowsSpotChecked=samples)
+        if supplemental is not None:
+            import bootstrap_group25_stage
+            run(mysql, data=(HERE / "bootstrap-group25-staging.sql").read_text())
+            group = bootstrap_group25_stage.persist(cid, tenant, version, inspected, supplemental)
+            need(group["candidateId"] == first["candidateId"] and
+                 group["manifestSha256"] == first["manifestSha256"], "GROUP_PARENT_MISMATCH")
+            need(group == bootstrap_group25_stage.persist(cid, tenant, version, inspected, supplemental),
+                 "GROUP_REPLAY_MISMATCH")
+            result["group25"] = dict(group, replayMatched=True)
     finally:
         # Find only this invocation, including a create interrupted before its ID was returned.
         remove_owned(docker, label)
@@ -122,18 +131,29 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--authorized-local-use", metavar="ZIP", type=Path)
     mode.add_argument("--synthetic-check", action="store_true", help="use only the generated regression fixture")
+    parser.add_argument("--group25", action="store_true", help="also stage and replay the twelve supplement sources")
     opts = parser.parse_args()
     try:
+        supplemental = None
         if opts.synthetic_check:
-            fixture = load("staging_fixture", "test-bootstrap-stage.py")
             with tempfile.TemporaryDirectory() as directory:
-                inspected = fixture.candidate(directory)
+                if opts.group25:
+                    fixture = load("group_fixture", "test-bootstrap-group25-stage.py")
+                    inspected, supplemental = fixture.synthetic_candidate(directory)
+                else:
+                    fixture = load("staging_fixture", "test-bootstrap-stage.py")
+                    inspected = fixture.candidate(directory)
             source = "SYNTHETIC"
         else:
-            inspected = stage.inspect_private_candidate(opts.authorized_local_use)
+            if opts.group25:
+                inspected, supplemental = stage.pre.inspect_group25_candidate(opts.authorized_local_use,
+                                                                              stage.pre.private_inventory())
+            else:
+                inspected = stage.inspect_private_candidate(opts.authorized_local_use)
             source = "PINNED_PRIVATE_ZIP"
-        need(inspected[0]["catalogAudit"]["status"] == "CATALOG_RELATION_PASS", "CATALOG_RELATION_BLOCKED")
-        result = rehearse(inspected)
+        need(inspected[0]["status"] == "PREFLIGHT_PASS" and
+             inspected[0]["catalogAudit"]["status"] == "CATALOG_RELATION_PASS", "SOURCE_RELATION_BLOCKED")
+        result = rehearse(inspected, supplemental)
         print(json.dumps(dict(result, source=source), sort_keys=True))
     except DisposalUnconfirmed as exc:
         print(json.dumps({"status": "BLOCKED", "code": "DISPOSAL_UNCONFIRMED", "containerLabel": str(exc)}),
@@ -141,7 +161,7 @@ def main():
         return 1
     except (OSError, ValueError, TypeError, KeyError, csv.Error, zipfile.BadZipFile, subprocess.SubprocessError,
             RuntimeError, EOFError, NotImplementedError) as exc:
-        code = str(exc) if re.fullmatch(r"[A-Z_]+", str(exc)) else "REHEARSAL_FAILED"
+        code = str(exc) if re.fullmatch(r"[A-Z][A-Z0-9_]*", str(exc)) else "REHEARSAL_FAILED"
         print(json.dumps({"status": "BLOCKED", "code": code}), file=sys.stderr)
         return 1
     return 0

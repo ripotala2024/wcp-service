@@ -47,7 +47,8 @@ def validate_scope(tenant, version):
     pre.need(type(tenant) is int and 0 < tenant < 2147483648, "INVALID_TENANT")
     pre.need(isinstance(version, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", version), "INVALID_VERSION")
 
-def generate(out, inspected, tenant, version):
+def prepare_catalog(out, inspected, tenant, version, *, existing_only=False):
+    """Start the transaction, lock the candidate and verify its exact files and records."""
     report, entries, catalog = inspected
     validate_scope(tenant, version)
     pre.need(report["catalogAudit"]["status"] == "CATALOG_RELATION_PASS" and set(catalog) == set(SPEC), "CATALOG_RELATION_BLOCKED")
@@ -64,8 +65,13 @@ def generate(out, inspected, tenant, version):
               "CREATE TEMPORARY TABLE wcp_expected_file LIKE wcp_bootstrap_candidate_file;\n"
               "CREATE TEMPORARY TABLE wcp_expected_record LIKE wcp_bootstrap_catalog_record;\n"
               "START TRANSACTION;\n")
-    out.write("INSERT INTO wcp_bootstrap_candidate(" + cols + ") VALUES(" + ",".join(values) +
-              ") ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id);\nSET @cid=LAST_INSERT_ID();\n")
+    if existing_only:
+        out.write("SET @cid=NULL;\nSELECT id INTO @cid FROM wcp_bootstrap_candidate WHERE "
+                  f"tenant_id={tenant} AND package_code={literal(PACKAGE)} AND version_code={literal(version)} "
+                  "AND state='CATALOG_STAGED_DISABLED' FOR UPDATE;\n")
+    else:
+        out.write("INSERT INTO wcp_bootstrap_candidate(" + cols + ") VALUES(" + ",".join(values) +
+                  ") ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id);\nSET @cid=LAST_INSERT_ID();\n")
     scope = f"tenant_id={tenant} AND candidate_id=@cid"
     header = f"tenant_id={tenant} AND id=@cid"
     out.write("INSERT INTO wcp_guard SELECT IF(COUNT(*)=1,1,0) FROM wcp_bootstrap_candidate WHERE " + header +
@@ -74,9 +80,10 @@ def generate(out, inspected, tenant, version):
               " AND inventory_sha256=" + utf8(report["inventorySha256"]) +
               " AND manifest_sha256=" + utf8(report["manifestSha256"]) +
               f" AND expected_files={report['files']} AND expected_bytes={report['bytes']} AND expected_records={report['records']};\n")
-    out.write("SELECT state='STAGING' INTO @fresh FROM wcp_bootstrap_candidate WHERE " + header + " FOR UPDATE;\n")
-    out.write("INSERT INTO wcp_guard SELECT IF(@fresh=0 OR ((SELECT COUNT(*) FROM wcp_bootstrap_candidate_file WHERE " +
-              scope + ")=0 AND (SELECT COUNT(*) FROM wcp_bootstrap_catalog_record WHERE " + scope + ")=0),1,0);\n")
+    if not existing_only:
+        out.write("SELECT state='STAGING' INTO @fresh FROM wcp_bootstrap_candidate WHERE " + header + " FOR UPDATE;\n")
+        out.write("INSERT INTO wcp_guard SELECT IF(@fresh=0 OR ((SELECT COUNT(*) FROM wcp_bootstrap_candidate_file WHERE " +
+                  scope + ")=0 AND (SELECT COUNT(*) FROM wcp_bootstrap_catalog_record WHERE " + scope + ")=0),1,0);\n")
 
     def file_rows():
         for f in entries:
@@ -98,8 +105,9 @@ def generate(out, inspected, tenant, version):
 
     sql_batches(out, "INSERT INTO wcp_expected_file VALUES ", file_rows())
     sql_batches(out, "INSERT INTO wcp_expected_record VALUES ", record_rows())
-    out.write("INSERT INTO wcp_bootstrap_candidate_file SELECT * FROM wcp_expected_file WHERE @fresh=1;\n"
-              "INSERT INTO wcp_bootstrap_catalog_record SELECT * FROM wcp_expected_record WHERE @fresh=1;\n")
+    if not existing_only:
+        out.write("INSERT INTO wcp_bootstrap_candidate_file SELECT * FROM wcp_expected_file WHERE @fresh=1;\n"
+                  "INSERT INTO wcp_bootstrap_catalog_record SELECT * FROM wcp_expected_record WHERE @fresh=1;\n")
     for real, expected, count, match in [
         ("wcp_bootstrap_candidate_file", "wcp_expected_file", report["files"],
          "r.source_blob=e.source_blob AND r.file_sha256=e.file_sha256 AND r.role=e.role "
@@ -113,6 +121,12 @@ def generate(out, inspected, tenant, version):
         out.write(f"INSERT INTO wcp_guard SELECT IF(COUNT(*)={count},1,0) FROM {expected} e JOIN {real} r "
                   "ON r.tenant_id=e.tenant_id AND r.candidate_id=e.candidate_id AND r.source_path=e.source_path "
                   + ("AND r.record_no=e.record_no " if real.endswith("_record") else "") + "WHERE " + match + ";\n")
+    return core_count
+
+def generate(out, inspected, tenant, version):
+    core_count = prepare_catalog(out, inspected, tenant, version)
+    header = f"tenant_id={tenant} AND id=@cid"
+    report = inspected[0]
     out.write("UPDATE wcp_bootstrap_candidate SET state='CATALOG_STAGED_DISABLED' WHERE " + header + " AND @fresh=1;\n")
     out.write("INSERT INTO wcp_guard SELECT IF(COUNT(*)=1,1,0) FROM wcp_bootstrap_candidate WHERE " + header +
               " AND state='CATALOG_STAGED_DISABLED';\nCOMMIT;\n")
@@ -151,12 +165,7 @@ def persist(container, tenant, version, inspected):
             "adoptionAllowed": False, "calculationAllowed": False}
 
 def inspect_private_candidate(archive):
-    pre.need(not os.getenv("CI") and not os.getenv("GITHUB_ACTIONS"), "PRIVATE_LOCAL_ONLY")
-    with pre.INVENTORY.open("rb") as stream:
-        raw = stream.read(pre.MAX_MANIFEST + 1)
-    pre.need(len(raw) <= pre.MAX_MANIFEST and pre.git_blob(raw) == pre.PIN, "INVENTORY_PIN_MISMATCH")
-    pre.need(pre.trusted_inventory(raw)["sourceRevision"] == pre.REVISION, "INVENTORY_REVISION_MISMATCH")
-    return pre.inspect_candidate(archive, raw)
+    return pre.inspect_candidate(archive, pre.private_inventory())
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)

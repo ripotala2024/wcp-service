@@ -5,6 +5,7 @@ set -euo pipefail
 db=wcp_bootstrap_staging_probe
 mysql -e "CREATE DATABASE $db"
 mysql "$db" < backend/host/tools/bootstrap-staging-candidate.sql
+mysql "$db" < backend/host/tools/bootstrap-group25-staging.sql
 mysql "$db" -e "
 INSERT INTO wcp_bootstrap_candidate
 (tenant_id,package_code,version_code,source_revision,inventory_sha256,manifest_sha256,archive_sha256,
@@ -28,6 +29,7 @@ if mysql "$db" -e "UPDATE wcp_bootstrap_candidate_file SET role='ACTIVE' WHERE c
 fi
 test "$(mysql "$db" -e "SELECT CONCAT(state,':',expected_files) FROM wcp_bootstrap_candidate WHERE id=1")" = 'STAGING:1'
 python3 backend/host/tools/test-bootstrap-stage.py --mysql
+python3 backend/host/tools/test-bootstrap-group25-stage.py --mysql
 mysql -e "DROP DATABASE $db"
 echo 'WCP-BOOTSTRAP STAGING_SCHEMA_SCOPE_IDENTITY_AND_DISABLED_CONSTRAINTS PASS (synthetic; not an import or adoption test)'
 )

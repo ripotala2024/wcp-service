@@ -96,7 +96,7 @@ def bounded(z, info, limit):
         need(len(data) == info.file_size and len(data) <= limit and not stream.read(1), "MEMBER_SIZE_MISMATCH")
     return data
 
-def inspect_candidate(archive, raw, *, ship_components=False, group25=False):
+def _inspect(archive, raw, *, ship_components, group25):
     # raw is deployment-controlled metadata, never obtained from the uploaded archive.
     inv = trusted_inventory(raw)
     with open(archive, "rb") as stream:
@@ -158,7 +158,22 @@ def inspect_candidate(archive, raw, *, ship_components=False, group25=False):
             report["group25Audit"] = result
             if result["status"] == "GROUP25_RELATION_BLOCKED":
                 report["status"] = "PREFLIGHT_BLOCKED"
-    return report, entries, catalog
+    return (report, entries, catalog), supplemental
+
+def inspect_candidate(archive, raw, *, ship_components=False, group25=False):
+    inspected, _ = _inspect(archive, raw, ship_components=ship_components, group25=group25)
+    return inspected
+
+def inspect_group25_candidate(archive, raw):
+    return _inspect(archive, raw, ship_components=False, group25=True)
+
+def private_inventory():
+    need(not os.getenv("CI") and not os.getenv("GITHUB_ACTIONS"), "PRIVATE_LOCAL_ONLY")
+    with INVENTORY.open("rb") as stream:
+        raw = stream.read(MAX_MANIFEST + 1)
+    need(len(raw) <= MAX_MANIFEST and git_blob(raw) == PIN, "INVENTORY_PIN_MISMATCH")
+    need(trusted_inventory(raw)["sourceRevision"] == REVISION, "INVENTORY_REVISION_MISMATCH")
+    return raw
 
 def preflight(archive, raw, *, ship_components=False, group25=False):
     return inspect_candidate(archive, raw, ship_components=ship_components, group25=group25)[0]
@@ -170,12 +185,7 @@ def main():
     p.add_argument("--group25", action="store_true", help="audit all calculation-supplement source relationships")
     a = p.parse_args()
     try:
-        need(not os.getenv("CI") and not os.getenv("GITHUB_ACTIONS"), "PRIVATE_LOCAL_ONLY")
-        with INVENTORY.open("rb") as stream:
-            raw = stream.read(MAX_MANIFEST + 1)
-        need(len(raw) <= MAX_MANIFEST and git_blob(raw) == PIN, "INVENTORY_PIN_MISMATCH")
-        need(trusted_inventory(raw)["sourceRevision"] == REVISION, "INVENTORY_REVISION_MISMATCH")
-        report = preflight(a.archive, raw, ship_components=a.ship_components, group25=a.group25)
+        report = preflight(a.archive, private_inventory(), ship_components=a.ship_components, group25=a.group25)
         print(json.dumps(report, sort_keys=True))
         return 0 if report["status"] == "PREFLIGHT_PASS" else 1
     except (OSError, ValueError, TypeError, KeyError, csv.Error, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError) as e:
